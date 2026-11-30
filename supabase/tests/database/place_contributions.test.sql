@@ -1,14 +1,14 @@
 -- ============================================================
 -- Tests pgTAP : contributions des utilisateurs sur les lieux (phase 2, 2.1)
 -- Lancement : npm run db:test (stack locale requise)
--- Migration : 20261128104312_place_contributions.sql
+-- Migrations : 20261128104312_place_contributions.sql, 20261130225546_place_contributions_closed_votes_private_reads.sql
 -- Seeds : alice 1111…, bob 2222…, charlie 3333… ; lieux b1111… (Crazer), b4444… (Google)
 -- ============================================================
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
 
-SELECT plan(38);
+SELECT plan(47);
 
 CREATE FUNCTION pg_temp.act_as(p_user UUID) RETURNS VOID LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claims',
@@ -263,16 +263,47 @@ SELECT is(
   'vote_place_hours : confirmé après 2 « Oui »'
 );
 SELECT pg_temp.act_as('44444444-4444-4444-4444-444444444444');
-SELECT is(
-  (SELECT status FROM public.vote_place_hours((SELECT id FROM proposal), false)),
-  'confirmed'::public.place_hours_status,
-  'vote_place_hours : reste confirmé tant que les « Oui » l''emportent'
+SELECT throws_ok(
+  $$ SELECT public.vote_place_hours((SELECT id FROM proposal), false) $$,
+  '55000', NULL,
+  'vote_place_hours : refuse un vote sur une proposition confirmée'
 );
 SELECT pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+SELECT throws_ok(
+  $$ SELECT public.vote_place_hours((SELECT id FROM proposal), false) $$,
+  '55000', NULL,
+  'vote_place_hours : refuse un changement de vote sur une proposition confirmée'
+);
 SELECT is(
-  (SELECT status FROM public.vote_place_hours((SELECT id FROM proposal), false)),
+  (SELECT row(status, yes_count, no_count)::TEXT FROM public.place_hours_proposals
+   WHERE id = (SELECT id FROM proposal)),
+  row('confirmed'::public.place_hours_status, 2, 0)::TEXT,
+  'vote_place_hours : une proposition confirmée reste inchangée'
+);
+
+-- Proposition rejetée, puis nouvelle proposition en attente du même auteur sur le même lieu
+SELECT pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+CREATE TEMP TABLE rejected_proposal ON COMMIT DROP AS
+SELECT id FROM public.propose_place_hours('b1111111-1111-1111-1111-111111111111',
+  '[{"day":2,"open":"10:00","close":"19:00"}]');
+SELECT pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+DO $$ BEGIN PERFORM public.vote_place_hours((SELECT id FROM rejected_proposal), false); END $$;
+SELECT pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+SELECT is(
+  (SELECT status FROM public.vote_place_hours((SELECT id FROM rejected_proposal), false)),
   'rejected'::public.place_hours_status,
-  'vote_place_hours : rejeté quand les « Non » l''emportent (changement de vote compté)'
+  'vote_place_hours : rejeté après 2 « Non »'
+);
+SELECT pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+DO $$ BEGIN
+  PERFORM public.propose_place_hours('b1111111-1111-1111-1111-111111111111',
+    '[{"day":3,"open":"10:00","close":"19:00"}]');
+END $$;
+SELECT pg_temp.act_as('44444444-4444-4444-4444-444444444444');
+SELECT throws_ok(
+  $$ SELECT public.vote_place_hours((SELECT id FROM rejected_proposal), true) $$,
+  '55000', NULL,
+  'vote_place_hours : refuse un vote qui rouvrirait une proposition rejetée'
 );
 
 -- ── Avis ─────────────────────────────────────────────────────────────────────
@@ -298,15 +329,67 @@ SELECT throws_ok(
 SELECT is(
   (SELECT row(review_count, average_rating, confirmed_hours IS NULL)::TEXT
    FROM public.get_place_contribution_summaries(ARRAY['b4444444-4444-4444-4444-444444444444']::UUID[])),
-  (SELECT row(count(*)::INT, round(avg(rating), 2)::NUMERIC(3, 2), true)::TEXT
+  (SELECT row(count(*)::INT, round(avg(rating), 2)::NUMERIC(3, 2), false)::TEXT
    FROM public.place_reviews WHERE place_id = 'b4444444-4444-4444-4444-444444444444'),
-  'get_place_contribution_summaries : avis comptés, horaires rejetés ignorés'
+  'get_place_contribution_summaries : avis comptés, horaires confirmés repris'
+);
+SELECT is(
+  (SELECT confirmed_hours IS NULL FROM public.get_place_contribution_summaries(
+     ARRAY['b1111111-1111-1111-1111-111111111111']::UUID[])),
+  true,
+  'get_place_contribution_summaries : horaires rejetés ou en attente ignorés'
 );
 SELECT is(
   (SELECT photo_count FROM public.get_place_contribution_summaries(
      ARRAY['b3333333-3333-3333-3333-333333333333']::UUID[])),
   20,
   'get_place_contribution_summaries : photos visibles comptées'
+);
+RESET ROLE;
+
+-- ── Lieu privé : ses contributions ne sont lisibles que par qui voit le lieu ──
+INSERT INTO public.places (id, name, location, created_by, is_public)
+VALUES ('b9999999-9999-9999-9999-999999999999', 'Chez Alice (privé)',
+  ST_SetSRID(ST_MakePoint(2.35, 48.86), 4326)::geography,
+  '11111111-1111-1111-1111-111111111111', false);
+INSERT INTO public.place_photos (id, place_id, uploaded_by, storage_path, thumbnail_path, width, height)
+VALUES ('0a0a0a0a-0000-4000-8000-000000000099', 'b9999999-9999-9999-9999-999999999999',
+  '11111111-1111-1111-1111-111111111111',
+  'b9999999-9999-9999-9999-999999999999/0a0a0a0a-0000-4000-8000-000000000099.jpg',
+  'b9999999-9999-9999-9999-999999999999/0a0a0a0a-0000-4000-8000-000000000099_thumb.jpg', 800, 600);
+INSERT INTO public.place_hours_proposals (place_id, proposed_by, periods)
+VALUES ('b9999999-9999-9999-9999-999999999999', '11111111-1111-1111-1111-111111111111',
+  '[{"day":4,"open":"18:00","close":"23:00"}]');
+INSERT INTO public.place_reviews (place_id, author_id, rating)
+VALUES ('b9999999-9999-9999-9999-999999999999', '11111111-1111-1111-1111-111111111111', 4);
+
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+SELECT is(
+  (SELECT count(*)::INT FROM public.place_photos WHERE place_id = 'b9999999-9999-9999-9999-999999999999'),
+  0,
+  'place_photos : photos d''un lieu privé illisibles par les autres'
+);
+SELECT is(
+  (SELECT count(*)::INT FROM public.place_hours_proposals WHERE place_id = 'b9999999-9999-9999-9999-999999999999'),
+  0,
+  'place_hours_proposals : horaires d''un lieu privé illisibles par les autres'
+);
+SELECT is(
+  (SELECT count(*)::INT FROM public.place_reviews WHERE place_id = 'b9999999-9999-9999-9999-999999999999'),
+  0,
+  'place_reviews : avis d''un lieu privé illisibles par les autres'
+);
+SELECT pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+SELECT is(
+  (SELECT count(*)::INT FROM public.place_hours_proposals WHERE place_id = 'b9999999-9999-9999-9999-999999999999'),
+  1,
+  'place_hours_proposals : horaires d''un lieu privé lisibles par son créateur'
+);
+SELECT is(
+  (SELECT count(*)::INT FROM public.place_reviews WHERE place_id = 'b9999999-9999-9999-9999-999999999999'),
+  1,
+  'place_reviews : avis d''un lieu privé lisibles par son créateur'
 );
 RESET ROLE;
 

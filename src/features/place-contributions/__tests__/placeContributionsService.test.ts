@@ -74,6 +74,7 @@ describe('toContributionError', () => {
     ['P0002', 'not_found'],
     ['22023', 'invalid'],
     ['42501', 'forbidden'],
+    ['55000', 'closed'],
     [undefined, 'network'],
   ])('maps code %s to %s', (code, kind) => {
     const error = toContributionError({ message: 'x', code });
