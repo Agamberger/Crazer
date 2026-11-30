@@ -1,3 +1,4 @@
+import { parseLeafletPois } from '../utils/tilePois';
 import { buildLeafletHtml, LeafletMapState, parseLeafletRegion } from '../utils/leafletMap';
 import { PlaceItem } from '../types/carte';
 
@@ -13,15 +14,32 @@ interface LatLng {
 
 type Handler = () => void;
 
+interface FakeBounds {
+  getNorthEast: () => LatLng;
+  contains: (point: [number, number]) => boolean;
+  pad: (ratio: number) => FakeBounds;
+}
+
 interface FakeMap {
   setView: jest.Mock;
   flyTo: jest.Mock;
   getZoom: () => number;
   getCenter: () => LatLng;
-  getBounds: () => { getNorthEast: () => LatLng };
+  getBounds: () => FakeBounds;
   distance: (a: LatLng, b: LatLng) => number;
   on: (event: string, handler: Handler) => FakeMap;
+  getContainer: () => {
+    classList: { add: (name: string) => void; remove: (name: string) => void };
+  };
 }
+
+const boundsAround = (center: LatLng, halfSpan: number): FakeBounds => ({
+  getNorthEast: () => ({ lat: center.lat + halfSpan, lng: center.lng + halfSpan }),
+  contains: ([lat, lng]: [number, number]) =>
+    Math.abs(lat - center.lat) <= halfSpan && Math.abs(lng - center.lng) <= halfSpan,
+  // Comme Leaflet : chaque bord s'éloigne de `ratio` fois la largeur.
+  pad: (ratio: number) => boundsAround(center, halfSpan * (1 + 2 * ratio)),
+});
 
 const makePlace = (id: string, latitude: number, longitude: number): PlaceItem => ({
   id,
@@ -44,6 +62,14 @@ const baseState: LeafletMapState = {
 
 const loadMap = (state: LeafletMapState) => {
   const handlers: Record<string, Handler[]> = {};
+  const containerClasses = new Set<string>();
+  const container = {
+    classList: {
+      add: (name: string) => containerClasses.add(name),
+      remove: (name: string) => containerClasses.delete(name),
+    },
+  };
+  const icons: { html: string; className?: string }[] = [];
   const view = { center: { lat: 0, lng: 0 } as LatLng, zoom: 0 };
   const map: FakeMap = {
     setView: jest.fn((center: [number, number], zoom: number): FakeMap => {
@@ -54,27 +80,67 @@ const loadMap = (state: LeafletMapState) => {
     flyTo: jest.fn(),
     getZoom: () => view.zoom,
     getCenter: () => view.center,
-    getBounds: () => ({
-      getNorthEast: () => ({ lat: view.center.lat + 0.1, lng: view.center.lng + 0.1 }),
-    }),
+    // Écran factice : 0,2° de côté autour du centre.
+    getBounds: () => boundsAround(view.center, 0.1),
     // Distance factice : 1 degré = 100 km.
     distance: (a: LatLng, b: LatLng) => Math.hypot(a.lat - b.lat, a.lng - b.lng) * 100_000,
     on: (event: string, handler: Handler) => {
       (handlers[event] ??= []).push(handler);
       return map;
     },
+    getContainer: () => container,
   };
-  const markers: { latlng: [number, number] }[] = [];
-  const basemap = jest.fn(() => ({ addTo: jest.fn() }));
-  const layer = () => ({ addTo: () => layer(), clearLayers: jest.fn() });
+  interface FakeMarker {
+    latlng: [number, number];
+    icon: { html: string; className?: string };
+    classes: Set<string>;
+    setIcon: jest.Mock;
+    setLatLng: jest.Mock;
+  }
+  const markers: FakeMarker[] = [];
+  const removedMarkers: FakeMarker[] = [];
+  const glHandlers: Record<string, Handler[]> = {};
+  const gl = {
+    on: (event: string, handler: Handler) => {
+      (glHandlers[event] ??= []).push(handler);
+    },
+    getLayer: jest.fn((): unknown => undefined),
+    getSource: jest.fn((): unknown => ({})),
+    addLayer: jest.fn(),
+    querySourceFeatures: jest.fn((): unknown[] => []),
+  };
+  const basemap = jest.fn(() => ({ addTo: jest.fn(), getMaplibreMap: () => gl }));
+  const layer = () => ({
+    addTo: () => layer(),
+    clearLayers: jest.fn(),
+    removeLayer: (marker: FakeMarker) => removedMarkers.push(marker),
+  });
   const L = {
     map: () => map,
     layerGroup: layer,
     maplibreGL: basemap,
-    divIcon: () => ({}),
-    marker: (latlng: [number, number]) => {
-      markers.push({ latlng });
-      return { addTo: () => ({ on: jest.fn() }) };
+    divIcon: (options: { html: string; className?: string }) => {
+      icons.push(options);
+      return options;
+    },
+    marker: (latlng: [number, number], options: { icon: { html: string; className?: string } }) => {
+      const classes = new Set<string>();
+      const marker = {
+        latlng,
+        icon: options.icon,
+        classes,
+        setIcon: jest.fn((icon: { html: string; className?: string }) => {
+          marker.icon = icon;
+        }),
+        setLatLng: jest.fn(),
+        getElement: () => ({
+          classList: { add: (name: string) => classes.add(name) },
+        }),
+        addTo: () => marker,
+        on: jest.fn(),
+      };
+      markers.push(marker);
+      return marker;
     },
   };
   const postMessage = jest.fn();
@@ -83,8 +149,10 @@ const loadMap = (state: LeafletMapState) => {
   const fakeWindow = {
     ReactNativeWebView: { postMessage },
     parent,
-    addEventListener: (_type: string, listener: (event: { source: unknown; data: unknown }) => void) =>
-      listeners.push(listener),
+    addEventListener: (
+      _type: string,
+      listener: (event: { source: unknown; data: unknown }) => void,
+    ) => listeners.push(listener),
   };
 
   const html = buildLeafletHtml('dark', state);
@@ -95,7 +163,7 @@ const loadMap = (state: LeafletMapState) => {
 
   const update = (next: LeafletMapState) =>
     listeners.forEach((listener) =>
-      listener({ source: parent, data: JSON.stringify({ type: 'UPDATE_MAP', ...next }) })
+      listener({ source: parent, data: JSON.stringify({ type: 'UPDATE_MAP', ...next }) }),
     );
   const moveTo = (lat: number, lng: number, zoom: number) => {
     view.center = { lat, lng };
@@ -107,7 +175,32 @@ const loadMap = (state: LeafletMapState) => {
       .map(([data]: [string]) => parseLeafletRegion(data))
       .filter((region): region is NonNullable<typeof region> => region !== null);
 
-  return { map, markers, basemap, update, moveTo, regions };
+  const fireGl = (event: string) => (glHandlers[event] ?? []).forEach((handler) => handler());
+  const poiMessages = () =>
+    postMessage.mock.calls
+      .map(([data]: [string]) => parseLeafletPois(data))
+      .filter((pois): pois is NonNullable<typeof pois> => pois !== null);
+
+  const zoomTo = (zoom: number) => {
+    view.zoom = zoom;
+    (handlers.zoomend ?? []).forEach((handler) => handler());
+  };
+
+  return {
+    map,
+    markers,
+    removedMarkers,
+    basemap,
+    update,
+    moveTo,
+    regions,
+    gl,
+    fireGl,
+    poiMessages,
+    icons,
+    containerClasses,
+    zoomTo,
+  };
 };
 
 describe('Carte Leaflet — centrage', () => {
@@ -146,7 +239,9 @@ describe('Carte Leaflet — zone visible', () => {
     moveTo(43.6, 1.44, 13);
 
     const last = regions().at(-1);
-    expect(last).toEqual(expect.objectContaining({ latitude: 43.6, longitude: 1.44, zoomLevel: 13 }));
+    expect(last).toEqual(
+      expect.objectContaining({ latitude: 43.6, longitude: 1.44, zoomLevel: 13 }),
+    );
     // Rayon = distance centre → coin nord-est (0.1° en lat et en lng avec la fausse distance).
     expect(last?.radiusM).toBeCloseTo(Math.hypot(0.1, 0.1) * 100_000, -1);
   });
@@ -179,8 +274,242 @@ describe('parseLeafletRegion', () => {
     expect(parseLeafletRegion('pas du json')).toBeNull();
     expect(parseLeafletRegion(JSON.stringify({ type: 'SELECT_PLACE', id: 'a' }))).toBeNull();
     expect(
-      parseLeafletRegion(JSON.stringify({ type: 'REGION_CHANGE', latitude: 1, longitude: 'x' }))
+      parseLeafletRegion(JSON.stringify({ type: 'REGION_CHANGE', latitude: 1, longitude: 'x' })),
     ).toBeNull();
     expect(parseLeafletRegion({ type: 'REGION_CHANGE' })).toBeNull();
+  });
+});
+
+describe('Carte Leaflet — lieux des tuiles', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  test('ajoute une couche invisible qui charge les lieux des tuiles', () => {
+    const { gl, fireGl } = loadMap(baseState);
+
+    fireGl('styledata');
+
+    expect(gl.addLayer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'crazer-tile-pois',
+        type: 'circle',
+        source: 'openmaptiles',
+        'source-layer': 'poi',
+        minzoom: 14,
+        paint: { 'circle-radius': 1, 'circle-opacity': 0 },
+      }),
+    );
+  });
+
+  test('envoie les lieux nommés et retenus de la zone visible, sans doublon, une fois la carte immobile', () => {
+    const { gl, fireGl, moveTo, poiMessages } = loadMap(baseState);
+    moveTo(43.6, 1.44, 15);
+    const feature = (
+      id: number | undefined,
+      name: string | undefined,
+      lat: number,
+      lng: number,
+    ) => ({
+      id,
+      properties: { name, subclass: 'restaurant', class: 'restaurant' },
+      geometry: { type: 'Point', coordinates: [lng, lat] },
+    });
+    gl.querySourceFeatures.mockReturnValue([
+      feature(1, 'Chez Paul', 43.6, 1.44),
+      feature(1, 'Chez Paul', 43.6, 1.44),
+      feature(2, undefined, 43.6, 1.44),
+      feature(3, 'Loin', 44.5, 1.44),
+      feature(undefined, 'Sans id', 43.61, 1.45),
+      {
+        id: 4,
+        properties: { name: 'Arrêt de bus', subclass: 'bus_stop', class: 'bus' },
+        geometry: { type: 'Point', coordinates: [1.44, 43.6] },
+      },
+    ]);
+
+    fireGl('idle');
+    jest.advanceTimersByTime(300);
+
+    expect(poiMessages().at(-1)).toEqual([
+      { id: '1', name: 'Chez Paul', kind: 'restaurant', latitude: 43.6, longitude: 1.44 },
+      {
+        id: 'Sans id@43.61000,1.45000',
+        name: 'Sans id',
+        kind: 'restaurant',
+        latitude: 43.61,
+        longitude: 1.45,
+      },
+    ]);
+  });
+
+  test('envoie tous les lieux retenus des tuiles, les plus importants d’abord', () => {
+    const { gl, fireGl, moveTo, poiMessages } = loadMap(baseState);
+    moveTo(43.6, 1.44, 16);
+    const feature = (id: number, rank: number) => ({
+      id,
+      properties: { name: `Lieu ${id}`, subclass: 'restaurant', class: 'restaurant', rank },
+      geometry: { type: 'Point', coordinates: [1.44, 43.6] },
+    });
+    const minor = Array.from({ length: 300 }, (_, index) => feature(index + 1, 50));
+    gl.querySourceFeatures.mockReturnValue([...minor, feature(1000, 1)]);
+
+    fireGl('idle');
+    jest.advanceTimersByTime(300);
+
+    const pois = poiMessages().at(-1) ?? [];
+    expect(pois).toHaveLength(301);
+    expect(pois[0]).toMatchObject({ id: '1000', rank: 1 });
+  });
+
+  test('lit aussi les lieux autour de l’écran, après ceux de l’écran', () => {
+    const { gl, fireGl, moveTo, poiMessages } = loadMap(baseState);
+    moveTo(43.6, 1.44, 16);
+    const feature = (id: number, lat: number, rank: number) => ({
+      id,
+      properties: { name: `Lieu ${id}`, subclass: 'restaurant', class: 'restaurant', rank },
+      geometry: { type: 'Point', coordinates: [1.44, lat] },
+    });
+    gl.querySourceFeatures.mockReturnValue([
+      feature(1, 43.75, 1), // une demi-largeur d'écran au nord
+      feature(2, 43.6, 20), // à l'écran
+      feature(3, 44.5, 1), // trop loin
+    ]);
+
+    fireGl('idle');
+    jest.advanceTimersByTime(300);
+
+    expect(poiMessages().at(-1)).toEqual([
+      expect.objectContaining({ id: '2' }),
+      expect.objectContaining({ id: '1', isOffscreen: true }),
+    ]);
+    expect(poiMessages().at(-1)?.[0]).not.toHaveProperty('isOffscreen');
+  });
+
+  test('n’envoie aucun lieu quand la carte est trop dézoomée', () => {
+    const { gl, fireGl, poiMessages } = loadMap(baseState);
+    gl.querySourceFeatures.mockReturnValue([
+      {
+        id: 1,
+        properties: { name: 'X', subclass: 'bar' },
+        geometry: { type: 'Point', coordinates: [1.88, 46.6] },
+      },
+    ]);
+
+    fireGl('idle');
+    jest.advanceTimersByTime(300);
+
+    expect(poiMessages().at(-1)).toEqual([]);
+    expect(gl.querySourceFeatures).not.toHaveBeenCalled();
+  });
+});
+
+describe('Carte Leaflet — pins et noms', () => {
+  test('dessine des pins de 26 px avec le nom du lieu, échappé', () => {
+    const { icons, update } = loadMap(baseState);
+
+    update({
+      ...baseState,
+      places: [{ ...makePlace('a', 43.6, 1.44), title: 'Chez <b>Paul</b>' }],
+    });
+
+    const html = icons.at(-1)?.html ?? '';
+    expect(html).toContain('marker-label');
+    expect(html).toContain('Chez &lt;b&gt;Paul&lt;/b&gt;');
+    expect(html).not.toContain('<b>');
+  });
+
+  test('n’écrit pas le nom d’un lieu Google sur la carte', () => {
+    const { icons, update } = loadMap(baseState);
+
+    update({
+      ...baseState,
+      places: [{ ...makePlace('g', 43.6, 1.44), title: 'Lieu Google', googlePlaceId: 'ChIJ1' }],
+    });
+
+    expect(icons.at(-1)?.html).not.toContain('marker-label');
+  });
+
+  test('affiche les noms à partir du zoom de quartier, toujours celui du lieu sélectionné', () => {
+    const { icons, update, zoomTo, containerClasses } = loadMap(baseState);
+    expect(containerClasses.has('show-labels')).toBe(false);
+
+    zoomTo(15);
+    expect(containerClasses.has('show-labels')).toBe(true);
+    zoomTo(13);
+    expect(containerClasses.has('show-labels')).toBe(false);
+
+    update({ ...baseState, places: [makePlace('a', 43.6, 1.44)], selectedPlaceId: 'a' });
+    expect(icons.at(-1)?.html).toContain('marker-label selected');
+  });
+
+  test('montre les pins à partir du zoom de quartier, toujours celui du lieu sélectionné', () => {
+    const { icons, update, zoomTo, containerClasses } = loadMap(baseState);
+    expect(containerClasses.has('show-pins')).toBe(false);
+
+    zoomTo(14);
+    expect(containerClasses.has('show-pins')).toBe(true);
+    zoomTo(12);
+    expect(containerClasses.has('show-pins')).toBe(false);
+
+    update({ ...baseState, places: [makePlace('a', 43.6, 1.44)], selectedPlaceId: 'a' });
+    expect(icons.at(-1)?.className).toContain('selected-pin');
+  });
+});
+
+describe('Carte Leaflet — fondu des pins', () => {
+  afterEach(() => jest.useRealTimers());
+
+  test('garde les pins déjà affichés au lieu de les redessiner', () => {
+    const { markers, update } = loadMap(baseState);
+    const places = [makePlace('a', 43.6, 1.44), makePlace('b', 43.61, 1.45)];
+
+    update({ ...baseState, places });
+    update({ ...baseState, places: [...places, makePlace('c', 43.62, 1.46)] });
+
+    expect(markers.map((marker) => marker.latlng)).toEqual([
+      [43.6, 1.44],
+      [43.61, 1.45],
+      [43.62, 1.46],
+    ]);
+    expect(markers[0].icon.className).toBe('place-pin');
+  });
+
+  test('met à jour un pin modifié sans rejouer son apparition', () => {
+    const { markers, update } = loadMap(baseState);
+    const places = [makePlace('a', 43.6, 1.44)];
+
+    update({ ...baseState, places });
+    update({ ...baseState, places, selectedPlaceId: 'a' });
+
+    expect(markers).toHaveLength(1);
+    expect(markers[0].setIcon).toHaveBeenCalledTimes(1);
+    expect(markers[0].icon.className).toBe('place-pin pin-static selected-pin');
+  });
+
+  test('fait disparaître en fondu un lieu qui quitte la carte', () => {
+    jest.useFakeTimers();
+    const { markers, removedMarkers, update } = loadMap(baseState);
+
+    update({ ...baseState, places: [makePlace('a', 43.6, 1.44), makePlace('b', 43.61, 1.45)] });
+    update({ ...baseState, places: [makePlace('b', 43.61, 1.45)] });
+
+    expect(markers[0].classes.has('pin-leaving')).toBe(true);
+    expect(removedMarkers).toHaveLength(0);
+    jest.advanceTimersByTime(250);
+    expect(removedMarkers).toEqual([markers[0]]);
+  });
+
+  test('redonne un pin en train de disparaître quand le lieu revient', () => {
+    jest.useFakeTimers();
+    const { markers, removedMarkers, update } = loadMap(baseState);
+    const place = makePlace('a', 43.6, 1.44);
+
+    update({ ...baseState, places: [place] });
+    update({ ...baseState, places: [] });
+    update({ ...baseState, places: [place] });
+    jest.advanceTimersByTime(250);
+
+    expect(removedMarkers).toEqual([markers[0]]);
+    expect(markers).toHaveLength(2);
   });
 });

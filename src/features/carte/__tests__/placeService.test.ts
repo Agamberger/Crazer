@@ -350,6 +350,32 @@ describe('placeService.ensurePlaceExists', () => {
     expect(mockFrom).not.toHaveBeenCalled();
   });
 
+  test('garde la ligne d’un lieu Crazer enregistré même relié à un lieu Google', async () => {
+    mockFrom.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        eq: jest.fn().mockReturnValue({
+          maybeSingle: jest
+            .fn()
+            .mockResolvedValue({ data: { id: 'a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d' } }),
+        }),
+      }),
+    });
+    const place: PlaceItem = {
+      id: 'a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d',
+      googlePlaceId: 'ChIJ_linked',
+      title: 'Le Burger Gourmet',
+      category: 'resto',
+      latitude: 48.86,
+      longitude: 2.33,
+      address: '',
+      rating: 0,
+      reviewsCount: 0,
+    };
+
+    await expect(ensurePlaceExists(place, 'user-1')).resolves.toBe(place.id);
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
   test('reconnaît un lieu Google à son id « google-… » et remonte les erreurs', async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: 'invalid Google place id' } });
     const place: PlaceItem = {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, fireEvent, act, waitFor } from '@testing-library/react-native';
 import { MapHeaderSearch } from '../components/MapHeaderSearch';
+import { useMapStore } from '../store/useMapStore';
 import * as googlePlacesService from '../services/googlePlacesService';
 import * as googlePlacesRepository from '../services/googlePlaces/googlePlacesRepository';
 import { GooglePlacesError } from '../services/googlePlaces';
@@ -132,5 +133,50 @@ describe('MapHeaderSearch', () => {
 
     const error = await findByTestId('map-search-error');
     expect(error.props.children).toMatch(/momentanément indisponibles/);
+  });
+
+  test('relie le lieu Google cherché au lieu déjà sur la carte : un seul pin', async () => {
+    const osmPlace = {
+      id: 'osm-node/1',
+      title: 'Brasserie Vieilledent',
+      category: 'resto' as const,
+      latitude: 43.5874,
+      longitude: 1.4476,
+      address: '12 rue X',
+      rating: 0,
+      reviewsCount: 0,
+    };
+    useMapStore.setState({ places: [osmPlace], selectedPlaceId: null, searchQuery: '' });
+    mockRepository.searchGooglePlacePredictions.mockReset();
+    mockRepository.searchGooglePlacePredictions.mockResolvedValue([
+      {
+        placeId: 'ChIJ_brasserie',
+        description: 'Brasserie Vieilledent, Toulouse',
+        mainText: 'Brasserie Vieilledent',
+        types: ['restaurant', 'establishment'],
+      },
+    ]);
+    mockRepository.getGooglePlaceDetails.mockResolvedValueOnce({
+      tier: 'details',
+      placeId: 'ChIJ_brasserie',
+      name: 'Brasserie Vieilledent',
+      latitude: 43.5873,
+      longitude: 1.4475,
+      types: ['restaurant'],
+      googleMapsUri: 'https://maps.google.com/?cid=9',
+      photos: [],
+    });
+
+    const { getByPlaceholderText, findByText } = render(<MapHeaderSearch />);
+    fireEvent.changeText(getByPlaceholderText(/Rechercher un lieu/i), 'Brasserie');
+    await waitFor(() => expect(mockRepository.searchGooglePlacePredictions).toHaveBeenCalled());
+    await act(async () => {
+      fireEvent.press(await findByText('Brasserie Vieilledent'));
+    });
+
+    await waitFor(() => expect(useMapStore.getState().selectedPlaceId).toBe('osm-node/1'));
+    const { places } = useMapStore.getState();
+    expect(places).toHaveLength(1);
+    expect(places[0]).toMatchObject({ id: 'osm-node/1', googlePlaceId: 'ChIJ_brasserie' });
   });
 });

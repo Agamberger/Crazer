@@ -1,6 +1,7 @@
 import {
   formatGooglePriceLevel,
   googlePlaceToPlaceItem,
+  isAreaPrediction,
   mapGoogleTypesToCategory,
 } from '../services/googlePlaces';
 import { GooglePlaceDetails, GooglePlaceSummary } from '../services/googlePlaces';
@@ -82,5 +83,15 @@ describe('googlePlaceMappers', () => {
     });
     expect(item.images?.[0]).toContain('places/ChIJ1/photos/A/media');
     expect(item.imageUrl).toBe(item.images?.[0]);
+  });
+
+  it('tells areas (neighbourhood, street, town) from places', () => {
+    expect(isAreaPrediction(['neighborhood', 'political'])).toBe(true);
+    expect(isAreaPrediction(['route'])).toBe(true);
+    expect(isAreaPrediction(['locality', 'political', 'geocode'])).toBe(true);
+    expect(isAreaPrediction(['restaurant', 'food', 'point_of_interest', 'establishment'])).toBe(
+      false,
+    );
+    expect(isAreaPrediction([])).toBe(false);
   });
 });

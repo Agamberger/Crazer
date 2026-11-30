@@ -241,10 +241,7 @@ const googlePlaceIdOf = (place: PlaceItem): string | null =>
  * @returns UUID garanti dans la table `places`
  */
 export async function ensurePlaceExists(place: PlaceItem, userId?: string): Promise<string> {
-  const googlePlaceId = googlePlaceIdOf(place);
-  if (googlePlaceId) return ensureGooglePlace(googlePlaceId);
-
-  // Si le lieu a déjà un UUID de base (pas un id 'osm-xxx')
+  // A saved place (UUID) keeps its own row, even when linked to a Google place.
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(place.id);
 
   if (isUuid) {
@@ -260,7 +257,10 @@ export async function ensurePlaceExists(place: PlaceItem, userId?: string): Prom
     }
   }
 
-  // Si c'est un POI externe (OSM/Google...) ou un custom non persisté
+  const googlePlaceId = googlePlaceIdOf(place);
+  if (googlePlaceId) return ensureGooglePlace(googlePlaceId);
+
+  // An external place (OSM…) or an unsaved custom place
   const dto = placeItemToCreatePlaceDto(place, userId);
   return upsertPlace(dto);
 }

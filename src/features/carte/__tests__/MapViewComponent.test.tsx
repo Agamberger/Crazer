@@ -32,14 +32,19 @@ const mockPlaces: PlaceItem[] = [
 ];
 
 describe('MapViewComponent', () => {
+  // Les pins ne s'affichent qu'à partir du zoom de quartier.
+  beforeEach(() => {
+    useMapStore.getState().setCenterRegion({ latitude: 48.8566, longitude: 2.3522, zoomLevel: 15 });
+  });
+
   test('passe le style OpenFreeMap du mode choisi à la carte MapLibre native', () => {
     useMapStore.getState().setMapStyleMode('positron');
     const { getByTestId } = render(
-      <MapViewComponent places={mockPlaces} onSelectPlace={jest.fn()} />
+      <MapViewComponent places={mockPlaces} onSelectPlace={jest.fn()} />,
     );
 
     expect(getByTestId('maplibre-map-view').props.styleURL).toBe(
-      'https://tiles.openfreemap.org/styles/positron'
+      'https://tiles.openfreemap.org/styles/positron',
     );
     useMapStore.getState().setMapStyleMode('dark');
   });
@@ -47,7 +52,7 @@ describe('MapViewComponent', () => {
   test('doit afficher le conteneur de la carte et les marqueurs', () => {
     const handleSelect = jest.fn();
     const { getByTestId, getByLabelText } = render(
-      <MapViewComponent places={mockPlaces} onSelectPlace={handleSelect} />
+      <MapViewComponent places={mockPlaces} onSelectPlace={handleSelect} />,
     );
 
     expect(getByTestId('map-view-container')).toBeTruthy();
@@ -58,7 +63,7 @@ describe('MapViewComponent', () => {
   test('doit appeler onSelectPlace lors du clic sur un marqueur', () => {
     const handleSelect = jest.fn();
     const { getByLabelText } = render(
-      <MapViewComponent places={mockPlaces} onSelectPlace={handleSelect} />
+      <MapViewComponent places={mockPlaces} onSelectPlace={handleSelect} />,
     );
 
     fireEvent.press(getByLabelText('Sélectionner Pizza Mama'));
@@ -67,9 +72,7 @@ describe('MapViewComponent', () => {
 
   test('doit gérer le rendu des lieux même si la liste est vide', () => {
     const handleSelect = jest.fn();
-    const { getByTestId } = render(
-      <MapViewComponent places={[]} onSelectPlace={handleSelect} />
-    );
+    const { getByTestId } = render(<MapViewComponent places={[]} onSelectPlace={handleSelect} />);
 
     expect(getByTestId('map-view-container')).toBeTruthy();
   });
@@ -79,7 +82,7 @@ describe('MapViewComponent', () => {
 
     const handleSelect = jest.fn();
     const { getByLabelText } = render(
-      <MapViewComponent places={mockPlaces} onSelectPlace={handleSelect} />
+      <MapViewComponent places={mockPlaces} onSelectPlace={handleSelect} />,
     );
 
     expect(getByLabelText('Votre position')).toBeTruthy();

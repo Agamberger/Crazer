@@ -8,6 +8,8 @@ export * from './components/GoogleAttribution';
 export * from './components/PlaceCommunityHours';
 export * from './components/PlaceCommunityPhotos';
 export * from './hooks/useSavedPlaceId';
+export * from './hooks/useOsmPlaceDetails';
+export * from './hooks/useFilteredPlaces';
 export * from './components/GooglePlaceSheet';
 export * from './components/GooglePlaceMapTeaser';
 export * from './hooks/useGooglePlaceSheet';

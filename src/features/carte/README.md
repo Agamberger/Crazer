@@ -5,10 +5,10 @@ Ce module gère l'affichage de la carte interactive, des lieux (Places) et des s
 ## 🏗️ Architecture des Composants
 
 - **`MapViewComponent`** : Composant cartographique principal.
-  - *Mode Natif (Dev Client)* : Utilise `@maplibre/maplibre-react-native` pour un rendu vectoriel 3D haute performance.
-  - *Expo Go mode (development)*: renders the fallback **Leaflet** map in `react-native-webview`. Its basemap is the same **OpenFreeMap vector style** as on native, drawn by MapLibre GL JS through the `@maplibre/maplibre-gl-leaflet` binding (WebGL required); Leaflet keeps the markers, centring and messages. This gives a **real, fully working map directly in Expo Go**, with no native binary to compile.
-  - *Mode Web (`npm run web`)* : `react-native-webview` n'existe pas sur le web, la même carte Leaflet est donc affichée dans une `<iframe>` (`LeafletWebFrame`). Le HTML n'est rechargé que si le style change : marqueurs, sélection et centrage sont envoyés par `postMessage`, et les clics sur les marqueurs remontent à l'app de la même façon. Le HTML Leaflet commun (WebView et iframe) est généré par `utils/leafletMap.ts`, qui échappe les données des lieux (`serializeForScript`) pour qu'un nom contenant `</script>` ne puisse pas injecter de code.
-  - *Comportement commun du fallback Leaflet* : le HTML n'est construit qu'une fois par style, y compris dans la WebView native ; ensuite tout passe par `injectJavaScript` / `postMessage`. La carte ne se recentre que sur une **nouvelle demande de centrage** (`centerVersion` du store, incrémenté par `setCenterRegion`) : charger des lieux ou changer de filtre ne la ramène plus en arrière après un déplacement manuel. À chaque fin de déplacement ou de zoom (et au chargement), la carte envoie sa **zone visible** (`REGION_CHANGE` : centre, zoom, rayon couvrant l'écran) ; `MapViewComponent` la remonte via `onRegionChange`, et l'écran Carte appelle `usePlaces().loadVisibleArea`, qui recharge les lieux Supabase de cette zone (délai de 400 ms, rayon borné entre 2 km et 1 000 km, 100 lieux max). Les lieux s'affichent donc même sans géolocalisation, et partout où l'on se déplace.
+  - _Mode Natif (Dev Client)_ : Utilise `@maplibre/maplibre-react-native` pour un rendu vectoriel 3D haute performance.
+  - _Expo Go mode (development)_: renders the fallback **Leaflet** map in `react-native-webview`. Its basemap is the same **OpenFreeMap vector style** as on native, drawn by MapLibre GL JS through the `@maplibre/maplibre-gl-leaflet` binding (WebGL required); Leaflet keeps the markers, centring and messages. This gives a **real, fully working map directly in Expo Go**, with no native binary to compile.
+  - _Mode Web (`npm run web`)_ : `react-native-webview` n'existe pas sur le web, la même carte Leaflet est donc affichée dans une `<iframe>` (`LeafletWebFrame`). Le HTML n'est rechargé que si le style change : marqueurs, sélection et centrage sont envoyés par `postMessage`, et les clics sur les marqueurs remontent à l'app de la même façon. Le HTML Leaflet commun (WebView et iframe) est généré par `utils/leafletMap.ts`, qui échappe les données des lieux (`serializeForScript`) pour qu'un nom contenant `</script>` ne puisse pas injecter de code.
+  - _Comportement commun du fallback Leaflet_ : le HTML n'est construit qu'une fois par style, y compris dans la WebView native ; ensuite tout passe par `injectJavaScript` / `postMessage`. La carte ne se recentre que sur une **nouvelle demande de centrage** (`centerVersion` du store, incrémenté par `setCenterRegion`) : charger des lieux ou changer de filtre ne la ramène plus en arrière après un déplacement manuel. À chaque fin de déplacement ou de zoom (et au chargement), la carte envoie sa **zone visible** (`REGION_CHANGE` : centre, zoom, rayon couvrant l'écran) ; `MapViewComponent` la remonte via `onRegionChange`, et l'écran Carte appelle `usePlaces().loadVisibleArea`, qui recharge les lieux Supabase de cette zone (délai de 400 ms, rayon borné entre 2 km et 1 000 km, 100 lieux max). Les lieux s'affichent donc même sans géolocalisation, et partout où l'on se déplace.
 - **`MapHeaderSearch`** : Barre de recherche (`SearchBar`) et filtres de catégories (`Chip`) avec autocomplétion Google Places (délai de 350 ms, réponses périmées ignorées). Un **jeton de session** (hook `usePlacesSessionToken`) est partagé par les frappes et la requête de détail qui conclut la recherche : Google facture alors une seule session au lieu d'une requête par frappe. Le jeton est renouvelé après la sélection d'un lieu, quand le champ est vidé (recherche abandonnée) et après 3 minutes (`PLACES_SESSION_TTL_MS`).
 - **Enregistrement d'un lieu (`services/placeService.ts`)** : `ensurePlaceExists` enregistre un lieu Google par son **seul place ID** via la RPC `ensure_google_place` (`ensureGooglePlace`) ; les lieux Crazer / OSM passent par `upsertPlace` (rapprochement par source, puis même nom à moins de 75 m). `upsertPlace` et `placeItemToCreatePlaceDto` refusent un lieu Google. Aucune photo Google n'est stockée (l'ancien `utils/googlePhotos.ts` a été supprimé avec la migration `places_store_google_place_id_only`).
 - **`PlaceNameLabel`** : « 📍 nom · adresse » d'un lieu enregistré (`StoredPlaceRef`) ; un lieu Google est résolu en direct (`useGooglePlaceSummaries`, cache de session) et crédité « Google Maps » ; « Chargement du lieu… » puis « Lieu indisponible » en cas d'échec (quota, réseau, lieu supprimé).
@@ -21,7 +21,7 @@ Ce module gère l'affichage de la carte interactive, des lieux (Places) et des s
   - **`PlaceSummaryBanner`** : rappel du lieu ;
   - **`OutingPickerStep`** : choix d'une sortie existante (réutilise `OutingCard`) ; les sorties dont l'utilisateur est seulement invité ou qu'il a refusées ne sont pas proposées (`useVisibleOutings`) ;
   - **`PlannedStepForm`** : détails de l'étape, préremplis par `buildPlannedStepValues()`.
-  Le succès est signalé par un **toast** (`@/shared/store/useToastStore`).
+    Le succès est signalé par un **toast** (`@/shared/store/useToastStore`).
   - **« + Créer une nouvelle sortie »** appelle la prop obligatoire `onCreateNewOuting(place)`. `app/(tabs)/carte.tsx` enregistre alors le lieu (`ensurePlaceExists`) puis ouvre l'assistant `/outing/create?placeId=…&placeName=…` : le titre est prérempli et le lieu devient la première étape de la sortie. En cas d'erreur, le message reste dans la modale (un toast serait masqué par la `Modal` plein écran) ; en cas de succès, la modale se ferme.
 - **`constants.ts`** : `PLACE_CATEGORY_LABELS` / `getPlaceCategoryLabel()` (libellés et couleurs des catégories), `MAP_STYLE_URLS` and `MAP_ATTRIBUTION_HTML` (basemap, see below).
 - **`StyleSelector`** : map style picker (« Sombre » → `dark`, « Coloré » → `liberty`, « Clair » → `positron`).
@@ -54,18 +54,46 @@ Under the Google Maps Platform **EEA terms** (billing account in the EEA), Place
 - **Photos**: `PlaceCommunityPhotos` (feature `place-contributions`) shows one merged strip — « + » tile, community photos, then Google's (or the stored images) — each credited « © author », in `GooglePlaceSheet` and in the expanded `PlaceDetailCard`.
 - **Map loads**: `usePlaces` keeps the selected Google place when the visible area is reloaded (the database never returns Google places).
 
+## 🧭 OpenStreetMap places on the map
+
+The map would be nearly empty with Crazer places only, so the **OpenStreetMap places of interest of the visible tiles** are added (data © OpenStreetMap contributors, ODbL — credited on the map; storing them is allowed). They are **read from the OpenFreeMap vector tiles the map already loaded**: no API call, no quota, instant.
+
+- `utils/tilePois.ts` — the OpenMapTiles `poi` layer of the `openmaptiles` source. Only the « liberty » style draws it, so an **invisible circle layer** `crazer-tile-pois` (minzoom 14) is added to every style: MapLibre only keeps the data of layers used by the style. `tilePoisToPlaces` keeps the kinds Crazer shows (`categoryOfOsmValue`: restos / cafés / fast food, bars / pubs / nightclubs, cinemas / theatres / museums / galleries / attractions, bowling / escape games / arcades / mini golf / sports centres / theme parks / zoos, parks / gardens / nature reserves / viewpoints), removes duplicates (same feature in several tiles) and orders them by importance (tile `rank`, then id). The **300 limit (`MAX_TILE_POIS`) applies after the category filter** (`capTilePlaces` in `getFilteredPlaces`): « Culture » shows the 300 most important cultural places, not the cultural ones among the 300 most important of all kinds. Crazer / Google places and the selected place are never dropped. Keeping the most important ones (rather than the first ones read) keeps the same places after a small move in a dense area (≈ 1 900 named places on one Paris screen), spread over the screen. On the web, the frame also reads the loaded tiles **half a screen around the view** (`TILE_POIS_AHEAD_RATIO`): those places are marked `isOffscreen` and come after the ones on screen, so the cap keeps what is seen first and a small move finds its pins already drawn (native MapLibre reads the rendered features, so the screen only). The frame reads at most 3 000 places (`MAX_TILE_POIS_READ`); ids are `osm-tile/<feature id>` (saved as source `osm` on first use).
+- **Web** (`leafletMap.ts`): the frame script adds the layer on `styledata`, reads `querySourceFeatures` on `idle` (debounced 300 ms, visible bounds, neighbourhood zoom only) and posts a `TILE_POIS` message (`parseLeafletPois`).
+- **Native** (`NativeMapLibreView`): `MapLibreLayer` + `queryRenderedFeatures({ layers: ['crazer-tile-pois'] })` 400 ms after `onRegionDidChange` (`parseTilePoiFeature`).
+- `usePlaces.showTilePlaces` adds them to the latest Crazer places (`mergeOsmPlaces`: Crazer first, same name within 75 m skipped), keeps them across database reloads, and never duplicates the selected Google place.
+- **Card details on demand** (`useOsmPlaceDetails`, `fetchOsmPlaceDetails`): the tiles only carry name and kind, so when the card of a tile place opens, **one small Overpass request** (`nwr(around:60)["name"=…]`) fetches its address, raw `opening_hours`, phone, website and cuisine, cached for the session and re-applied when the map reloads the place. Public instances (`OVERPASS_API_URLS`: overpass-api.de, then the kumi.systems mirror): an overloaded instance (429 / 5xx, a 200 answer with a « runtime error » remark — never cached — or no answer within 20 s) makes the next one be tried; when all are overloaded, requests pause for one minute. If Overpass is unavailable, the card simply shows the name and the category.
+
+## 🔎 Search: places vs. areas
+
+**One pin per place**: a place picked in the Google search that matches a place already on the map (similar name within 100 m, `findSamePlace`) is linked to it (`googlePlaceId` added) instead of adding a second pin; an OSM / Crazer place arriving later for the selected Google place is dropped. A saved Crazer place linked this way keeps its own row (`ensurePlaceExists`, `useSavedPlaceId`).
+
+**The search text does not filter the map**: `useMapStore.getFilteredPlaces` (read through `useFilteredPlaces`, which redraws the map as soon as the category changes) filters by category only (the search bar queries Google; after « Jules-Julien », all the places of the neighbourhood stay visible). Selecting a place recentres at zoom 16 (tile places exist from zoom 14) and **the selected place stays on the map** whatever its source, even when it leaves the database results or the tiles.
+
+A Google suggestion without the `establishment` type (neighbourhood, street, town, postcode…, `isAreaPrediction`) is **not a place**: selecting it only moves the map there (zoom 15, `getGooglePlaceSummary` for its location), no pin, no card, nothing saved.
+
+## 📍 Pins
+
+Small pins (26 px on the web, 28 px on native, category emoji) with the **place name underneath**: on the web from zoom 15 (`MARKER_LABEL_MIN_ZOOM`, the selected place always shows it), names HTML-escaped; on native always. A **Google place shows no name** on the map (EEA terms: only its location and place ID may appear on a non-Google map).
+
+**Same zoom rule for every source**: Crazer, OpenStreetMap and Google pins only show from the neighbourhood zoom (`MARKER_MIN_ZOOM` = 14, the zoom tile places are read from); the selected place always shows. Pins **fade in and out** (`MARKER_FADE_MS` = 250 ms) when they appear, leave the map or cross that zoom:
+
+- web: the frame keeps one marker per place id and only adds / removes what changed (a changed pin is redrawn without replaying its fade); CSS classes `show-pins`, `pin-leaving`, `pin-static`;
+- native: `NativePlaceMarker` animates its opacity (`isVisible`, hidden pins can't be pressed), and `useLeavingItems` keeps a removed place mounted for the fade.
+
 ## 🗺️ Basemap tiles (OpenFreeMap)
 
 - **Provider**: [OpenFreeMap](https://openfreemap.org) — free OpenStreetMap vector tiles for MapLibre, **no API key, no usage limit, no registration**, open source. It replaced CARTO, whose free tier needs an API key, stops at 1M tile requests/month for commercial use and can be suspended at any time.
 - **Styles**: `MAP_STYLE_URLS` (`constants.ts`, `Record<MapStyleMode, string>`) is the single source of the style URLs, shared by native MapLibre (`NativeMapLibreView`) and the Leaflet fallback (`utils/leafletMap.ts`):
 
-  | `MapStyleMode` | OpenFreeMap style | UI label |
-  | :--- | :--- | :--- |
-  | `dark` (default) | `https://tiles.openfreemap.org/styles/dark` | Sombre |
-  | `liberty` | `https://tiles.openfreemap.org/styles/liberty` | Coloré |
-  | `positron` | `https://tiles.openfreemap.org/styles/positron` | Clair |
+  | `MapStyleMode`   | OpenFreeMap style                               | UI label |
+  | :--------------- | :---------------------------------------------- | :------- |
+  | `dark` (default) | `https://tiles.openfreemap.org/styles/dark`     | Sombre   |
+  | `liberty`        | `https://tiles.openfreemap.org/styles/liberty`  | Coloré   |
+  | `positron`       | `https://tiles.openfreemap.org/styles/positron` | Clair    |
 
   Other available styles: `bright`, `fiord`.
+
 - **Attribution (required)**: « © OpenFreeMap © OpenMapTiles Data from OpenStreetMap ». On web / Expo Go it is passed explicitly to the Leaflet attribution control (`MAP_ATTRIBUTION_HTML`); on native, MapLibre's attribution control (`attributionEnabled`) shows the attribution declared by the style's tile source. Never hide either control.
 - **Terms**: the public instance is provided **as-is, without SLA**; the data is © OpenStreetMap contributors (ODbL). See the [terms of use](https://openfreemap.org/tos/) and the [quick start](https://openfreemap.org/quick_start/).
 - **Pinned browser builds** (fallback map document, `LEAFLET_MAP_ASSETS`): Leaflet 1.9.4, MapLibre GL JS 5.24.1, `@maplibre/maplibre-gl-leaflet` 0.1.3, loaded from unpkg.
@@ -74,7 +102,7 @@ Under the Google Maps Platform **EEA terms** (billing account in the EEA), Place
 ### Sous-composants (découpage des composants de plus de 200 lignes)
 
 - **`utils/mapLibreModule.ts`** : résolution sûre de `@maplibre/maplibre-react-native` (`isMapLibreAvailable`, `MapLibreMap`, `MapLibreCamera`, `MapLibreMarker`). Sur le web ou dans Expo Go, les composants retombent sur `View` et `MapViewComponent` affiche le fallback Leaflet.
-- **`NativeMapLibreView`** : carte vectorielle MapLibre native (caméra, position de l'utilisateur, marqueurs), rendue par `MapViewComponent` quand le module natif est présent. Elle s'appuie sur **`NativePlaceMarker`** (emoji de catégorie, nom du lieu sélectionné) et **`UserLocationMarker`** (point bleu « Votre position »).
+- **`NativeMapLibreView`** : carte vectorielle MapLibre native (caméra, position de l'utilisateur, marqueurs), rendue par `MapViewComponent` quand le module natif est présent. Elle s'appuie sur **`NativePlaceMarker`** (petit pin de 28 px avec l'emoji de catégorie et le nom du lieu dessous ; aucun nom pour un lieu Google) et **`UserLocationMarker`** (point bleu « Votre position »).
 - **`PlannedStepEditStep`** : seconde étape de `AddPlaceToOutingModal` (rappel de la sortie choisie, bouton « Changer », `PlannedStepForm`).
 - **`TargetOutingBanner`** : bannière « 🎯 Ajout à la sortie » de l'écran Carte (`app/(tabs)/carte.tsx`) quand des lieux sont ajoutés à une sortie précise, ou « 💡 Proposer une activité pour » quand `useMapStore.targetKind` vaut `'activity'` (the place card button then reads « + Proposer comme activité » and the screen opens `ProposePlaceActivityModal` from the outings feature).
 - **`PlaceDetailCard`** se compose de **`PlaceDetailHeader`** (catégorie, prix, ouvert / fermé, boutons agrandir / enregistrer / fermer), **`PlacePhotoGallery`** (photos), **`PlaceContactChips`** (appel et site web, en mode agrandi) et **`PlaceDetailActions`** (« Itinéraire », « Ajouter à une sortie »).
@@ -85,12 +113,14 @@ Tests associés : `mapLibreModule.test.ts`, `NativeMapLibreView.test.tsx`, `Nati
 ## 🧪 Tests
 
 Les tests unitaires et de composants se trouvent dans `src/features/carte/__tests__/` :
+
 - `MapViewComponent.test.tsx`
 - `PlaceDetailCard.test.tsx`
 - `AddPlaceToOutingModal.test.tsx`
 - `MapHeaderSearch.test.tsx`
 - `placeService.test.ts`
 - `googlePlacesService.test.ts` (session tokens)
+- `osmPlaces.test.ts` (OSM categories, card details through Overpass: cache, mirror, timeout, pause; tile places parsing; merge without duplicates), `tilePoisReading.test.tsx` (native tile reading, details hook), `leafletMapScript.test.ts` (tile places layer and messages)
 - `googlePlacesClient.test.ts`, `googlePlacesRepository.test.ts` (cache, quota guard, logout), `sessionMemoryCache.test.ts`, `googlePlaceMappers.test.ts`, `useGooglePlaces.test.ts`
 - `usePlaces.test.ts`
 - `leafletMapScript.test.ts` (exécute le script Leaflet avec un faux `L` : centrage, zone visible, marqueurs, fond de carte OpenFreeMap)

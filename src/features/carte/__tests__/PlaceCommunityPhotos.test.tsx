@@ -78,4 +78,10 @@ describe('PlaceCommunityPhotos', () => {
       { url: 'https://g/2', credit: undefined },
     ]);
   });
+
+  it('keeps the own row of a saved Crazer place linked to a Google place', () => {
+    render(<PlaceCommunityPhotos place={{ ...crazerPlace, googlePlaceId: 'ChIJ_linked' }} />);
+    expect(lastSectionProps().placeId).toBe(crazerPlace.id);
+    expect(mockFindPlaceId).not.toHaveBeenCalled();
+  });
 });

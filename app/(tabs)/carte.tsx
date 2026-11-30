@@ -16,6 +16,8 @@ import {
   GooglePlaceSheet,
   toMapPinPlace,
   useGooglePlaceSheet,
+  useOsmPlaceDetails,
+  useFilteredPlaces,
 } from '@/features/carte';
 import { useAuth } from '@/features/auth';
 import { ProposalPlace, ProposePlaceActivityModal, useOutingsStore } from '@/features/outings';
@@ -28,7 +30,6 @@ export default function CarteScreen() {
   const insets = useSafeAreaInsets();
   const selectedPlaceId = useMapStore((state) => state.selectedPlaceId);
   const places = useMapStore((state) => state.places);
-  const getFilteredPlaces = useMapStore((state) => state.getFilteredPlaces);
   const setSelectedPlaceId = useMapStore((state) => state.setSelectedPlaceId);
   const setCenterRegion = useMapStore((state) => state.setCenterRegion);
   const targetOutingId = useMapStore((state) => state.targetOutingId);
@@ -40,7 +41,7 @@ export default function CarteScreen() {
   const [isAddModalVisible, setIsAddModalVisible] = useState(false);
   const [proposalPlace, setProposalPlace] = useState<ProposalPlace | null>(null);
 
-  const { requestLocation, loadNearby, loadVisibleArea } = usePlaces();
+  const { requestLocation, loadNearby, loadVisibleArea, showTilePlaces } = usePlaces();
   const isInitialized = React.useRef(false);
 
   const expandAnim = useRef(new Animated.Value(0)).current;
@@ -60,9 +61,10 @@ export default function CarteScreen() {
     initMapData();
   }, [requestLocation, loadNearby]);
 
-  const filteredPlaces = getFilteredPlaces();
+  const filteredPlaces = useFilteredPlaces();
   const selectedPlace = places.find((p) => p.id === selectedPlaceId) || null;
   const googleSheet = useGooglePlaceSheet(selectedPlace);
+  useOsmPlaceDetails(selectedPlace);
   const mapPins = filteredPlaces.map(toMapPinPlace);
   const targetOuting = targetOutingId ? outings.find((o) => o.id === targetOutingId) || null : null;
 
@@ -71,7 +73,8 @@ export default function CarteScreen() {
     setCenterRegion({
       latitude: place.latitude,
       longitude: place.longitude,
-      zoomLevel: 14,
+      // Close enough to keep the tile places, which only exist from zoom 14.
+      zoomLevel: 16,
     });
   };
 
@@ -127,6 +130,7 @@ export default function CarteScreen() {
         places={mapPins}
         onSelectPlace={handleSelectPlace}
         onRegionChange={loadVisibleArea}
+        onTilePlaces={showTilePlaces}
       />
 
       {/* Header Search & Category Filter Overlay positioned taking safe area into account */}

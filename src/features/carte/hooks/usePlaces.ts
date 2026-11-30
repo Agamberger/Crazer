@@ -7,6 +7,7 @@
  *  - Le chargement des places Supabase autour de la position
  *  - Le chargement des places de la zone visible de la carte (déplacement / zoom)
  *  - La recherche full-text avec debounce
+ *  - OpenStreetMap places read from the map tiles (neighbourhood zoom), added without duplicates
  *  - Les états isLoading / isLocating / error
  */
 
@@ -14,6 +15,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
 import { captureUserSession } from '@/shared/store/sessionReset';
 import { fetchNearbyPlaces, searchPlaces } from '../services/placeService';
+import { findSamePlace, mergeOsmPlaces } from '../utils/placeMerge';
+import { TILE_PLACE_ID_PREFIX } from '../utils/tilePois';
 import { PlaceItem, placeToPlaceItem } from '../types/carte';
 import { useMapStore } from '../store/useMapStore';
 import { MapVisibleArea } from '../utils/leafletMap';
@@ -64,6 +67,8 @@ export interface UsePlacesReturn {
   loadNearby: (lat?: number, lng?: number, category?: PlaceCategory) => Promise<void>;
   /** Charge (après un court délai) les places de la zone visible de la carte */
   loadVisibleArea: (area: MapVisibleArea) => void;
+  /** Shows the OpenStreetMap places read from the visible tiles (replaces the previous ones). */
+  showTilePlaces: (places: PlaceItem[]) => void;
   /** Recherche full-text avec debounce intégré */
   searchByQuery: (query: string, category?: PlaceCategory) => void;
   /** Demande la permission et récupère la position actuelle */
@@ -73,17 +78,43 @@ export interface UsePlacesReturn {
 }
 
 /**
- * The database never returns Google places (only their place ID is stored), so a Google place
- * picked through the search would vanish at the next map load: keep it while it is selected.
+ * The selected place with the data just loaded for it: fresh database fields, and the Google
+ * link it may have been given by the search. A tile place keeps its OpenStreetMap details,
+ * which the tiles never carry.
  *
- * @param loaded - places loaded from the database
- * @returns the loaded places, preceded by the selected Google place when missing
+ * @param selected - selected place, as shown on the map
+ * @param loaded - the same place, as just loaded from the database or the tiles
+ * @returns the place to show
  */
-function keepSelectedGooglePlace(loaded: PlaceItem[]): PlaceItem[] {
+function refreshSelectedPlace(selected: PlaceItem, loaded: PlaceItem): PlaceItem {
+  if (loaded.id.startsWith(TILE_PLACE_ID_PREFIX)) return selected;
+  return {
+    ...loaded,
+    googlePlaceId: loaded.googlePlaceId ?? selected.googlePlaceId,
+    googleMapsUri: loaded.googleMapsUri ?? selected.googleMapsUri,
+  };
+}
+
+/**
+ * Keeps the selected place on the map while it is selected, whatever its source: the database
+ * never returns Google places, and a tile place may leave the tiles after a zoom. A Crazer /
+ * OSM place linked to the Google place it stands for keeps that link, and a place found again
+ * that the selected Google place stands for is not drawn twice.
+ *
+ * @param loaded - places loaded from the database and the tiles
+ * @returns the loaded places, with the selected place kept (or put first when missing)
+ */
+function keepSelectedPlace(loaded: PlaceItem[]): PlaceItem[] {
   const { places, selectedPlaceId } = useMapStore.getState();
-  const selected = places.find((place) => place.id === selectedPlaceId && place.googlePlaceId);
-  if (!selected || loaded.some((place) => place.id === selected.id)) return loaded;
-  return [selected, ...loaded];
+  const selected = places.find((place) => place.id === selectedPlaceId);
+  if (!selected) return loaded;
+  if (loaded.some((place) => place.id === selected.id)) {
+    return loaded.map((place) =>
+      place.id === selected.id ? refreshSelectedPlace(selected, place) : place,
+    );
+  }
+  const duplicate = selected.googlePlaceId ? findSamePlace(loaded, selected) : undefined;
+  return [selected, ...loaded.filter((place) => place !== duplicate)];
 }
 
 export function usePlaces(): UsePlacesReturn {
@@ -99,6 +130,9 @@ export function usePlaces(): UsePlacesReturn {
   const areaDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Numéro du dernier chargement lancé : une réponse plus ancienne arrivée après est ignorée.
   const requestIdRef = useRef(0);
+  const lastSavedRef = useRef<PlaceItem[]>([]);
+  const isLastSavedSessionRef = useRef(captureUserSession());
+  const tilePlacesRef = useRef<PlaceItem[]>([]);
 
   const setPlaces = useMapStore((state) => state.setPlaces);
   const setCenterRegion = useMapStore((state) => state.setCenterRegion);
@@ -175,12 +209,15 @@ export function usePlaces(): UsePlacesReturn {
       const requestId = ++requestIdRef.current;
       // Une réponse arrivée après une déconnexion ne doit pas remplir la carte remise à zéro.
       const isCurrentSession = captureUserSession();
+      const isCurrent = () => requestId === requestIdRef.current && isCurrentSession();
       setIsLoading(true);
       setError(null);
       try {
-        const results = await request();
-        if (requestId !== requestIdRef.current || !isCurrentSession()) return;
-        setPlaces(keepSelectedGooglePlace(results.map(placeToPlaceItem)));
+        const saved = (await request()).map(placeToPlaceItem);
+        if (!isCurrent()) return;
+        lastSavedRef.current = saved;
+        isLastSavedSessionRef.current = isCurrentSession;
+        setPlaces(keepSelectedPlace(mergeOsmPlaces(saved, tilePlacesRef.current)));
       } catch (err) {
         if (requestId !== requestIdRef.current) return;
         setError(err instanceof Error ? err.message : fallbackError);
@@ -230,6 +267,24 @@ export function usePlaces(): UsePlacesReturn {
       }, AREA_DEBOUNCE_MS);
     },
     [runPlacesRequest],
+  );
+
+  // ─── OpenStreetMap tile places ──────────────────────────────────────────────
+
+  /**
+   * Adds the OpenStreetMap places the map read from its tiles (no network request) to the last
+   * Crazer places, without duplicates, keeping the selected place. Crazer places loaded before
+   * a logout are dropped.
+   *
+   * @param places - places read from the tiles
+   */
+  const showTilePlaces = useCallback(
+    (places: PlaceItem[]): void => {
+      tilePlacesRef.current = places;
+      if (!isLastSavedSessionRef.current()) lastSavedRef.current = [];
+      setPlaces(keepSelectedPlace(mergeOsmPlaces(lastSavedRef.current, places)));
+    },
+    [setPlaces],
   );
 
   // ─── Recherche full-text avec debounce ──────────────────────────────────────
@@ -286,6 +341,7 @@ export function usePlaces(): UsePlacesReturn {
     userCoords,
     loadNearby,
     loadVisibleArea,
+    showTilePlaces,
     searchByQuery,
     requestLocation,
     clearError,

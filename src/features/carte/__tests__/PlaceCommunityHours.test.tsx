@@ -50,4 +50,13 @@ describe('PlaceCommunityHours', () => {
       expect.objectContaining({ fallbackSourceLabel: undefined }),
     );
   });
+
+  it('labels the hours of an OpenStreetMap place', () => {
+    render(
+      <PlaceCommunityHours place={{ ...place, id: 'osm-node/1', googlePlaceId: undefined }} />,
+    );
+    expect(mockSection).toHaveBeenLastCalledWith(
+      expect.objectContaining({ fallbackSourceLabel: 'OpenStreetMap' }),
+    );
+  });
 });

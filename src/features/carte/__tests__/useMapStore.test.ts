@@ -1,5 +1,6 @@
 import { useMapStore, INITIAL_PLACES, INITIAL_POIS } from '../store/useMapStore';
 import { PlaceItem } from '../types/carte';
+import { MAX_TILE_POIS } from '../utils/tilePois';
 
 const samplePlaces: PlaceItem[] = [
   {
@@ -58,12 +59,53 @@ describe('useMapStore', () => {
     expect(filtered.every((p) => p.category === 'bar')).toBe(true);
   });
 
-  test('doit filtrer les lieux par mot-clé de recherche', () => {
+  test('le texte de la barre de recherche (recherche Google) ne masque pas les lieux de la carte', () => {
+    // Ex. : après avoir cherché le quartier « Jules-Julien », tous ses lieux restent affichés.
     useMapStore.getState().setSearchQuery('Karaoke');
     const filtered = useMapStore.getState().getFilteredPlaces();
 
-    expect(filtered).toHaveLength(1);
-    expect(filtered[0].title).toContain('Karaoke');
+    expect(filtered.map((place) => place.id)).toEqual(['place-1', 'place-2']);
+  });
+
+  describe('limite des lieux OpenStreetMap', () => {
+    const tilePlace = (index: number, category: PlaceItem['category']): PlaceItem => ({
+      id: `osm-tile/${index}`,
+      title: `Lieu ${index}`,
+      category,
+      latitude: 48.86,
+      longitude: 2.34,
+      address: 'Adresse non renseignée',
+      rating: 0,
+      reviewsCount: 0,
+    });
+    // Lieux des tuiles du plus au moins important : 400 restos, puis 20 lieux culture.
+    const restos = Array.from({ length: 400 }, (_, index) => tilePlace(index, 'resto'));
+    const culture = Array.from({ length: 20 }, (_, index) => tilePlace(1000 + index, 'culture'));
+
+    test('applique la limite après le filtre par catégorie', () => {
+      useMapStore.setState({ places: [...restos, ...culture] });
+      useMapStore.getState().setSelectedCategory('culture');
+
+      expect(useMapStore.getState().getFilteredPlaces()).toHaveLength(20);
+    });
+
+    test('garde les lieux les plus importants, tous les lieux Crazer et le lieu sélectionné', () => {
+      useMapStore.setState({
+        places: [samplePlaces[0], ...restos, ...culture],
+        selectedPlaceId: 'osm-tile/1019',
+      });
+
+      const ids = useMapStore
+        .getState()
+        .getFilteredPlaces()
+        .map((place) => place.id);
+
+      expect(ids).toHaveLength(MAX_TILE_POIS + 2);
+      expect(ids).toContain('place-1');
+      expect(ids).toContain('osm-tile/0');
+      expect(ids).not.toContain('osm-tile/399');
+      expect(ids).toContain('osm-tile/1019');
+    });
   });
 
   test('doit basculer un waypoint enregistré (bookmark)', () => {

@@ -11,5 +11,6 @@ export {
   formatGooglePriceLevel,
   GOOGLE_PLACE_ITEM_PREFIX,
   googlePlaceToPlaceItem,
+  isAreaPrediction,
   mapGoogleTypesToCategory,
 } from './googlePlaceMappers';

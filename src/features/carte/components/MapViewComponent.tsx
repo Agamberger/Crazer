@@ -14,6 +14,7 @@ import {
   parseLeafletSelection,
 } from '../utils/leafletMap';
 import { isMapLibreAvailable } from '../utils/mapLibreModule';
+import { parseLeafletPois, tilePoisToPlaces } from '../utils/tilePois';
 import { LeafletWebFrame } from './LeafletWebFrame';
 import { NativeMapLibreView } from './NativeMapLibreView';
 
@@ -24,6 +25,8 @@ export interface MapViewComponentProps {
   onSelectPoi?: (poi: PlaceItem) => void;
   /** Zone visible de la carte Leaflet (chargement, déplacement, zoom), pour y charger les lieux. */
   onRegionChange?: (area: MapVisibleArea) => void;
+  /** OpenStreetMap places read from the visible map tiles (no network request). */
+  onTilePlaces?: (places: PlaceItem[]) => void;
 }
 
 export const MapViewComponent: React.FC<MapViewComponentProps> = ({
@@ -32,6 +35,7 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
   onSelectPlace,
   onSelectPoi,
   onRegionChange,
+  onTilePlaces,
 }) => {
   const activePlaces = React.useMemo(() => places || pois || [], [places, pois]);
   const handleSelect = onSelectPlace || onSelectPoi || (() => {});
@@ -87,7 +91,12 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
       return;
     }
     const area = parseLeafletRegion(event.nativeEvent.data);
-    if (area) onRegionChange?.(area);
+    if (area) {
+      onRegionChange?.(area);
+      return;
+    }
+    const pois = parseLeafletPois(event.nativeEvent.data);
+    if (pois) onTilePlaces?.(tilePoisToPlaces(pois));
   };
 
   // Web : react-native-webview n'a pas d'implémentation, la carte Leaflet passe par une iframe.
@@ -99,6 +108,7 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
           state={leafletState}
           onSelectPlaceId={selectPlaceById}
           onRegionChange={onRegionChange}
+          onTilePlaces={onTilePlaces}
         />
       </View>
     );
@@ -115,6 +125,7 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
           places={activePlaces}
           selectedPlaceId={selectedPlaceId}
           onSelectPlace={handleSelect}
+          onTilePlaces={onTilePlaces}
         />
       </View>
     );

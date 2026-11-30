@@ -6,6 +6,7 @@ import { PlaceCategoryFilter, PlaceItem } from '../types/carte';
 import { useMapStore } from '../store/useMapStore';
 import { usePlaceAutocomplete } from '../hooks/usePlaceAutocomplete';
 import { GooglePlaceDetails, googlePlaceToPlaceItem } from '../services/googlePlaces';
+import { findSamePlace } from '../utils/placeMerge';
 import { CategoryFilterChips } from './CategoryFilterChips';
 import { PlacePredictionsDropdown } from './PlacePredictionsDropdown';
 
@@ -26,27 +27,43 @@ export const MapHeaderSearch: React.FC<MapHeaderSearchProps> = ({
   const setCenterRegion = useMapStore((state) => state.setCenterRegion);
 
   const showPlaceDetails = (details: GooglePlaceDetails) => {
-    const newPlace = googlePlaceToPlaceItem(details);
+    const googlePlace = googlePlaceToPlaceItem(details);
+    // The same place may already be on the map (Crazer or OpenStreetMap): link it to the
+    // Google place instead of adding a second pin.
+    const samePlace = findSamePlace(places, googlePlace);
+    const selected: PlaceItem = samePlace
+      ? {
+          ...samePlace,
+          googlePlaceId: googlePlace.googlePlaceId,
+          googleMapsUri: googlePlace.googleMapsUri,
+        }
+      : googlePlace;
 
-    // Si le lieu n'est pas déjà dans le store, on l'ajoute
-    if (!places.some((p) => p.id === newPlace.id)) {
-      setPlaces([newPlace, ...places]);
+    if (samePlace) {
+      setPlaces(places.map((place) => (place.id === samePlace.id ? selected : place)));
+    } else if (!places.some((place) => place.id === selected.id)) {
+      setPlaces([selected, ...places]);
     }
 
-    // Sélectionner et centrer la carte
-    setSelectedPlaceId(newPlace.id);
+    setSelectedPlaceId(selected.id);
     setCenterRegion({
-      latitude: newPlace.latitude,
-      longitude: newPlace.longitude,
+      latitude: selected.latitude,
+      longitude: selected.longitude,
       zoomLevel: 15,
     });
 
     if (onSelectPlace) {
-      onSelectPlace(newPlace);
+      onSelectPlace(selected);
     }
     if (onSelectGooglePlace) {
-      onSelectGooglePlace(newPlace);
+      onSelectGooglePlace(selected);
     }
+  };
+
+  /** A neighbourhood, street or town: the map moves there, no place is selected. */
+  const showArea = (latitude: number, longitude: number) => {
+    setSelectedPlaceId(null);
+    setCenterRegion({ latitude, longitude, zoomLevel: 15 });
   };
 
   const {
@@ -60,7 +77,7 @@ export const MapHeaderSearch: React.FC<MapHeaderSearchProps> = ({
     handleChangeText,
     handleClear,
     handleSelectPrediction,
-  } = usePlaceAutocomplete(showPlaceDetails);
+  } = usePlaceAutocomplete(showPlaceDetails, showArea);
 
   const handleSelectCategory = (cat: PlaceCategoryFilter) => {
     setSelectedCategory(cat);

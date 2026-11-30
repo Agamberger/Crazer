@@ -3,9 +3,11 @@ import { Keyboard, TextInput } from 'react-native';
 import { useMapStore } from '../store/useMapStore';
 import {
   getGooglePlaceDetails,
+  getGooglePlaceSummary,
   GooglePlaceDetails,
   GooglePlacePrediction,
   GooglePlacesError,
+  isAreaPrediction,
   searchGooglePlacePredictions,
 } from '../services/googlePlaces';
 import { usePlacesSessionToken } from './usePlacesSessionToken';
@@ -21,10 +23,14 @@ const toUserMessage = (error: unknown): string =>
  * Google Places autocomplete of the map search bar, bound to `useMapStore.searchQuery`.
  * Typing is debounced (350 ms, 2 characters min), stale answers are ignored, and one Google
  * session token covers the keystrokes plus the details request of the chosen prediction.
- * `onPlaceDetails` receives the details of the selected prediction; failures (quota, network,
+ * `onPlaceDetails` receives the details of the selected place; an area (neighbourhood, street,
+ * town…) only gives its location to `onAreaSelected`; failures (quota, network,
  * missing key…) are exposed as a French `searchError` message.
  */
-export function usePlaceAutocomplete(onPlaceDetails: (details: GooglePlaceDetails) => void) {
+export function usePlaceAutocomplete(
+  onPlaceDetails: (details: GooglePlaceDetails) => void,
+  onAreaSelected?: (latitude: number, longitude: number) => void,
+) {
   const searchQuery = useMapStore((state) => state.searchQuery);
   const setSearchQuery = useMapStore((state) => state.setSearchQuery);
 
@@ -119,6 +125,14 @@ export function usePlaceAutocomplete(onPlaceDetails: (details: GooglePlaceDetail
     try {
       setIsSearchingGoogle(true);
       setSearchError(null);
+      if (isAreaPrediction(prediction.types)) {
+        // A neighbourhood, street or town is not a place: only the map moves.
+        const area = await getGooglePlaceSummary(prediction.placeId, getSessionToken());
+        if (area.latitude !== null && area.longitude !== null) {
+          onAreaSelected?.(area.latitude, area.longitude);
+        }
+        return;
+      }
       const details = await getGooglePlaceDetails(prediction.placeId, getSessionToken());
       onPlaceDetails(details);
     } catch (error: unknown) {

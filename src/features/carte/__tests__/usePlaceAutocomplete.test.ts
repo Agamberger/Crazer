@@ -121,4 +121,32 @@ describe('usePlaceAutocomplete', () => {
     expect(result.current.searchError).toMatch(/connexion à Google/);
     expect(result.current.isSearchingGoogle).toBe(false);
   });
+
+  it('only moves the map for an area such as a neighbourhood, without place details', async () => {
+    mockGoogle.getGooglePlaceSummary.mockResolvedValueOnce({
+      tier: 'summary',
+      placeId: 'area-1',
+      name: 'Jules-Julien',
+      latitude: 43.58,
+      longitude: 1.46,
+      types: ['neighborhood', 'political'],
+    });
+    const onPlaceDetails = jest.fn();
+    const onAreaSelected = jest.fn();
+    const { result } = renderHook(() => usePlaceAutocomplete(onPlaceDetails, onAreaSelected));
+
+    await act(async () => {
+      await result.current.handleSelectPrediction({
+        placeId: 'area-1',
+        description: 'Jules-Julien, Toulouse, France',
+        mainText: 'Jules-Julien',
+        types: ['neighborhood', 'political'],
+      });
+    });
+
+    expect(onAreaSelected).toHaveBeenCalledWith(43.58, 1.46);
+    expect(onPlaceDetails).not.toHaveBeenCalled();
+    expect(mockGoogle.getGooglePlaceDetails).not.toHaveBeenCalled();
+    expect(mockGoogle.getGooglePlaceSummary).toHaveBeenCalledWith('area-1', 'tok-1');
+  });
 });

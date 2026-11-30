@@ -1,0 +1,72 @@
+import { useEffect, useRef, useState } from 'react';
+import { fetchOsmPlaceDetails, OsmPlaceDetails } from '../services/osmPlacesService';
+import { useMapStore } from '../store/useMapStore';
+import { PlaceItem } from '../types/carte';
+import { TILE_PLACE_ID_PREFIX } from '../utils/tilePois';
+
+/** Address shown for a tile place until its details are known. */
+export const UNKNOWN_OSM_ADDRESS = 'Adresse non renseignée';
+
+/** Status of the details of the selected OpenStreetMap place. */
+export type OsmDetailsStatus = 'idle' | 'loading' | 'ready' | 'unavailable';
+
+const applyDetails = (place: PlaceItem, details: OsmPlaceDetails): PlaceItem => ({
+  ...place,
+  address: details.address ?? place.address,
+  openingHours: details.openingHours ?? place.openingHours,
+  phone: details.phone ?? place.phone,
+  website: details.website ?? place.website,
+  description: details.description ?? place.description,
+});
+
+/**
+ * Completes the selected place read from the map tiles (name and kind only) with its
+ * OpenStreetMap address, opening hours, phone and website: one small Overpass request when its
+ * card opens, cached for the session, re-applied when the map reloads the place.
+ *
+ * @param place - place selected on the map, or `null`
+ * @returns the status of the details
+ */
+export function useOsmPlaceDetails(place: PlaceItem | null): OsmDetailsStatus {
+  const [status, setStatus] = useState<OsmDetailsStatus>('idle');
+  const statusPlaceIdRef = useRef<string | null>(null);
+  const tilePlaceId = place?.id.startsWith(TILE_PLACE_ID_PREFIX) ? place.id : null;
+  const needsDetails = tilePlaceId !== null && place?.address === UNKNOWN_OSM_ADDRESS;
+  const title = place?.title ?? '';
+  const latitude = place?.latitude ?? 0;
+  const longitude = place?.longitude ?? 0;
+
+  useEffect(() => {
+    if (!tilePlaceId || !needsDetails) {
+      if (statusPlaceIdRef.current !== tilePlaceId) {
+        statusPlaceIdRef.current = null;
+        setStatus('idle');
+      }
+      return undefined;
+    }
+    let isCurrent = true;
+    statusPlaceIdRef.current = tilePlaceId;
+    setStatus('loading');
+    fetchOsmPlaceDetails(tilePlaceId, title, latitude, longitude)
+      .then((details) => {
+        if (!isCurrent) return;
+        if (!details) {
+          setStatus('unavailable');
+          return;
+        }
+        setStatus('ready');
+        const { places, setPlaces } = useMapStore.getState();
+        setPlaces(
+          places.map((item) => (item.id === tilePlaceId ? applyDetails(item, details) : item)),
+        );
+      })
+      .catch(() => {
+        if (isCurrent) setStatus('unavailable');
+      });
+    return () => {
+      isCurrent = false;
+    };
+  }, [tilePlaceId, needsDetails, title, latitude, longitude]);
+
+  return status;
+}
