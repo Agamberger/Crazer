@@ -1,12 +1,19 @@
 /** Why a contribution request failed. */
 export type ContributionErrorKind =
-  'not_authenticated' | 'forbidden' | 'not_found' | 'invalid' | 'quota_reached' | 'network';
+  | 'not_authenticated'
+  | 'forbidden'
+  | 'not_found'
+  | 'invalid'
+  | 'closed'
+  | 'quota_reached'
+  | 'network';
 
 const USER_MESSAGES: Record<ContributionErrorKind, string> = {
   not_authenticated: 'Connecte-toi pour contribuer.',
   forbidden: 'Tu ne peux pas faire ça.',
   not_found: 'Ce contenu n’existe plus.',
   invalid: 'Contribution invalide.',
+  closed: 'Ce vote est déjà terminé.',
   quota_reached: 'Limite atteinte pour le moment. Réessaie plus tard.',
   network: 'Impossible de joindre Crazer. Vérifie ta connexion.',
 };
@@ -16,6 +23,7 @@ const KIND_BY_CODE: Record<string, ContributionErrorKind> = {
   '42501': 'forbidden',
   P0002: 'not_found',
   '22023': 'invalid',
+  '55000': 'closed',
   '23514': 'invalid',
   '23505': 'invalid',
   '54000': 'quota_reached',

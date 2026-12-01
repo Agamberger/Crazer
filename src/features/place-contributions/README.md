@@ -17,10 +17,10 @@ Content added by Crazer users to any place — Crazer, OpenStreetMap or a Google
 ## Data (migration `place_contributions`)
 
 - **Photos** — `place_photos` + private Storage bucket `place-photos` (JPEG, 2 MB max). Files: `<place_id>/<photo_id>.jpg` and `<place_id>/<photo_id>_thumb.jpg`, uploaded first, then registered with the RPC `add_place_photo` (checks both files exist and belong to the caller). Quotas: **10 photos per user per rolling day, 20 visible photos per place** (`54000` → `quota_reached`). Reports through `report_place_photo` (one per user, not on one's own photo): **hidden from the 3rd report**; a hidden photo stays visible to its uploader only. `delete_place_photo` removes the row; the app then removes both files.
-- **Opening hours** — `place_hours_proposals.periods` = `[{ day: 0–6 (0 = Monday), open: "HH:MM", close: "HH:MM" }]` (a day without period is closed, `close < open` ends after midnight, 21 periods max). `propose_place_hours` replaces the caller's pending proposal. `vote_place_hours` (not on one's own proposal, a new vote replaces the previous one): **confirmed with ≥ 2 « Oui » and more « Oui » than « Non »**, **rejected with ≥ 2 « Non » and more « Non » than « Oui »**.
+- **Opening hours** — `place_hours_proposals.periods` = `[{ day: 0–6 (0 = Monday), open: "HH:MM", close: "HH:MM" }]` (a day without period is closed, `close < open` ends after midnight, 21 periods max). `propose_place_hours` replaces the caller's pending proposal. `vote_place_hours` (not on one's own proposal, a new vote replaces the previous one): **confirmed with ≥ 2 « Oui » and more « Oui » than « Non »**, **rejected with ≥ 2 « Non » and more « Non » than « Oui »**. A confirmed or rejected proposal is final: a later vote is refused (`55000`, `ContributionError` kind `closed`).
 - **Reviews** — `place_reviews`: one per user and place, 1–5 stars, comment ≤ 500 characters; authors write their own rows directly (RLS).
 - **Summaries** — `get_place_contribution_summaries(place_ids)` (≤ 100 places): visible photos, review count, average rating, latest confirmed hours.
-- Reads: any authenticated user. Writes: RPCs only for photos, reports, hours and votes.
+- Reads: any authenticated user who can see the place (`is_place_visible`: public, or created by them), photo files included. Writes: RPCs only for photos, reports, hours and votes.
 
 ## Code
 
