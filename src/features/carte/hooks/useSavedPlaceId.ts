@@ -13,12 +13,13 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
  * @returns the `places` id, or `null`
  */
 export function useSavedPlaceId(place: PlaceItem): string | null {
-  const ownId = !place.googlePlaceId && UUID_PATTERN.test(place.id) ? place.id : null;
+  // A saved Crazer place keeps its own row, even when it is linked to a Google place.
+  const ownId = UUID_PATTERN.test(place.id) ? place.id : null;
   const [googleRowId, setGoogleRowId] = useState<string | null>(null);
 
   useEffect(() => {
     setGoogleRowId(null);
-    if (!place.googlePlaceId) return undefined;
+    if (!place.googlePlaceId || ownId) return undefined;
     let isCurrent = true;
     placeContributionsService
       .findPlaceIdByGooglePlaceId(place.googlePlaceId)
@@ -31,7 +32,7 @@ export function useSavedPlaceId(place: PlaceItem): string | null {
     return () => {
       isCurrent = false;
     };
-  }, [place.googlePlaceId]);
+  }, [place.googlePlaceId, ownId]);
 
   return ownId ?? googleRowId;
 }

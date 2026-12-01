@@ -1,5 +1,15 @@
 import { MAP_ATTRIBUTION_HTML, MAP_STYLE_URLS } from '../constants';
 import { MapRegion, MapStyleMode, PlaceItem } from '../types/carte';
+import {
+  LEAFLET_POIS_MESSAGE,
+  MAX_TILE_POIS_READ,
+  TILE_POIS_AHEAD_RATIO,
+  TILE_POIS_LAYER_ID,
+  TILE_POIS_MIN_ZOOM,
+  TILE_POIS_SOURCE,
+  TILE_POIS_SOURCE_LAYER,
+} from './tilePois';
+import { KEPT_OSM_VALUES } from '../services/osmPlacesService';
 
 /**
  * Fallback Leaflet map drawing OpenFreeMap vector tiles through MapLibre GL JS, used when
@@ -32,6 +42,16 @@ export interface LeafletMapState {
 export interface MapVisibleArea extends MapRegion {
   radiusM: number;
 }
+
+/** Zoom from which place names are written under the pins (the selected place always shows it). */
+export const MARKER_LABEL_MIN_ZOOM = 15;
+/**
+ * Zoom from which place pins are shown, for every source (Crazer, OpenStreetMap, Google): the
+ * neighbourhood zoom the tile places are read from. The selected place is always shown.
+ */
+export const MARKER_MIN_ZOOM = TILE_POIS_MIN_ZOOM;
+/** Duration of the fade of a pin appearing or disappearing (ms). */
+export const MARKER_FADE_MS = 250;
 
 export const CATEGORY_EMOJIS: Record<string, string> = {
   resto: '🍕',
@@ -95,25 +115,47 @@ export const buildLeafletHtml = (mode: MapStyleMode, state: LeafletMapState): st
           body, html, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #121214; }
           .leaflet-control-attribution { font-size: 9px !important; background: rgba(0,0,0,0.6) !important; color: #aaa !important; }
           .leaflet-control-attribution a { color: #ddd !important; }
+          .place-pin { transition: opacity ${MARKER_FADE_MS}ms ease; animation: pin-fade-in ${MARKER_FADE_MS}ms ease; }
+          .place-pin.pin-static { animation: none; }
+          .place-pin.pin-leaving, #map:not(.show-pins) .place-pin:not(.selected-pin) { opacity: 0; pointer-events: none; }
+          @keyframes pin-fade-in { from { opacity: 0; } to { opacity: 1; } }
+          .marker-wrap { position: relative; width: 26px; height: 26px; }
           .custom-marker {
             display: flex;
             align-items: center;
             justify-content: center;
-            width: 38px;
-            height: 38px;
-            border-radius: 19px;
+            width: 26px;
+            height: 26px;
+            border-radius: 13px;
             background-color: #1E2028;
-            border: 2px solid #FF6B35;
-            font-size: 18px;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.4);
+            border: 1.5px solid #FF6B35;
+            box-sizing: border-box;
+            font-size: 13px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.4);
             transition: transform 0.2s ease;
           }
           .custom-marker.selected {
             background-color: #FF6B35;
             border-color: #FFFFFF;
-            transform: scale(1.25);
+            transform: scale(1.3);
             z-index: 9999 !important;
           }
+          .marker-label {
+            display: none;
+            position: absolute;
+            top: 28px;
+            left: 50%;
+            transform: translateX(-50%);
+            max-width: 110px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font: 600 10px/1.2 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            color: #FFFFFF;
+            text-shadow: 0 0 3px #000, 0 0 2px #000, 0 1px 2px #000;
+            pointer-events: none;
+          }
+          .show-labels .marker-label, .marker-label.selected { display: block; }
           .user-marker {
             display: flex;
             align-items: center;
@@ -137,7 +179,37 @@ export const buildLeafletHtml = (mode: MapStyleMode, state: LeafletMapState): st
           var markersLayer = L.layerGroup().addTo(map);
           var userLayer = L.layerGroup().addTo(map);
 
-          L.maplibreGL(${serializeForScript(basemapOptions)}).addTo(map);
+          var glLayer = L.maplibreGL(${serializeForScript(basemapOptions)});
+          glLayer.addTo(map);
+          var POI_LAYER = ${serializeForScript(TILE_POIS_LAYER_ID)};
+          var POI_SOURCE = ${serializeForScript(TILE_POIS_SOURCE)};
+          var POI_SOURCE_LAYER = ${serializeForScript(TILE_POIS_SOURCE_LAYER)};
+          var POI_MIN_ZOOM = ${serializeForScript(TILE_POIS_MIN_ZOOM)};
+          var POI_MAX = ${serializeForScript(MAX_TILE_POIS_READ)};
+          var POI_AHEAD_RATIO = ${serializeForScript(TILE_POIS_AHEAD_RATIO)};
+          var POI_KINDS = {};
+          ${serializeForScript(KEPT_OSM_VALUES)}.forEach(function (kind) { POI_KINDS[kind] = true; });
+          var poiTimer = null;
+          var LABEL_MIN_ZOOM = ${serializeForScript(MARKER_LABEL_MIN_ZOOM)};
+          var PIN_MIN_ZOOM = ${serializeForScript(MARKER_MIN_ZOOM)};
+          var PIN_FADE_MS = ${serializeForScript(MARKER_FADE_MS)};
+          // Pins shown, by place id: only added or removed places fade in / out.
+          var pinsById = {};
+          function escapeHtml(text) {
+            return String(text).replace(/[&<>"']/g, function (c) {
+              return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+            });
+          }
+          function toggleClass(element, name, enabled) {
+            if (enabled) element.classList.add(name);
+            else element.classList.remove(name);
+          }
+          function updateZoomClasses() {
+            var container = map.getContainer();
+            toggleClass(container, 'show-pins', map.getZoom() >= PIN_MIN_ZOOM);
+            toggleClass(container, 'show-labels', map.getZoom() >= LABEL_MIN_ZOOM);
+          }
+          map.on('zoomend', updateZoomClasses);
 
           // WebView native (Expo Go) ou page parente (iframe sur le web).
           function notify(payload) {
@@ -164,21 +236,53 @@ export const buildLeafletHtml = (mode: MapStyleMode, state: LeafletMapState): st
               });
               L.marker([userLoc.latitude, userLoc.longitude], { icon: userIcon, zIndexOffset: 1000 }).addTo(userLayer);
             }
-            markersLayer.clearLayers();
+            var nextPins = {};
             (placesData || []).forEach(function(place) {
               var isSelected = place.id === selectedId;
-              var emoji = EMOJIS[place.category] || EMOJIS.all;
-              var icon = L.divIcon({
-                className: '',
-                html: '<div class="custom-marker ' + (isSelected ? 'selected' : '') + '">' + emoji + '</div>',
-                iconSize: [38, 38],
-                iconAnchor: [19, 19]
-              });
-              var marker = L.marker([place.latitude, place.longitude], { icon: icon, title: place.title }).addTo(markersLayer);
+              var key = JSON.stringify([place.latitude, place.longitude, place.category, place.title, place.googlePlaceId || null, isSelected]);
+              var pin = pinsById[place.id];
+              if (pin && pin.key === key) {
+                nextPins[place.id] = pin;
+                return;
+              }
+              if (pin) {
+                // Place already shown and changed (selection, name…): redrawn without a fade.
+                pin.marker.setLatLng([place.latitude, place.longitude]);
+                pin.marker.setIcon(buildPinIcon(place, isSelected, true));
+                pin.key = key;
+                nextPins[place.id] = pin;
+                return;
+              }
+              var marker = L.marker([place.latitude, place.longitude], { icon: buildPinIcon(place, isSelected, false), title: place.title }).addTo(markersLayer);
               marker.on('click', function() {
                 notify({ type: 'SELECT_PLACE', id: place.id });
               });
+              nextPins[place.id] = { marker: marker, key: key };
             });
+            Object.keys(pinsById).forEach(function(id) {
+              if (!nextPins[id]) fadeOutPin(pinsById[id].marker);
+            });
+            pinsById = nextPins;
+          }
+
+          function buildPinIcon(place, isSelected, isStatic) {
+            var emoji = EMOJIS[place.category] || EMOJIS.all;
+            // No name on the map for a Google place (EEA terms): the pin only.
+            var label = place.googlePlaceId
+              ? ''
+              : '<div class="marker-label' + (isSelected ? ' selected' : '') + '">' + escapeHtml(place.title) + '</div>';
+            return L.divIcon({
+              className: 'place-pin' + (isStatic ? ' pin-static' : '') + (isSelected ? ' selected-pin' : ''),
+              html: '<div class="marker-wrap"><div class="custom-marker ' + (isSelected ? 'selected' : '') + '">' + emoji + '</div>' + label + '</div>',
+              iconSize: [26, 26],
+              iconAnchor: [13, 13]
+            });
+          }
+
+          function fadeOutPin(marker) {
+            var element = marker.getElement();
+            if (element) element.classList.add('pin-leaving');
+            setTimeout(function() { markersLayer.removeLayer(marker); }, PIN_FADE_MS);
           }
 
           // Web : la page parente envoie les mises à jour par postMessage.
@@ -205,7 +309,68 @@ export const buildLeafletHtml = (mode: MapStyleMode, state: LeafletMapState): st
           }
           map.on('moveend', notifyRegion);
 
+          // OpenStreetMap places of the loaded tiles (« poi » layer): no network request.
+          // An invisible layer loads them in every style (the dark style does not draw them).
+          function addPoiLayer(gl) {
+            if (gl.getLayer(POI_LAYER) || !gl.getSource(POI_SOURCE)) return;
+            gl.addLayer({
+              id: POI_LAYER,
+              type: 'circle',
+              source: POI_SOURCE,
+              'source-layer': POI_SOURCE_LAYER,
+              minzoom: POI_MIN_ZOOM,
+              paint: { 'circle-radius': 1, 'circle-opacity': 0 }
+            });
+          }
+          function collectPois(gl) {
+            if (map.getZoom() < POI_MIN_ZOOM) return [];
+            // Around the screen too: the pins are already there after a small move.
+            var bounds = map.getBounds();
+            var around = bounds.pad(POI_AHEAD_RATIO);
+            var seen = {};
+            var pois = [];
+            var features = gl.querySourceFeatures(POI_SOURCE, { sourceLayer: POI_SOURCE_LAYER });
+            for (var i = 0; i < features.length; i++) {
+              var f = features[i];
+              var p = f.properties || {};
+              var coords = f.geometry && f.geometry.type === 'Point' ? f.geometry.coordinates : null;
+              var kind = POI_KINDS[p.subclass] ? p.subclass : POI_KINDS[p['class']] ? p['class'] : null;
+              if (!p.name || !kind || !coords || !around.contains([coords[1], coords[0]])) continue;
+              var id = f.id !== undefined && f.id !== null
+                ? String(f.id)
+                : p.name + '@' + coords[1].toFixed(5) + ',' + coords[0].toFixed(5);
+              if (seen[id]) continue;
+              seen[id] = true;
+              var poi = { id: id, name: p.name, kind: kind, lat: coords[1], lng: coords[0] };
+              if (typeof p.rank === 'number') poi.rank = p.rank;
+              if (!bounds.contains([coords[1], coords[0]])) poi.offscreen = true;
+              pois.push(poi);
+            }
+            // On screen first, then the most important (tile rank): the app keeps the first ones after
+            // the category filter, so the same ones stay after a small move.
+            pois.sort(function (a, b) {
+              var byScreen = (a.offscreen ? 1 : 0) - (b.offscreen ? 1 : 0);
+              if (byScreen) return byScreen;
+              var byRank = (a.rank === undefined ? Infinity : a.rank) - (b.rank === undefined ? Infinity : b.rank);
+              return byRank || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+            });
+            pois = pois.slice(0, POI_MAX);
+            return pois;
+          }
+          function schedulePois(gl) {
+            if (poiTimer) clearTimeout(poiTimer);
+            poiTimer = setTimeout(function () {
+              notify({ type: ${serializeForScript(LEAFLET_POIS_MESSAGE)}, pois: collectPois(gl) });
+            }, 300);
+          }
+          var gl = glLayer && glLayer.getMaplibreMap ? glLayer.getMaplibreMap() : null;
+          if (gl) {
+            gl.on('styledata', function () { addPoiLayer(gl); });
+            gl.on('idle', function () { schedulePois(gl); });
+          }
+
           updateMapState(${stateArgs(state)});
+          updateZoomClasses();
           notifyRegion();
         </script>
       </body>

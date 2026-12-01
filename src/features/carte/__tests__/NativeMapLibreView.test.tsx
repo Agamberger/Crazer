@@ -53,7 +53,10 @@ describe('NativeMapLibreView', () => {
 
   it('renders one marker per place and forwards the selected place', () => {
     const onSelectPlace = jest.fn();
-    const { getByLabelText, queryByLabelText } = renderMap({ onSelectPlace });
+    const { getByLabelText, queryByLabelText } = renderMap({
+      onSelectPlace,
+      center: { ...center, zoomLevel: 15 },
+    });
 
     expect(queryByLabelText('Votre position')).toBeNull();
     fireEvent.press(getByLabelText('Sélectionner Le Resto'));
@@ -64,5 +67,17 @@ describe('NativeMapLibreView', () => {
     const { getByLabelText } = renderMap({ userLocation: { latitude: 48.8, longitude: 2.3 } });
 
     expect(getByLabelText('Votre position')).toBeTruthy();
+  });
+
+  it('hides the pins below the neighbourhood zoom, except the selected place', () => {
+    const { getByTestId } = renderMap({ selectedPlaceId: 'p2' });
+
+    const hidden = { includeHiddenElements: true };
+    expect(getByTestId('native-place-marker-p1', hidden).props.accessibilityElementsHidden).toBe(
+      true,
+    );
+    expect(getByTestId('native-place-marker-p2', hidden).props.accessibilityElementsHidden).toBe(
+      false,
+    );
   });
 });

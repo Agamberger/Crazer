@@ -94,11 +94,15 @@ async function loadPlace(
  * Light data of a Google place (lists, pins), from the session cache when possible.
  *
  * @param placeId - Google place ID
+ * @param sessionToken - autocomplete session this request ends, if any
  * @returns the summary of the place
  * @throws GooglePlacesError on any failure
  */
-export function getGooglePlaceSummary(placeId: string): Promise<GooglePlaceSummary> {
-  return loadPlace(placeId, 'summary');
+export function getGooglePlaceSummary(
+  placeId: string,
+  sessionToken?: string,
+): Promise<GooglePlaceSummary> {
+  return loadPlace(placeId, 'summary', sessionToken);
 }
 
 /**

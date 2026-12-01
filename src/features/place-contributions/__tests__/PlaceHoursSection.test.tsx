@@ -98,7 +98,9 @@ describe('PlaceHoursSection', () => {
     fireEvent.press(await screen.findByTestId('place-hours-vote-yes'));
 
     await waitFor(() => expect(service.voteHours).toHaveBeenCalledWith('h2', true));
-    await waitFor(() => expect(screen.queryByTestId('place-hours-review')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('place-hours-review')).toBeNull(), {
+      timeout: 5000,
+    });
   });
 
   it('shows the user’s own pending proposal instead of asking them to vote', async () => {

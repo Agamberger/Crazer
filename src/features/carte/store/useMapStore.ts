@@ -7,6 +7,7 @@ import {
   MapRegion,
   OutingTargetKind,
 } from '../types/carte';
+import { capTilePlaces } from '../utils/tilePois';
 
 export const INITIAL_PLACES: PlaceItem[] = [];
 export const INITIAL_POIS = INITIAL_PLACES;
@@ -72,8 +73,7 @@ export const useMapStore = create<MapState>((set, get) => ({
 
   setSearchQuery: (query: string) => set({ searchQuery: query }),
 
-  setSelectedCategory: (category: PlaceCategoryFilter) =>
-    set({ selectedCategory: category }),
+  setSelectedCategory: (category: PlaceCategoryFilter) => set({ selectedCategory: category }),
 
   setMapStyleMode: (mode: MapStyleMode) => set({ mapStyleMode: mode }),
 
@@ -90,10 +90,8 @@ export const useMapStore = create<MapState>((set, get) => ({
       };
     }),
 
-  setSelectedPlaceId: (id: string | null) =>
-    set({ selectedPlaceId: id, selectedPoiId: id }),
-  setSelectedPoiId: (id: string | null) =>
-    set({ selectedPlaceId: id, selectedPoiId: id }),
+  setSelectedPlaceId: (id: string | null) => set({ selectedPlaceId: id, selectedPoiId: id }),
+  setSelectedPoiId: (id: string | null) => set({ selectedPlaceId: id, selectedPoiId: id }),
 
   setTargetOutingId: (id: string | null, kind: OutingTargetKind = 'step') =>
     set({ targetOutingId: id, targetKind: kind }),
@@ -119,20 +117,14 @@ export const useMapStore = create<MapState>((set, get) => ({
       selectedPoiId: null,
     }),
 
+  // Category filter only: the search bar queries Google (place or area), its text must not hide
+  // the places of the map.
   getFilteredPlaces: () => {
-    const { places, selectedCategory, searchQuery } = get();
-    return places.filter((place) => {
-      const matchCategory =
-        selectedCategory === 'all' || place.category === selectedCategory;
-      const matchSearch =
-        searchQuery.trim() === '' ||
-        place.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        place.address.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (place.description &&
-          place.description.toLowerCase().includes(searchQuery.toLowerCase()));
-
-      return matchCategory && matchSearch;
-    });
+    const { places, selectedCategory, selectedPlaceId } = get();
+    const inCategory = places.filter(
+      (place) => selectedCategory === 'all' || place.category === selectedCategory,
+    );
+    return capTilePlaces(inCategory, selectedPlaceId);
   },
 
   getFilteredPois: () => {

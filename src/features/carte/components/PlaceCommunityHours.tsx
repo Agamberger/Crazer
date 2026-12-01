@@ -5,6 +5,13 @@ import { useSavedPlaceId } from '../hooks/useSavedPlaceId';
 import { ensurePlaceExists } from '../services/placeService';
 import { PlaceItem } from '../types/carte';
 
+/** Name of the source of a place's own hours, revealed on demand. */
+const sourceLabelOf = (place: PlaceItem): string | undefined => {
+  if (place.googlePlaceId) return 'Google Maps';
+  if (place.id.startsWith('osm-')) return 'OpenStreetMap';
+  return undefined;
+};
+
 export interface PlaceCommunityHoursProps {
   place: PlaceItem;
 }
@@ -25,7 +32,7 @@ export const PlaceCommunityHours: React.FC<PlaceCommunityHoursProps> = ({ place 
       resolvePlaceId={resolvePlaceId}
       fallbackHours={place.openingHours}
       fallbackOpenNow={place.isOpenNow}
-      fallbackSourceLabel={place.googlePlaceId ? 'Google Maps' : undefined}
+      fallbackSourceLabel={sourceLabelOf(place)}
     />
   );
 };
