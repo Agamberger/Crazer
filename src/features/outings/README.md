@@ -32,7 +32,7 @@ Entry points:
 ### Sorties tab: list / agenda (`OutingsCalendar`)
 
 - The Sorties tab has a « Liste / Agenda » switch (`SegmentedControl`). The agenda shows the user's outings (`useVisibleOutings`) on a calendar with a « Jour / Semaine / Mois » zoom (month by default), previous / next period buttons and « Aujourd’hui ».
-- Built on [`react-native-big-calendar`](https://github.com/acro5piano/react-native-big-calendar) (themed with the app palette, French, weeks start on Monday). Tapping an outing opens its hub; tapping a day header of the month view zooms on that day.
+- Built on [`react-native-big-calendar`](https://github.com/acro5piano/react-native-big-calendar) (themed with the app palette, French, weeks start on Monday). Look: compact header (title, « Aujourd’hui », arrows), today as a filled circle, no grid lines (soft rounded tiles in the month view, barely visible hour guides in day / week), colored dots per outing in the month view (primary = planned, secondary = draft, muted = done), rounded blocks with the title (and the time in day view) in the day / week views, opened on 8:00. The pieces are in `components/OutingsCalendarParts.tsx`. Tapping an outing opens its hub; tapping a day header of the month view zooms on that day.
 - `utils/calendarUtils.ts`: `outingsToCalendarEvents` (outings without a date and cancelled ones are left out; an outing is drawn as a 2 h slot), `shiftCalendarDate`, `formatCalendarTitle`.
 
 ### Hub (`OutingHub`, `useOutingHub`)

@@ -29,7 +29,7 @@ const lastProps = () => mockCalendar.mock.calls[mockCalendar.mock.calls.length -
 const renderCalendar = (props: Partial<React.ComponentProps<typeof OutingsCalendar>> = {}) => {
   const utils = render(<OutingsCalendar outings={[OUTING]} onPressOuting={jest.fn()} {...props} />);
   // The calendar waits for its container to be measured.
-  fireEvent(utils.getByTestId('outings-calendar').children[3] as never, 'layout', {
+  fireEvent(utils.getByTestId('outings-calendar-body'), 'layout', {
     nativeEvent: { layout: { height: 500, width: 300, x: 0, y: 0 } },
   });
   return utils;
@@ -47,7 +47,8 @@ describe('OutingsCalendar', () => {
     const props = lastProps();
     expect(props.mode).toBe('month');
     expect(props.weekStartsOn).toBe(1);
-    expect(props.height).toBe(500);
+    expect(props.height).toBe(420); // compact month grid, even in a taller container
+    expect(props.hourRowHeight).toBe(40);
     expect(props.events).toHaveLength(1);
     expect(props.events[0].title).toBe('Bowling');
   });
@@ -56,6 +57,7 @@ describe('OutingsCalendar', () => {
     const { getByTestId } = renderCalendar();
     fireEvent.press(getByTestId('outings-calendar-mode-day'));
     expect(lastProps().mode).toBe('day');
+    expect(lastProps().height).toBe(500); // day / week fill the container
     fireEvent.press(getByTestId('outings-calendar-mode-week'));
     expect(lastProps().mode).toBe('week');
     fireEvent.press(getByTestId('outings-calendar-mode-month'));

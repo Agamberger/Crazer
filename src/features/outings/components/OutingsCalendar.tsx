@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { LayoutChangeEvent, View } from 'react-native';
-import { Calendar } from 'react-native-big-calendar';
+import { Calendar, CalendarTouchableOpacityProps } from 'react-native-big-calendar';
 // French day / month names of the calendar (it formats its dates with dayjs).
 import 'dayjs/locale/fr';
 import { AppText, Button, IconButton, SegmentedControl, SegmentOption } from '@/shared/components';
-import { makeStyles, spacing, useTheme } from '@/shared/theme';
+import { makeStyles, radii, spacing, typography, useTheme, withAlpha } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
 import {
   CalendarMode,
@@ -13,12 +13,26 @@ import {
   outingsToCalendarEvents,
   shiftCalendarDate,
 } from '../utils/calendarUtils';
+import {
+  MonthDayNumber,
+  MonthEventDot,
+  MonthWeekdaysHeader,
+  TimelineEvent,
+  outingStatusColor,
+} from './OutingsCalendarParts';
 
 export const CALENDAR_MODE_OPTIONS: ReadonlyArray<SegmentOption<CalendarMode>> = [
   { value: 'day', label: 'Jour' },
   { value: 'week', label: 'Semaine' },
   { value: 'month', label: 'Mois' },
 ];
+
+/** The day and week views open scrolled on the morning, not on midnight. */
+const FIRST_VISIBLE_HOUR = 8;
+
+/** Compact sizes: the month grid stops at this height (rows of about 55 px), hours are 40 px. */
+const MONTH_MAX_HEIGHT = 420;
+const HOUR_ROW_HEIGHT = 40;
 
 export interface OutingsCalendarProps {
   outings: ReadonlyArray<OutingRow>;
@@ -52,9 +66,9 @@ export const OutingsCalendar: React.FC<OutingsCalendarProps> = ({
         nowIndicator: colors.error,
         gray: {
           100: colors.surface,
-          200: colors.border,
-          300: colors.border,
-          500: colors.textSecondary,
+          200: withAlpha(colors.border, 0.18),
+          300: withAlpha(colors.border, 0.18),
+          500: colors.textMuted,
           800: colors.textPrimary,
         },
         moreLabel: colors.textSecondary,
@@ -77,6 +91,16 @@ export const OutingsCalendar: React.FC<OutingsCalendarProps> = ({
         testID={`${testID}-mode`}
       />
       <View style={styles.navigation}>
+        <AppText variant="h3" style={styles.title} numberOfLines={1} testID={`${testID}-title`}>
+          {formatCalendarTitle(date, mode)}
+        </AppText>
+        <Button
+          title="Aujourd’hui"
+          variant="ghost"
+          size="sm"
+          onPress={() => setDate(new Date())}
+          testID={`${testID}-today`}
+        />
         <IconButton
           icon="chevron-back"
           variant="ghost"
@@ -84,9 +108,6 @@ export const OutingsCalendar: React.FC<OutingsCalendarProps> = ({
           onPress={() => shift(-1)}
           testID={`${testID}-prev`}
         />
-        <AppText weight="semibold" style={styles.title} testID={`${testID}-title`}>
-          {formatCalendarTitle(date, mode)}
-        </AppText>
         <IconButton
           icon="chevron-forward"
           variant="ghost"
@@ -95,26 +116,56 @@ export const OutingsCalendar: React.FC<OutingsCalendarProps> = ({
           testID={`${testID}-next`}
         />
       </View>
-      <Button
-        title="Aujourd’hui"
-        variant="outline"
-        size="sm"
-        onPress={() => setDate(new Date())}
-        style={styles.today}
-        testID={`${testID}-today`}
-      />
-      <View style={styles.body} onLayout={handleLayout}>
+      <View
+        style={mode === 'month' ? styles.monthBody : styles.body}
+        onLayout={handleLayout}
+        testID={`${testID}-body`}
+      >
         {height > 0 ? (
           <Calendar<OutingCalendarEvent>
             events={events}
-            height={height}
+            height={mode === 'month' ? Math.min(height, MONTH_MAX_HEIGHT) : height}
+            hourRowHeight={HOUR_ROW_HEIGHT}
             mode={mode}
             date={date}
             locale="fr"
             weekStartsOn={1}
             swipeEnabled={false}
+            scrollOffsetMinutes={FIRST_VISIBLE_HOUR * 60}
             theme={calendarTheme}
             eventCellTextColor={colors.onPrimary}
+            eventCellStyle={(event: OutingCalendarEvent) => ({
+              backgroundColor: outingStatusColor(event.outing.status, colors),
+              borderRadius: radii.sm,
+            })}
+            renderEvent={
+              mode === 'month'
+                ? (event: OutingCalendarEvent, touchableProps: CalendarTouchableOpacityProps) => (
+                    <MonthEventDot
+                      key={touchableProps.key}
+                      event={event}
+                      touchableProps={touchableProps}
+                      color={outingStatusColor(event.outing.status, colors)}
+                    />
+                  )
+                : (event: OutingCalendarEvent, touchableProps: CalendarTouchableOpacityProps) => (
+                    <TimelineEvent
+                      key={touchableProps.key}
+                      event={event}
+                      touchableProps={touchableProps}
+                      showTime={mode === 'day'}
+                    />
+                  )
+            }
+            renderHeaderForMonthView={MonthWeekdaysHeader}
+            renderCustomDateForMonth={(day) => <MonthDayNumber date={day} shownMonth={date} />}
+            eventMinHeightForMonthView={10}
+            moreLabel="+{moreCount}"
+            bodyContainerStyle={styles.calendarBody}
+            calendarCellStyle={mode === 'month' ? styles.monthCell : styles.hourCell}
+            hourStyle={styles.hour}
+            dayHeaderHighlightColor={colors.onPrimary}
+            weekDayHeaderHighlightColor={colors.primaryText}
             onPressEvent={(event) => onPressOuting(event.outing)}
             onPressDateHeader={(pressed) => {
               setDate(pressed);
@@ -127,9 +178,31 @@ export const OutingsCalendar: React.FC<OutingsCalendarProps> = ({
   );
 };
 
-const useStyles = makeStyles(() => ({
+const useStyles = makeStyles(({ colors }) => ({
+  calendarBody: {
+    borderWidth: 0,
+  },
+  // Month: soft rounded tiles instead of a ruled grid.
+  monthCell: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.md,
+    borderWidth: 0,
+    margin: 2,
+  },
+  // Day / week: hour guides barely visible.
+  hourCell: {
+    borderColor: withAlpha(colors.border, 0.18),
+  },
+  hour: {
+    color: colors.textMuted,
+    fontSize: typography.fontSizes.xs,
+  },
   body: {
     flex: 1,
+  },
+  // The month rows stretch to the body: a fixed body keeps the grid compact.
+  monthBody: {
+    height: MONTH_MAX_HEIGHT,
   },
   container: {
     flex: 1,
@@ -144,10 +217,5 @@ const useStyles = makeStyles(() => ({
   },
   title: {
     flex: 1,
-    textAlign: 'center',
-  },
-  today: {
-    alignSelf: 'center',
-    marginBottom: spacing.sm,
   },
 }));

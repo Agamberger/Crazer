@@ -55,14 +55,14 @@ const startOfWeek = (date: Date): Date => {
   return monday;
 };
 
-/** Title of the shown period: « Samedi 5 décembre 2026 », « 30 nov. – 6 déc. 2026 », « Décembre 2026 ». */
+/** Title of the shown period: « Sam. 5 déc. 2026 », « 30 nov. – 6 déc. 2026 », « Décembre 2026 ». */
 export const formatCalendarTitle = (date: Date, mode: CalendarMode): string => {
   if (mode === 'day') {
     return capitalize(
       date.toLocaleDateString('fr-FR', {
-        weekday: 'long',
+        weekday: 'short',
         day: 'numeric',
-        month: 'long',
+        month: 'short',
         year: 'numeric',
       }),
     );

@@ -63,7 +63,7 @@ describe('formatCalendarTitle', () => {
   const date = new Date(2026, 11, 5); // samedi 5 décembre 2026
 
   it('formate le jour, la semaine et le mois', () => {
-    expect(formatCalendarTitle(date, 'day')).toBe('Samedi 5 décembre 2026');
+    expect(formatCalendarTitle(date, 'day')).toMatch(/^Sam\.? 5 déc\.? 2026$/);
     expect(formatCalendarTitle(date, 'month')).toBe('Décembre 2026');
     expect(formatCalendarTitle(date, 'week')).toMatch(/^30 nov\.? – 6 déc\.? 2026$/);
   });
