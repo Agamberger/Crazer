@@ -99,7 +99,8 @@ function refreshSelectedPlace(selected: PlaceItem, loaded: PlaceItem): PlaceItem
  * Keeps the selected place on the map while it is selected, whatever its source: the database
  * never returns Google places, and a tile place may leave the tiles after a zoom. A Crazer /
  * OSM place linked to the Google place it stands for keeps that link, and a place found again
- * that the selected Google place stands for is not drawn twice.
+ * that the selected place stands for (e.g. the saved row of a selected tile place) is not drawn
+ * twice.
  *
  * @param loaded - places loaded from the database and the tiles
  * @returns the loaded places, with the selected place kept (or put first when missing)
@@ -113,7 +114,7 @@ function keepSelectedPlace(loaded: PlaceItem[]): PlaceItem[] {
       place.id === selected.id ? refreshSelectedPlace(selected, place) : place,
     );
   }
-  const duplicate = selected.googlePlaceId ? findSamePlace(loaded, selected) : undefined;
+  const duplicate = findSamePlace(loaded, selected);
   return [selected, ...loaded.filter((place) => place !== duplicate)];
 }
 

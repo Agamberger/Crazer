@@ -1,5 +1,6 @@
 import { supabase } from '@/shared/lib/supabase';
 import { PlaceHoursProposalRow, PlacePhotoRow, PlaceReviewRow } from '@/shared/types';
+import { PlaceSource } from '@/shared/types/place';
 import {
   OpeningPeriod,
   PhotoReportReason,
@@ -98,18 +99,19 @@ export const placeContributionsService = {
   },
 
   /**
-   * `places` row of a Google place already saved by someone, if any.
+   * `places` row of an external place (Google, OpenStreetMap…) already saved by someone, if any.
    *
-   * @param googlePlaceId - Google place ID
+   * @param source - provider of the place
+   * @param sourceId - id of the place at that provider (Google place ID, `tile/…` for OSM)
    * @returns the row id, or `null` when nobody saved this place yet
    * @throws ContributionError on failure
    */
-  async findPlaceIdByGooglePlaceId(googlePlaceId: string): Promise<string | null> {
+  async findPlaceIdBySource(source: PlaceSource, sourceId: string): Promise<string | null> {
     const { data, error } = await supabase
       .from('places')
       .select('id')
-      .eq('source', 'google')
-      .eq('source_id', googlePlaceId)
+      .eq('source', source)
+      .eq('source_id', sourceId)
       .maybeSingle();
     if (error) throw toContributionError(error);
     return data?.id ?? null;

@@ -1,5 +1,5 @@
 import { categoryOfOsmValue } from '../services/osmPlacesService';
-import { PlaceItem } from '../types/carte';
+import { PlaceItem, UNKNOWN_PLACE_ADDRESS } from '../types/carte';
 
 /**
  * OpenStreetMap places of interest read from the OpenFreeMap vector tiles already loaded by
@@ -152,7 +152,7 @@ export function tilePoisToPlaces(pois: readonly TilePoi[]): PlaceItem[] {
       category,
       latitude: poi.latitude,
       longitude: poi.longitude,
-      address: 'Adresse non renseignée',
+      address: UNKNOWN_PLACE_ADDRESS,
       rating: 0,
       reviewsCount: 0,
     });

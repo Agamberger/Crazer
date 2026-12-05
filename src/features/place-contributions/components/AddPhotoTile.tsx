@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AppModal, AppText, Button } from '@/shared/components';
+import { AppModal, AppText, Button, Card, Loader } from '@/shared/components';
 import { colors, iconSizes, radii, spacing } from '@/shared/constants/theme';
 import { PhotoSource } from '../services/photoProcessing';
 import { THUMBNAIL_HEIGHT } from './PhotoThumbnail';
@@ -26,7 +26,8 @@ export const AddPhotoTile: React.FC<AddPhotoTileProps> = ({ isUploading, onAdd }
 
   return (
     <View>
-      <TouchableOpacity
+      <Card
+        variant="outlined"
         style={styles.tile}
         disabled={isUploading}
         onPress={() => (canUseCamera ? setIsChoosing(true) : onAdd('library'))}
@@ -35,14 +36,14 @@ export const AddPhotoTile: React.FC<AddPhotoTileProps> = ({ isUploading, onAdd }
         testID="place-photos-add"
       >
         {isUploading ? (
-          <ActivityIndicator color={colors.textSecondary} />
+          <Loader size="small" style={styles.loader} testID="place-photos-uploading" />
         ) : (
           <Ionicons name="add" size={iconSizes.lg} color={colors.textSecondary} />
         )}
         <AppText variant="caption" color="muted">
           Photo
         </AppText>
-      </TouchableOpacity>
+      </Card>
 
       <AppModal
         visible={isChoosing}
@@ -76,6 +77,9 @@ const styles = StyleSheet.create({
   choices: {
     gap: spacing.sm,
   },
+  loader: {
+    padding: 0,
+  },
   tile: {
     alignItems: 'center',
     borderColor: colors.border,
@@ -85,6 +89,7 @@ const styles = StyleSheet.create({
     gap: 2,
     height: THUMBNAIL_HEIGHT,
     justifyContent: 'center',
+    padding: 0,
     width: 72,
   },
 });

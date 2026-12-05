@@ -23,6 +23,9 @@ export interface MapCategoryFilter {
   iconName: string;
 }
 
+/** Address shown for a place whose address is not known yet (never stored). */
+export const UNKNOWN_PLACE_ADDRESS = 'Adresse non renseignée';
+
 /**
  * Interface unifiée d'un lieu (Place) pour la carte et les interactions UI.
  * Compatible avec les données Supabase (table `places`) et les API tierces (Google Places, OSM).
@@ -160,7 +163,8 @@ export function parseAddressComponents(address?: string | null): {
  * @throws Error pour un lieu Google : seul son place ID peut être stocké (`ensureGooglePlace`)
  */
 export function placeItemToCreatePlaceDto(place: PlaceItem, createdBy?: string): CreatePlaceDto {
-  const { street, city, postcode, country_code } = parseAddressComponents(place.address);
+  const address = place.address === UNKNOWN_PLACE_ADDRESS ? null : place.address || null;
+  const { street, city, postcode, country_code } = parseAddressComponents(address);
 
   // Déterminer la source et le source_id externe
   let source: PlaceSource = 'custom';
@@ -229,7 +233,7 @@ export function placeItemToCreatePlaceDto(place: PlaceItem, createdBy?: string):
     category,
     latitude: place.latitude,
     longitude: place.longitude,
-    address: place.address || null,
+    address,
     street,
     city,
     postcode,
