@@ -32,6 +32,7 @@ Entry points:
 ### Hub (`OutingHub`, `useOutingHub`)
 
 - The organizer renames the outing in place (`OutingHubTitle`, saved on blur); members see the name.
+- The organizer can delete the outing (whatever its status: cancelled, finished…) with the « Supprimer la sortie » button at the bottom of the hub, behind a `ConfirmDialog`; on success the hub closes, on failure a toast is shown. Without it, finished / cancelled outings stayed in the list forever.
 - `useOutingHub(outingId)` combines `useOutingScheduling` (realtime on participants, candidate days and availabilities) with the answers and activities, reloaded each time the hub gets the focus (`useFocusEffect`). While the hub is open, its outing is **selected** in `useOutingsStore` (that store keeps the steps of the selected outing only, and the planning refreshes them for it).
 - Panels show the result of their own actions inline (`PanelFeedback` + `InlineAlert`), because a toast is drawn under an open modal. Screens opened from a panel (tie-break, planning, map, new outing) close the panel first, because a screen pushed under a modal stays hidden.
 - Known limit: errors reported by toasts from reused hooks (vote, proposal, type change) are drawn under the modal.
