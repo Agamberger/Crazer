@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Badge, Card } from '@/shared/components';
 import { UNDATED_OUTING_LABEL } from '@/shared/constants/outings';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { OutingRow, OUTING_STATUS_CONFIG } from '@/shared/types';
 
 interface OutingCardProps {

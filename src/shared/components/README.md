@@ -1,6 +1,6 @@
 # 🧩 Composants UI partagés — Crazer
 
-Kit de composants réutilisables, thémés via `@/shared/constants/theme` (dark mode Crazer).
+Kit de composants réutilisables, thémés via `@/shared/theme` (4 thèmes, changement à chaud).
 Tous sont exportés depuis un point d'entrée unique :
 
 ```tsx
@@ -17,11 +17,11 @@ Les icônes sont des noms [Ionicons](https://icons.expo.fyi/) (type `IconName`, 
 
 ## Typographie & actions
 
-| Composant | Rôle | Props clés |
-| :--- | :--- | :--- |
-| `AppText` | Texte thémé | `variant` (`h1` `h2` `h3` `body` `bodySmall` `caption` `label`), `color`, `weight`, `align` |
-| `Button` | Bouton principal | `title`, `variant` (`primary` `secondary` `outline` `ghost` `danger`), `size`, `loading`, `leftIcon`, `rightIcon`, `fullWidth` |
-| `IconButton` | Bouton icône rond | `icon`, `accessibilityLabel` (**obligatoire**), `variant` (`filled` `surface` `ghost`), `size` |
+| Composant    | Rôle                          | Props clés                                                                                                                     |
+| :----------- | :---------------------------- | :----------------------------------------------------------------------------------------------------------------------------- |
+| `AppText`    | Texte thémé                   | `variant` (`h1` `h2` `h3` `body` `bodySmall` `caption` `label`), `color`, `weight`, `align`                                    |
+| `Button`     | Bouton principal              | `title`, `variant` (`primary` `secondary` `outline` `ghost` `danger`), `size`, `loading`, `leftIcon`, `rightIcon`, `fullWidth` |
+| `IconButton` | Bouton icône (coins arrondis) | `icon`, `accessibilityLabel` (**obligatoire**), `variant` (`filled` `surface` `ghost`), `size`                                 |
 
 ```tsx
 <AppText variant="h2">Mes sorties</AppText>
@@ -31,19 +31,19 @@ Les icônes sont des noms [Ionicons](https://icons.expo.fyi/) (type `IconName`, 
 
 ## Formulaires
 
-| Composant | Rôle | Props clés |
-| :--- | :--- | :--- |
-| `TextField` | Champ texte avec label / erreur | `label`, `error`, `helperText`, `leftIcon`, `rightIcon` + `onPressRightIcon`, `isPassword`, `showCounter` + `maxLength`, `multiline` + `minHeight` (zone de texte), `variant` (`default` `title`), `ref` |
-| `SearchBar` | Champ de recherche | `value`, `onChangeText`, `onClear`, `loading`, `containerStyle`, `ref` |
-| `ChipGroup` | Puces à sélection unique (générique typé, `string` ou `number`) | `options` (`value`, `label`, `emoji?`, `icon?`), `value`, `onChange`, `label`, `testID` → `${testID}-${value}` |
-| `MultiChipGroup` | Puces à sélection multiple (jours, amis…), l'ordre des options est conservé | `options`, `values`, `onChange(values)`, `label`, `testID` → `${testID}-${value}` — helper `toggleChipValue()` |
-| `MultiDateCalendar` | Calendrier mensuel à sélection multiple de jours, navigation libre entre les mois, jours choisis listés en puces supprimables | `values` (`YYYY-MM-DD`), `onChange`, `minDate` (jours passés et mois précédent désactivés), `testID` → `${testID}-selected-${day}` |
-| `TimeRangeField` | Créneau horaire « De » / « À » (sélecteur thémé en mode heure seule), erreur si fin ≤ début (ou fin = début avec `allowOvernight`, pour un créneau qui finit après minuit) | `value` (`{ start, end }` en `HH:mm`), `onChange`, `label`, `allowOvernight`, `testID` — helpers `isValidTimeRange()`, `formatTimeLabel()` |
-| `DateTimeField` | Boutons « Date » + « Heure » avec sélecteur thémé intégré | `value`, `onChange`, `label`, `testIDScope` — helpers `formatFieldDate()`, `formatFieldTime()` |
-| `Checkbox` | Case à cocher | `checked`, `onChange`, `label`, `description` |
-| `Toggle` | Interrupteur | `value`, `onValueChange`, `label`, `description` |
-| `SegmentedControl` | Onglets compacts (générique typé) | `options`, `value`, `onChange` |
-| `ThemedDateTimePicker` | Sélecteur date / heure (bas niveau) | voir `DateTimePicker/` — préférez `DateTimeField` ; `lockMode` masque les onglets Date / Heure ; `CalendarPickerView` accepte `isDaySelected`, `isDayDisabled` et `disablePrevMonth` |
+| Composant              | Rôle                                                                                                                                                                       | Props clés                                                                                                                                                                                               |
+| :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TextField`            | Champ texte avec label / erreur                                                                                                                                            | `label`, `error`, `helperText`, `leftIcon`, `rightIcon` + `onPressRightIcon`, `isPassword`, `showCounter` + `maxLength`, `multiline` + `minHeight` (zone de texte), `variant` (`default` `title`), `ref` |
+| `SearchBar`            | Champ de recherche                                                                                                                                                         | `value`, `onChangeText`, `onClear`, `loading`, `containerStyle`, `ref`                                                                                                                                   |
+| `ChipGroup`            | Puces à sélection unique (générique typé, `string` ou `number`)                                                                                                            | `options` (`value`, `label`, `emoji?`, `icon?`), `value`, `onChange`, `label`, `testID` → `${testID}-${value}`                                                                                           |
+| `MultiChipGroup`       | Puces à sélection multiple (jours, amis…), l'ordre des options est conservé                                                                                                | `options`, `values`, `onChange(values)`, `label`, `testID` → `${testID}-${value}` — helper `toggleChipValue()`                                                                                           |
+| `MultiDateCalendar`    | Calendrier mensuel à sélection multiple de jours, navigation libre entre les mois, jours choisis listés en puces supprimables                                              | `values` (`YYYY-MM-DD`), `onChange`, `minDate` (jours passés et mois précédent désactivés), `testID` → `${testID}-selected-${day}`                                                                       |
+| `TimeRangeField`       | Créneau horaire « De » / « À » (sélecteur thémé en mode heure seule), erreur si fin ≤ début (ou fin = début avec `allowOvernight`, pour un créneau qui finit après minuit) | `value` (`{ start, end }` en `HH:mm`), `onChange`, `label`, `allowOvernight`, `testID` — helpers `isValidTimeRange()`, `formatTimeLabel()`                                                               |
+| `DateTimeField`        | Boutons « Date » + « Heure » avec sélecteur thémé intégré                                                                                                                  | `value`, `onChange`, `label`, `testIDScope` — helpers `formatFieldDate()`, `formatFieldTime()`                                                                                                           |
+| `Checkbox`             | Case à cocher                                                                                                                                                              | `checked`, `onChange`, `label`, `description`                                                                                                                                                            |
+| `Toggle`               | Interrupteur                                                                                                                                                               | `value`, `onValueChange`, `label`, `description`                                                                                                                                                         |
+| `SegmentedControl`     | Onglets compacts (générique typé)                                                                                                                                          | `options`, `value`, `onChange`                                                                                                                                                                           |
+| `ThemedDateTimePicker` | Sélecteur date / heure (bas niveau)                                                                                                                                        | voir `DateTimePicker/` — préférez `DateTimeField` ; `lockMode` masque les onglets Date / Heure ; `CalendarPickerView` accepte `isDaySelected`, `isDayDisabled` et `disablePrevMonth`                     |
 
 ```tsx
 <TextField variant="title" placeholder="Titre de la sortie..." value={title} onChangeText={setTitle} />
@@ -71,24 +71,24 @@ Les icônes sont des noms [Ionicons](https://icons.expo.fyi/) (type `IconName`, 
 
 ## Affichage
 
-| Composant | Rôle | Props clés |
-| :--- | :--- | :--- |
-| `Card` | Conteneur surface | `variant` (`default` `elevated` `outlined`), `onPress` (rend la carte cliquable) |
-| `Avatar` | Photo ou initiales | `name`, `fallback`, `imageUrl`, `size` (`xs`→`xl`), `online` — helper `getInitials()` |
-| `Badge` | Statut / compteur | `label`, `tone`, `max` (`150` → `99+`) |
-| `Chip` | Filtre / centre d'intérêt | `label`, `emoji`, `selected`, `onPress`, `onRemove`, `icon`, `accessibilityLabel` |
-| `Divider` | Séparateur | `label` (ex : « ou »), `spacingSize` |
-| `InlineAlert` | Bandeau de message | `message`, `title`, `tone` (`error` `success` `warning` `info`), `onDismiss` |
-| `Loader` | Spinner | `message`, `fullScreen`, `size` |
-| `EmptyState` | État vide | `title`, `description`, `icon`, `actionLabel` + `onAction` |
+| Composant     | Rôle                      | Props clés                                                                                                  |
+| :------------ | :------------------------ | :---------------------------------------------------------------------------------------------------------- |
+| `Card`        | Conteneur surface         | `variant` (`default` `elevated` `outlined`), `onPress` (rend la carte cliquable)                            |
+| `Avatar`      | Photo ou initiales        | `name`, `fallback`, `imageUrl`, `size` (`xs`→`xl`), `online` — helper `getInitials()`                       |
+| `Badge`       | Statut / compteur         | `label`, `tone` (`primary` `secondary` `info` `neutral` `success` `warning` `error`), `max` (`150` → `99+`) |
+| `Chip`        | Filtre / centre d'intérêt | `label`, `emoji`, `selected`, `onPress`, `onRemove`, `icon`, `accessibilityLabel`                           |
+| `Divider`     | Séparateur                | `label` (ex : « ou »), `spacingSize`                                                                        |
+| `InlineAlert` | Bandeau de message        | `message`, `title`, `tone` (`error` `success` `warning` `info`), `onDismiss`                                |
+| `Loader`      | Spinner                   | `message`, `fullScreen`, `size`                                                                             |
+| `EmptyState`  | État vide                 | `title`, `description`, `icon`, `actionLabel` + `onAction`                                                  |
 
 ## Listes
 
-| Composant | Rôle | Props clés |
-| :--- | :--- | :--- |
-| `List` | `FlatList` avec loading / erreur / vide / pull-to-refresh | toutes les props `FlatList` + `loading`, `refreshing`, `onRefresh`, `error`, `empty`, `gap` |
-| `ListItem` | Ligne générique (mémoïsée) | `title`, `subtitle`, `icon` ou `left`, `right` (reste hors de la zone cliquable, donc accessible séparément), `onPress`, `showChevron`, `bordered`, `destructive` |
-| `SectionHeader` | Titre de section | `title`, `actionLabel` + `onAction` |
+| Composant       | Rôle                                                      | Props clés                                                                                                                                                        |
+| :-------------- | :-------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `List`          | `FlatList` avec loading / erreur / vide / pull-to-refresh | toutes les props `FlatList` + `loading`, `refreshing`, `onRefresh`, `error`, `empty`, `gap`                                                                       |
+| `ListItem`      | Ligne générique (mémoïsée)                                | `title`, `subtitle`, `icon` ou `left`, `right` (reste hors de la zone cliquable, donc accessible séparément), `onPress`, `showChevron`, `bordered`, `destructive` |
+| `SectionHeader` | Titre de section                                          | `title`, `actionLabel` + `onAction`                                                                                                                               |
 
 ```tsx
 <SectionHeader title="Mes amis" actionLabel="Voir tout" onAction={goToFriends} />
@@ -116,12 +116,12 @@ Les icônes sont des noms [Ionicons](https://icons.expo.fyi/) (type `IconName`, 
 
 ## Overlays & mise en page
 
-| Composant | Rôle | Props clés |
-| :--- | :--- | :--- |
-| `AppModal` | Dialogue, bottom sheet, écran complet ou page qui arrive de la droite | `visible`, `onClose`, `title`, `variant` (`center` `sheet` `fullScreen` `slideOver`), `footer`, `dismissOnBackdrop`, `closeIcon`, `closeAccessibilityLabel`, `closeButtonTestID` |
-| `ConfirmDialog` | Confirmation Annuler / Confirmer | `visible`, `title`, `message`, `destructive`, `loading`, `onConfirm`, `onCancel` |
-| `Screen` | Conteneur racine d'écran | `scrollable`, `padded`, `edges`, `avoidKeyboard`, `header`, `footer` |
-| `ToastHost` + `toast` | Notifications éphémères (file d'attente Zustand) | `toast.success/error/info/warning(message, { title, duration })` — `ToastHost` est déjà monté dans `app/_layout.tsx` |
+| Composant             | Rôle                                                                  | Props clés                                                                                                                                                                       |
+| :-------------------- | :-------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AppModal`            | Dialogue, bottom sheet, écran complet ou page qui arrive de la droite | `visible`, `onClose`, `title`, `variant` (`center` `sheet` `fullScreen` `slideOver`), `footer`, `dismissOnBackdrop`, `closeIcon`, `closeAccessibilityLabel`, `closeButtonTestID` |
+| `ConfirmDialog`       | Confirmation Annuler / Confirmer                                      | `visible`, `title`, `message`, `destructive`, `loading`, `onConfirm`, `onCancel`                                                                                                 |
+| `Screen`              | Conteneur racine d'écran                                              | `scrollable`, `padded`, `edges`, `avoidKeyboard`, `header`, `footer`                                                                                                             |
+| `ToastHost` + `toast` | Notifications éphémères (file d'attente Zustand)                      | `toast.success/error/info/warning(message, { title, duration })` — `ToastHost` est déjà monté dans `app/_layout.tsx`                                                             |
 
 ```tsx
 <Screen scrollable avoidKeyboard footer={<Button title="Enregistrer" fullWidth onPress={save} />}>
@@ -154,10 +154,10 @@ toast.error("Impossible d'enregistrer l'étape.", { title: 'Erreur', duration: 5
 
 ## Thème
 
-Les tokens sont dans `src/shared/constants/theme.ts` : `colors`, `spacing`, `typography`,
-`radii`, `iconSizes`, `opacity`. Les fonds translucides des messages sont aussi des tokens
-(`errorBackground`, `successBackground`, `warningBackground`, `infoBackground`).
-Ne codez jamais une couleur ou un espacement en dur.
+Colors, fonts and tokens come from `@/shared/theme` — see [its README](../theme/README.md).
+Components read colors through `makeStyles` / `useTheme`, so they follow the theme the user
+picks. Never hardcode a color, a font or a spacing value; text on `primary` uses `onPrimary`,
+accent-colored text uses `primaryText`.
 
 ## Tests
 

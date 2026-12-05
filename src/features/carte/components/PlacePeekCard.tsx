@@ -1,7 +1,7 @@
 import React from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, View } from 'react-native';
 import { AppText, Badge, Button, IconButton } from '@/shared/components';
-import { colors, radii, spacing } from '@/shared/constants/theme';
+import { makeStyles, radii, spacing } from '@/shared/theme';
 import { getPlaceCategoryLabel } from '../constants';
 import { useSwipeUp } from '../hooks/useSwipeUp';
 import { PlaceItem } from '../types/carte';
@@ -22,6 +22,8 @@ export interface PlacePeekCardProps {
  * terms): only its full-screen `GooglePlaceSheet`, away from the map, does.
  */
 export const PlacePeekCard: React.FC<PlacePeekCardProps> = ({ place, onOpen, onClose }) => {
+  const styles = useStyles();
+
   const { panHandlers, growth } = useSwipeUp(onOpen);
 
   return (
@@ -64,11 +66,13 @@ const GooglePlacePeek: React.FC = () => (
 );
 
 const PlacePeekInfo: React.FC<{ place: PlaceItem }> = ({ place }) => {
+  const styles = useStyles();
+
   const category = getPlaceCategoryLabel(place.category);
   return (
     <>
       <View style={styles.badges}>
-        <Badge label={category.name} style={{ backgroundColor: category.badgeColor }} />
+        <Badge label={category.name} tone={category.badgeTone} />
         <PlaceOpenBadge isOpenNow={place.isOpenNow} />
       </View>
       <AppText variant="h3" weight="bold" numberOfLines={1}>
@@ -88,7 +92,7 @@ const PlacePeekInfo: React.FC<{ place: PlaceItem }> = ({ place }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   badges: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -131,4 +135,4 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
-});
+}));

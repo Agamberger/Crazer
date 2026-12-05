@@ -24,7 +24,7 @@ describe('UpcomingOutingsSection', () => {
 
   test('ne rend rien sans sortie à venir', () => {
     const { toJSON } = render(
-      <UpcomingOutingsSection outings={[]} onOpenOuting={jest.fn()} onCreateOuting={jest.fn()} />
+      <UpcomingOutingsSection outings={[]} onOpenOuting={jest.fn()} onCreateOuting={jest.fn()} />,
     );
     expect(toJSON()).toBeNull();
   });
@@ -32,7 +32,11 @@ describe('UpcomingOutingsSection', () => {
   test('affiche « Date à définir » pour une sortie sans date', () => {
     const undated: OutingRow = { ...outings[0], id: 'u', title: 'Brunch', start_date: null };
     const { getByText } = render(
-      <UpcomingOutingsSection outings={[undated]} onOpenOuting={jest.fn()} onCreateOuting={jest.fn()} />
+      <UpcomingOutingsSection
+        outings={[undated]}
+        onOpenOuting={jest.fn()}
+        onCreateOuting={jest.fn()}
+      />,
     );
     expect(getByText('Date à définir')).toBeTruthy();
   });
@@ -40,7 +44,7 @@ describe('UpcomingOutingsSection', () => {
   test('liste les sorties avec leur date et ouvre celle choisie', () => {
     const onOpen = jest.fn();
     const { getByText, getByTestId } = render(
-      <UpcomingOutingsSection outings={outings} onOpenOuting={onOpen} onCreateOuting={jest.fn()} />
+      <UpcomingOutingsSection outings={outings} onOpenOuting={onOpen} onCreateOuting={jest.fn()} />,
     );
 
     expect(getByText('À venir')).toBeTruthy();
@@ -54,7 +58,11 @@ describe('UpcomingOutingsSection', () => {
   test('« + Sortie » déclenche la création', () => {
     const onCreate = jest.fn();
     const { getByText } = render(
-      <UpcomingOutingsSection outings={outings} onOpenOuting={jest.fn()} onCreateOuting={onCreate} />
+      <UpcomingOutingsSection
+        outings={outings}
+        onOpenOuting={jest.fn()}
+        onCreateOuting={onCreate}
+      />,
     );
     fireEvent.press(getByText('+ Sortie'));
     expect(onCreate).toHaveBeenCalled();

@@ -10,7 +10,7 @@ import {
   Card,
   Divider,
 } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { FriendStatus, UserSearchResult } from '../types';
 import { getUserDisplayName } from '../utils/userDisplay';
 

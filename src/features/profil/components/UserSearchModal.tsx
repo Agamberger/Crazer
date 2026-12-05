@@ -9,7 +9,7 @@ import {
   SectionHeader,
 } from '@/shared/components';
 import { useDebouncedCallback } from '@/shared/hooks';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { useFriends } from '../hooks/useFriends';
 import { UserSearchResult } from '../types';
 import { UserListItem } from './UserListItem';

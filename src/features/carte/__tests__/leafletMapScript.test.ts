@@ -1,5 +1,6 @@
 import { parseLeafletPois } from '../utils/tilePois';
 import { buildLeafletHtml, LeafletMapState, parseLeafletRegion } from '../utils/leafletMap';
+import { MAP_STYLE_URLS } from '../constants';
 import { PlaceItem } from '../types/carte';
 
 /**
@@ -155,7 +156,7 @@ const loadMap = (state: LeafletMapState) => {
     ) => listeners.push(listener),
   };
 
-  const html = buildLeafletHtml('dark', state);
+  const html = buildLeafletHtml(MAP_STYLE_URLS.dark, state);
   const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
   const script = inlineScripts[inlineScripts.length - 1];
   // eslint-disable-next-line @typescript-eslint/no-implied-eval

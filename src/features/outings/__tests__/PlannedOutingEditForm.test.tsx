@@ -30,12 +30,14 @@ describe('PlannedOutingEditForm Component', () => {
         plannedOuting={mockPlannedOuting}
         onSubmit={jest.fn()}
         onCancel={jest.fn()}
-      />
+      />,
     );
 
     expect(getByTestId('planned-outing-edit-form')).toBeTruthy();
     expect(getByTestId('input-planned-title').props.value).toBe('Bowling & Billard');
-    expect(getByTestId('input-planned-description').props.value).toBe('Partie de bowling suivie de billard');
+    expect(getByTestId('input-planned-description').props.value).toBe(
+      'Partie de bowling suivie de billard',
+    );
     expect(getByTestId('input-planned-notes').props.value).toBe('Piste 4 réservée');
     expect(getByTestId('input-planned-duration').props.value).toBe('90');
     expect(getByText('Confirmée')).toBeTruthy();
@@ -48,7 +50,7 @@ describe('PlannedOutingEditForm Component', () => {
         plannedOuting={mockPlannedOuting}
         onSubmit={handleSubmit}
         onCancel={jest.fn()}
-      />
+      />,
     );
 
     fireEvent.changeText(getByTestId('input-planned-title'), '');
@@ -66,7 +68,7 @@ describe('PlannedOutingEditForm Component', () => {
         plannedOuting={mockPlannedOuting}
         onSubmit={jest.fn()}
         onCancel={jest.fn()}
-      />
+      />,
     );
 
     fireEvent.press(getByTestId('btn-planned-status-pending'));
@@ -78,7 +80,7 @@ describe('PlannedOutingEditForm Component', () => {
         plannedOuting={mockPlannedOuting}
         onSubmit={jest.fn()}
         onCancel={jest.fn()}
-      />
+      />,
     );
 
     fireEvent.press(getByTestId('chip-duration-120'));
@@ -92,7 +94,7 @@ describe('PlannedOutingEditForm Component', () => {
         plannedOuting={mockPlannedOuting}
         onSubmit={handleSubmit}
         onCancel={jest.fn()}
-      />
+      />,
     );
 
     fireEvent.changeText(getByTestId('input-planned-title'), 'Super Bowling');
@@ -108,7 +110,7 @@ describe('PlannedOutingEditForm Component', () => {
           duration_min: 120,
           status: 'confirmed',
           notes: 'Pistes 4 et 5',
-        })
+        }),
       );
     });
   });
@@ -120,7 +122,7 @@ describe('PlannedOutingEditForm Component', () => {
         plannedOuting={mockPlannedOuting}
         onSubmit={jest.fn()}
         onCancel={handleCancel}
-      />
+      />,
     );
 
     fireEvent.press(getByTestId('btn-cancel-planned'));
@@ -138,7 +140,7 @@ describe('PlannedOutingEditForm Component', () => {
         onSubmit={jest.fn()}
         onCancel={jest.fn()}
         onDelete={handleDelete}
-      />
+      />,
     );
 
     // Annuler : la boîte se ferme sans supprimer
@@ -161,7 +163,7 @@ describe('PlannedOutingEditForm Component', () => {
         onSubmit={jest.fn()}
         onCancel={jest.fn()}
         error="Erreur réseau lors de la mise à jour"
-      />
+      />,
     );
 
     expect(getByTestId('error-container')).toBeTruthy();

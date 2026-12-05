@@ -14,7 +14,7 @@ describe('CalendarPickerView Component', () => {
         onPrevMonth={jest.fn()}
         onNextMonth={jest.fn()}
         onSelectDay={jest.fn()}
-      />
+      />,
     );
 
     expect(getByTestId('month-title')).toBeTruthy();
@@ -35,7 +35,7 @@ describe('CalendarPickerView Component', () => {
         onPrevMonth={handlePrev}
         onNextMonth={handleNext}
         onSelectDay={jest.fn()}
-      />
+      />,
     );
 
     fireEvent.press(getByTestId('btn-prev-month'));
@@ -56,7 +56,7 @@ describe('CalendarPickerView Component', () => {
         onPrevMonth={jest.fn()}
         onNextMonth={jest.fn()}
         onSelectDay={handleSelectDay}
-      />
+      />,
     );
 
     fireEvent.press(getByTestId('day-cell-15'));

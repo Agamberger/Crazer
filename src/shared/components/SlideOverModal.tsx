@@ -1,7 +1,7 @@
 import React from 'react';
-import { Animated, KeyboardAvoidingView, Modal, Platform, StyleSheet } from 'react-native';
+import { Animated, KeyboardAvoidingView, Modal, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, spacing } from '@/shared/constants/theme';
+import { makeStyles, spacing } from '@/shared/theme';
 import { useSlideOverAnimation } from '@/shared/hooks/useSlideOverAnimation';
 
 export interface SlideOverModalProps {
@@ -22,6 +22,8 @@ export const SlideOverModal: React.FC<SlideOverModalProps> = ({
   children,
   testID,
 }) => {
+  const styles = useStyles();
+
   const insets = useSafeAreaInsets();
   const { isMounted, translateX } = useSlideOverAnimation(visible);
 
@@ -53,7 +55,7 @@ export const SlideOverModal: React.FC<SlideOverModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   content: {
     flex: 1,
     paddingHorizontal: spacing.md,
@@ -62,4 +64,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     flex: 1,
   },
-});
+}));

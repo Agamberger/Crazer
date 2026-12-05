@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, iconSizes, radii, spacing, typography } from '@/shared/constants/theme';
+import { iconSizes, makeStyles, radii, spacing, typography, useTheme } from '@/shared/theme';
 import { useToastStore } from '@/shared/store/useToastStore';
-import { ALERT_TONES } from './InlineAlert';
+import { alertTones } from './InlineAlert';
 
 const ENTER_DURATION = 200;
 const ENTER_OFFSET = -16;
@@ -15,6 +15,9 @@ const ENTER_OFFSET = -16;
  * Déclencher un toast depuis n'importe où : `toast.success('Sortie créée')`.
  */
 export const ToastHost: React.FC = () => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+
   const current = useToastStore((state) => state.queue[0]);
   const hide = useToastStore((state) => state.hide);
   const insets = useSafeAreaInsets();
@@ -43,7 +46,7 @@ export const ToastHost: React.FC = () => {
 
   if (!current) return null;
 
-  const { color, icon } = ALERT_TONES[current.tone];
+  const { color, icon } = alertTones(colors)[current.tone];
   const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [ENTER_OFFSET, 0] });
 
   return (
@@ -70,7 +73,7 @@ export const ToastHost: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   animated: {
     width: '100%',
   },
@@ -84,6 +87,7 @@ const styles = StyleSheet.create({
   message: {
     color: colors.textSecondary,
     fontSize: typography.fontSizes.sm,
+    ...typography.weight.regular,
   },
   texts: {
     flex: 1,
@@ -92,7 +96,7 @@ const styles = StyleSheet.create({
   title: {
     color: colors.textPrimary,
     fontSize: typography.fontSizes.sm,
-    fontWeight: typography.fontWeights.semibold,
+    ...typography.weight.semibold,
     marginBottom: 2,
   },
   toast: {
@@ -110,4 +114,4 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.35,
     shadowRadius: 10,
   },
-});
+}));

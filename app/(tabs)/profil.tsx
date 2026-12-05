@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
 import { Button, Screen } from '@/shared/components';
 import { useAuth } from '@/features/auth';
 import { useGamificationStore } from '@/features/gamification';
@@ -10,10 +9,13 @@ import {
   ProfileHeaderCard,
   InterestsSection,
   BadgesSection,
+  AppearanceSection,
 } from '@/features/profil';
-import { colors, spacing } from '@/shared/constants/theme';
+import { makeStyles, spacing } from '@/shared/theme';
 
 export default function ProfilScreen() {
+  const styles = useStyles();
+
   const { user: authUser, logout, isLoading } = useAuth();
   const mockUser = useProfilStore((state) => state.currentUser);
   const badges = useGamificationStore((state) => state.badges);
@@ -54,6 +56,8 @@ export default function ProfilScreen() {
 
       <BadgesSection badges={badges} />
 
+      <AppearanceSection />
+
       <Button
         title="Se déconnecter"
         variant="outline"
@@ -71,7 +75,7 @@ export default function ProfilScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   container: {
     paddingTop: spacing.md,
   },
@@ -80,4 +84,4 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
     marginTop: spacing.md,
   },
-});
+}));

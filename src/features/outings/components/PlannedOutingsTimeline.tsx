@@ -9,7 +9,7 @@ import {
   ListItem,
   Loader,
 } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { PlannedOutingRow } from '@/shared/types';
 import { sortProgrammeSteps } from '../utils/programmeUtils';
 import { TimelineStep } from './TimelineStep';

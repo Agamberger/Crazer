@@ -1,17 +1,17 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, spacing, typography } from '../../constants/theme';
+import { makeStyles, spacing, typography, useTheme } from '@/shared/theme';
 
 export interface PickerModeTabsProps {
   currentMode: 'date' | 'time';
   onModeChange: (mode: 'date' | 'time') => void;
 }
 
-export const PickerModeTabs: React.FC<PickerModeTabsProps> = ({
-  currentMode,
-  onModeChange,
-}) => {
+export const PickerModeTabs: React.FC<PickerModeTabsProps> = ({ currentMode, onModeChange }) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+
   return (
     <View style={styles.modeTabs}>
       <TouchableOpacity
@@ -23,14 +23,9 @@ export const PickerModeTabs: React.FC<PickerModeTabsProps> = ({
         <Ionicons
           name="calendar"
           size={16}
-          color={currentMode === 'date' ? colors.primary : colors.textMuted}
+          color={currentMode === 'date' ? colors.primaryText : colors.textMuted}
         />
-        <Text
-          style={[
-            styles.modeTabText,
-            currentMode === 'date' && styles.modeTabTextActive,
-          ]}
-        >
+        <Text style={[styles.modeTabText, currentMode === 'date' && styles.modeTabTextActive]}>
           Date
         </Text>
       </TouchableOpacity>
@@ -44,14 +39,9 @@ export const PickerModeTabs: React.FC<PickerModeTabsProps> = ({
         <Ionicons
           name="time"
           size={16}
-          color={currentMode === 'time' ? colors.primary : colors.textMuted}
+          color={currentMode === 'time' ? colors.primaryText : colors.textMuted}
         />
-        <Text
-          style={[
-            styles.modeTabText,
-            currentMode === 'time' && styles.modeTabTextActive,
-          ]}
-        >
+        <Text style={[styles.modeTabText, currentMode === 'time' && styles.modeTabTextActive]}>
           Heure
         </Text>
       </TouchableOpacity>
@@ -59,7 +49,7 @@ export const PickerModeTabs: React.FC<PickerModeTabsProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   modeTab: {
     alignItems: 'center',
     backgroundColor: colors.surfaceLight,
@@ -84,10 +74,10 @@ const styles = StyleSheet.create({
   modeTabText: {
     color: colors.textMuted,
     fontSize: typography.fontSizes.xs,
-    fontWeight: typography.fontWeights.medium,
+    ...typography.weight.medium,
   },
   modeTabTextActive: {
-    color: colors.primary,
-    fontWeight: typography.fontWeights.bold,
+    color: colors.primaryText,
+    ...typography.weight.bold,
   },
-});
+}));

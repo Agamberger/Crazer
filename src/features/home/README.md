@@ -4,13 +4,13 @@ Premier onglet de l'app (`app/(tabs)/index.tsx`, route `/`). Elle donne un point
 
 ## Contenu de l'écran
 
-| Bloc | Composant | Rôle |
-| :--- | :--- | :--- |
-| En-tête | `HomeHeader` | « Bonjour / Bonsoir, {prénom} 👋 » et l'avatar de l'utilisateur. |
-| Invitations | `PendingInvitationsSection` (feature `outings`) | Invitations reçues et pas encore traitées ; un appui ouvre le parcours « Rejoindre » (`/outing/[id]/join`). |
-| Prochaine sortie | `NextOutingSection` | La sortie à mettre en avant (voir `getNextOuting`), avec l'heure et les participants (`ParticipantAvatars`, « 3 participants · 1 en attente »). Un appui ouvre son hub (`/outing/[id]`) ; « Voir tout » ouvre la liste de l'onglet **Sorties**. Sans sortie active : état vide avec « Organiser une sortie ». |
-| À venir | `UpcomingOutingsSection` | Les 5 prochaines sorties après la première (date et heure, voir `getUpcomingOutings`) et le bouton **« + Sortie »**. Les sorties **sans date** suivent les datées avec « Date à définir ». Masqué quand il n'y en a pas. |
-| Raccourcis | `QuickActions` | Organiser une sortie (ouvre l'écran de création `/outing/create`), Explorer la carte, Mes amis (avec le nombre de demandes d'ami en attente). |
+| Bloc             | Composant                                       | Rôle                                                                                                                                                                                                                                                                                                          |
+| :--------------- | :---------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| En-tête          | `HomeHeader`                                    | « Bonjour / Bonsoir, {prénom} 👋 » et l'avatar de l'utilisateur.                                                                                                                                                                                                                                              |
+| Invitations      | `PendingInvitationsSection` (feature `outings`) | Invitations reçues et pas encore traitées ; un appui ouvre le parcours « Rejoindre » (`/outing/[id]/join`).                                                                                                                                                                                                   |
+| Prochaine sortie | `NextOutingSection`                             | La sortie à mettre en avant (voir `getNextOuting`), avec l'heure et les participants (`ParticipantAvatars`, « 3 participants · 1 en attente »). Un appui ouvre son hub (`/outing/[id]`) ; « Voir tout » ouvre la liste de l'onglet **Sorties**. Sans sortie active : état vide avec « Organiser une sortie ». |
+| À venir          | `UpcomingOutingsSection`                        | Les 5 prochaines sorties après la première (date et heure, voir `getUpcomingOutings`) et le bouton **« + Sortie »**. Les sorties **sans date** suivent les datées avec « Date à définir ». Masqué quand il n'y en a pas.                                                                                      |
+| Raccourcis       | `QuickActions`                                  | Organiser une sortie (ouvre l'écran de création `/outing/create`), Explorer la carte, Mes amis (avec le nombre de demandes d'ami en attente).                                                                                                                                                                 |
 
 Les sorties où l'utilisateur est seulement invité ou qu'il a refusées sont exclues (`useVisibleOutings`) : elles n'apparaissent que dans les invitations.
 

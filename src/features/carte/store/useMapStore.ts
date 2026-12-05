@@ -8,6 +8,7 @@ import {
   OutingTargetKind,
 } from '../types/carte';
 import { capTilePlaces } from '../utils/tilePois';
+import { DEFAULT_MAP_STYLE_MODE } from '../constants';
 
 export const INITIAL_PLACES: PlaceItem[] = [];
 export const INITIAL_POIS = INITIAL_PLACES;
@@ -57,7 +58,7 @@ interface MapState {
 export const useMapStore = create<MapState>((set, get) => ({
   searchQuery: '',
   selectedCategory: 'all',
-  mapStyleMode: 'dark',
+  mapStyleMode: DEFAULT_MAP_STYLE_MODE,
   places: INITIAL_PLACES,
   pois: INITIAL_POIS,
   savedWaypoints: [],

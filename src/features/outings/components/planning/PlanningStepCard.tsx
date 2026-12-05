@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Badge, Button, Card, IconButton, InlineAlert } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { formatDuration } from '../PlannedOutingCard';
 import { MoveDirection, PlanningStepView, StepAttendance } from '../../types/planning';
 import { describeAttendanceDetail, StepAttendanceList } from './StepAttendanceList';

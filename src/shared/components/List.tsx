@@ -1,6 +1,6 @@
 import React from 'react';
 import { FlatList, FlatListProps, RefreshControl, StyleSheet, View } from 'react-native';
-import { colors, spacing } from '@/shared/constants/theme';
+import { spacing, useTheme } from '@/shared/theme';
 import { EmptyState, EmptyStateProps } from './EmptyState';
 import { InlineAlert } from './InlineAlert';
 import { Loader } from './Loader';
@@ -34,7 +34,7 @@ const SEPARATORS = Object.fromEntries(
   }),
 ) as Record<SpacingKey, React.FC>;
 
-const renderHeader =(header: FlatListProps<unknown>['ListHeaderComponent']): React.ReactNode => {
+const renderHeader = (header: FlatListProps<unknown>['ListHeaderComponent']): React.ReactNode => {
   if (!header) return null;
   if (React.isValidElement(header)) return header;
   const HeaderComponent = header as React.ComponentType;
@@ -57,6 +57,8 @@ export function List<T>({
   data,
   ...props
 }: ListProps<T>) {
+  const { colors } = useTheme();
+
   if (loading && (!data || data.length === 0)) {
     return <Loader testID="list-loader" />;
   }
@@ -83,8 +85,8 @@ export function List<T>({
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={colors.primary}
-            colors={[colors.primary]}
+            tintColor={colors.primaryText}
+            colors={[colors.primaryText]}
             progressBackgroundColor={colors.surface}
           />
         ) : undefined

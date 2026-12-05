@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Button, EmptyState, InlineAlert, List } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { OutingCard } from '@/features/outings/components/OutingCard';
 import { OutingRow } from '@/shared/types';
 

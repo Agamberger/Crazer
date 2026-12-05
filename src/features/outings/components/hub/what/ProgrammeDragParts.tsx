@@ -1,7 +1,7 @@
 import React, { useMemo, useRef } from 'react';
-import { PanResponder, ScrollView, ScrollViewProps, StyleSheet, View } from 'react-native';
+import { PanResponder, ScrollView, ScrollViewProps, View } from 'react-native';
 import { AppText } from '@/shared/components';
-import { colors, radii, spacing, typography } from '@/shared/constants/theme';
+import { makeStyles, radii, spacing, typography } from '@/shared/theme';
 import { useProgrammeDrag } from './ProgrammeDragContext';
 
 export interface ActivityDragHandleProps {
@@ -11,6 +11,8 @@ export interface ActivityDragHandleProps {
 
 /** « ⠿ » handle of a pool card: drag it onto the programme to place the activity there. */
 export const ActivityDragHandle: React.FC<ActivityDragHandleProps> = ({ activityId, title }) => {
+  const styles = useStyles();
+
   const drag = useProgrammeDrag();
   const dragRef = useRef(drag);
   dragRef.current = drag;
@@ -53,6 +55,8 @@ export interface ProgrammeDropSlotProps {
 
 /** Drop zone between two steps of the programme, shown while an activity is dragged. */
 export const ProgrammeDropSlot: React.FC<ProgrammeDropSlotProps> = ({ index }) => {
+  const styles = useStyles();
+
   const drag = useProgrammeDrag();
   if (!drag?.dragged) return null;
   const isHovered = drag.hoveredIndex === index;
@@ -99,7 +103,7 @@ export const ProgrammeDragScrollView: React.FC<ProgrammeDragScrollViewProps> = (
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   handle: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -108,6 +112,7 @@ const styles = StyleSheet.create({
   },
   handleText: {
     fontSize: typography.fontSizes.lg,
+    ...typography.weight.regular,
   },
   slot: {
     alignItems: 'center',
@@ -123,4 +128,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.infoBackground,
     borderColor: colors.primary,
   },
-});
+}));

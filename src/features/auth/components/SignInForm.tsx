@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Button, Card, InlineAlert, TextField } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { useAuth } from '../hooks/useAuth';
 
 export interface SignInFormProps {

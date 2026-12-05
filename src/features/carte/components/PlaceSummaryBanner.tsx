@@ -1,7 +1,7 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText, Badge } from '@/shared/components';
-import { colors, radii, spacing } from '@/shared/constants/theme';
+import { makeStyles, radii, spacing } from '@/shared/theme';
 import { getPlaceCategoryLabel } from '../constants';
 import { PlaceItem } from '../types/carte';
 import { GoogleAttribution } from './GoogleAttribution';
@@ -12,12 +12,14 @@ export interface PlaceSummaryBannerProps {
 
 /** Rappel compact du lieu (catégorie, note, nom, adresse). */
 export const PlaceSummaryBanner: React.FC<PlaceSummaryBannerProps> = ({ place }) => {
+  const styles = useStyles();
+
   const category = getPlaceCategoryLabel(place.category);
 
   return (
     <View style={styles.banner} testID="poi-preview-banner">
       <View style={styles.header}>
-        <Badge label={category.name} style={{ backgroundColor: category.badgeColor }} />
+        <Badge label={category.name} tone={category.badgeTone} />
         {place.rating > 0 ? (
           <AppText variant="caption" color="warning" weight="semibold">
             ⭐ {place.rating.toFixed(1)}
@@ -35,7 +37,7 @@ export const PlaceSummaryBanner: React.FC<PlaceSummaryBannerProps> = ({ place })
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   address: {
     marginTop: 2,
   },
@@ -53,4 +55,4 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: spacing.xs / 2,
   },
-});
+}));

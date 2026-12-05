@@ -121,7 +121,8 @@ export const countPendingResponses = (members: ReadonlyArray<OutingMember>): num
 export const areSlotsValid = (
   days: ReadonlyArray<DayKey>,
   slots: Record<DayKey, TimeRange>,
-): boolean => days.length > 0 && days.every((day) => slots[day] && slots[day].end > slots[day].start);
+): boolean =>
+  days.length > 0 && days.every((day) => slots[day] && slots[day].end > slots[day].start);
 
 /** Keeps the slots of kept days and gives the default slot to newly selected days. */
 export const syncSlotsWithDays = (

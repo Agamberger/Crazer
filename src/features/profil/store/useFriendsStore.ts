@@ -128,10 +128,10 @@ export const useFriendsStore = create<FriendsState>((set, get) => ({
       });
 
       const updatedFriends = get().friends.filter(
-        (f) => f.id !== targetUserId && f.friendshipId !== friendshipId
+        (f) => f.id !== targetUserId && f.friendshipId !== friendshipId,
       );
       const updatedPending = get().pendingRequests.filter(
-        (f) => f.id !== targetUserId && f.friendshipId !== friendshipId
+        (f) => f.id !== targetUserId && f.friendshipId !== friendshipId,
       );
 
       setLive({
@@ -153,7 +153,8 @@ export const useFriendsStore = create<FriendsState>((set, get) => ({
       const { friends, pendingRequests } = await friendsService.getFriendsList(currentUserId);
       setLive({ friends, pendingRequests, isLoading: false });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Erreur de chargement de la liste d amitié';
+      const message =
+        err instanceof Error ? err.message : 'Erreur de chargement de la liste d amitié';
       setLive({ isLoading: false, error: message });
     }
   },

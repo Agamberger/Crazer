@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { EmptyState, IconButton, Loader, Screen } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { useOutingHub } from '../../hooks/useOutingHub';
 import { HubSection } from '../../types/hub';
 import { ParticipantAvatars } from '../scheduling/ParticipantAvatars';

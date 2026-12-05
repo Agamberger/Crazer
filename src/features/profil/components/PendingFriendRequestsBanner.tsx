@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { AppText, Avatar, Button, Card } from '@/shared/components';
-import { colors, spacing } from '@/shared/constants/theme';
+import { makeStyles, spacing } from '@/shared/theme';
 import { UserSearchResult } from '../types';
 import { getUserDisplayName } from '../utils/userDisplay';
 
@@ -18,6 +18,8 @@ export const PendingFriendRequestsBanner: React.FC<PendingFriendRequestsBannerPr
   onAccept,
   onReject,
 }) => {
+  const styles = useStyles();
+
   const [isHidden, setIsHidden] = useState(false);
 
   if (isHidden || !pendingRequests || pendingRequests.length === 0) {
@@ -94,7 +96,7 @@ export const PendingFriendRequestsBanner: React.FC<PendingFriendRequestsBannerPr
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   actionBtn: {
     flex: 1,
   },
@@ -133,4 +135,4 @@ const styles = StyleSheet.create({
   userText: {
     flex: 1,
   },
-});
+}));

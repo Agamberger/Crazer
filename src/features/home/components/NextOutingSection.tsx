@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { EmptyState, SectionHeader } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { OutingCard } from '@/features/outings/components/OutingCard';
 import { ParticipantAvatars } from '@/features/outings/components/scheduling/ParticipantAvatars';
 import { OutingMember } from '@/features/outings/types/scheduling';

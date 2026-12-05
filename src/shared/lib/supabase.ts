@@ -11,7 +11,7 @@ const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'placeholde
 if (!process.env.EXPO_PUBLIC_SUPABASE_URL || !process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY) {
   if (process.env.NODE_ENV !== 'test') {
     console.warn(
-      '[Supabase] EXPO_PUBLIC_SUPABASE_URL ou EXPO_PUBLIC_SUPABASE_ANON_KEY non définies. Utilisation des valeurs par défaut (mode fallback).'
+      '[Supabase] EXPO_PUBLIC_SUPABASE_URL ou EXPO_PUBLIC_SUPABASE_ANON_KEY non définies. Utilisation des valeurs par défaut (mode fallback).',
     );
   }
 }

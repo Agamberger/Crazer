@@ -57,7 +57,10 @@ export const useOutingPlanningStore = create<OutingPlanningState>((set, get) => 
       }));
       return steps;
     } catch (err: unknown) {
-      setLive({ error: errorMessage(err, 'Erreur lors du chargement du planning'), isLoading: false });
+      setLive({
+        error: errorMessage(err, 'Erreur lors du chargement du planning'),
+        isLoading: false,
+      });
       return null;
     }
   },
@@ -85,7 +88,10 @@ export const useOutingPlanningStore = create<OutingPlanningState>((set, get) => 
       await refreshOutingViews(outingId);
       setLive({ isSaving: false });
     } catch (err: unknown) {
-      setLive({ error: errorMessage(err, 'Erreur lors de la mise à jour du planning'), isSaving: false });
+      setLive({
+        error: errorMessage(err, 'Erreur lors de la mise à jour du planning'),
+        isSaving: false,
+      });
       throw err;
     }
   },
@@ -99,7 +105,10 @@ export const useOutingPlanningStore = create<OutingPlanningState>((set, get) => 
       if (outing) await useOutingSchedulingStore.getState().fetchScheduling(outing);
       setLive({ isSaving: false });
     } catch (err: unknown) {
-      setLive({ error: errorMessage(err, 'Erreur lors de l’enregistrement de tes horaires'), isSaving: false });
+      setLive({
+        error: errorMessage(err, 'Erreur lors de l’enregistrement de tes horaires'),
+        isSaving: false,
+      });
       throw err;
     }
   },

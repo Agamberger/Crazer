@@ -70,6 +70,11 @@ import { Button } from '../../../shared/components/Button';
    - Avant de créer un élément d'interface, vérifier le catalogue [`src/shared/components/README.md`](src/shared/components/README.md) et importer depuis `@/shared/components`.
    - ❌ Pas de `TextInput`, `Modal`, `Alert.alert`, `ActivityIndicator` ou bouton `TouchableOpacity` « fait main » dans une feature quand un composant partagé couvre le besoin (`TextField`, `AppModal`, `ConfirmDialog` / `toast`, `Loader`, `Button` / `IconButton`).
    - Un besoin récurrent non couvert (≥ 2 features) doit être ajouté au kit partagé, avec ses tests et sa documentation.
+5. **Theme & styling** (details: [`src/shared/theme/README.md`](src/shared/theme/README.md)):
+   - Colors, fonts and tokens come from `@/shared/theme`. No hardcoded color outside `src/shared/theme/palettes/`.
+   - Styles that use colors are declared with `makeStyles(({ colors }) => ({ ... }))` and read with `const styles = useStyles()`; color props (icons, spinners) use `useTheme().colors`. Never capture colors at module level: the user can switch theme at runtime.
+   - Text on `primary` uses `onPrimary`; accent-colored text or icons use `primaryText`.
+   - Font weight comes from the family: spread `typography.weight.*` or `typography.heading`, never `fontWeight`.
 
 ---
 
@@ -93,6 +98,7 @@ import { Button } from '../../../shared/components/Button';
 
 ## 5. ✍️ Style de Code & Qualité
 
+- **Language**: code is written in English — identifiers, file and folder names, comments, test names. Only user-facing strings (labels, messages, accessibility labels) are in French.
 - **TypeScript Stricte** : `noImplicitAny: true`, `strictNullChecks: true`.
 - **Prettier** : Formatage automatique (Single quotes, 2 spaces, trailing commas `all`, printWidth 100).
 - **ESLint** : Ne laisser aucun warning ou erreur non résolue (`npm run lint`).

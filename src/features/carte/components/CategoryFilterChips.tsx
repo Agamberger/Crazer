@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { Chip } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { MapCategoryFilter, PlaceCategoryFilter } from '../types/carte';
 
 /** Category filters of the map, in display order. */

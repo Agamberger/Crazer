@@ -1,7 +1,7 @@
 import React from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { AppText, Button } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing, typography } from '@/shared/theme';
 
 export interface GoogleAttributionProps {
   /** Link to the place on Google Maps; shows « Voir sur Google Maps » when given. */
@@ -47,5 +47,6 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 12,
+    ...typography.weight.regular,
   },
 });

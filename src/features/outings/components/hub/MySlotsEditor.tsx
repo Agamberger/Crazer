@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Checkbox, TimeRange, TimeRangeField } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { DayKey } from '../../types/scheduling';
 import { formatDayLabel } from '../../utils/availabilityUtils';
 

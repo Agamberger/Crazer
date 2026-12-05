@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleProp, StyleSheet, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
-import { colors, opacity, radii, spacing, typography } from '@/shared/constants/theme';
+import { StyleProp, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { makeStyles, opacity, radii, spacing, typography, MIN_TOUCH_TARGET } from '@/shared/theme';
 
 export interface SegmentOption<T extends string> {
   value: T;
@@ -23,6 +23,8 @@ export function SegmentedControl<T extends string>({
   style,
   testID,
 }: SegmentedControlProps<T>) {
+  const styles = useStyles();
+
   return (
     <View style={[styles.container, style]} accessibilityRole="tablist" testID={testID}>
       {options.map((option) => {
@@ -47,29 +49,31 @@ export function SegmentedControl<T extends string>({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   container: {
-    backgroundColor: colors.surfaceDark,
-    borderRadius: radii.md,
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
     flexDirection: 'row',
     padding: spacing.xs,
   },
   label: {
     color: colors.textSecondary,
     fontSize: typography.fontSizes.sm,
-    fontWeight: typography.fontWeights.medium,
+    ...typography.weight.medium,
   },
   labelSelected: {
-    color: colors.textPrimary,
-    fontWeight: typography.fontWeights.semibold,
+    color: colors.onPrimary,
+    ...typography.weight.semibold,
   },
   segment: {
     alignItems: 'center',
-    borderRadius: radii.sm,
+    borderRadius: radii.md,
     flex: 1,
+    justifyContent: 'center',
+    minHeight: MIN_TOUCH_TARGET - spacing.xs,
     paddingVertical: spacing.sm,
   },
   segmentSelected: {
     backgroundColor: colors.primary,
   },
-});
+}));

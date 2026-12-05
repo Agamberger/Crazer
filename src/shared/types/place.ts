@@ -11,22 +11,10 @@
 // ──────────────────────────────────────────────
 
 /** Origine de la donnée du lieu */
-export type PlaceSource =
-  | 'osm'
-  | 'google'
-  | 'foursquare'
-  | 'here'
-  | 'geoapify'
-  | 'custom';
+export type PlaceSource = 'osm' | 'google' | 'foursquare' | 'here' | 'geoapify' | 'custom';
 
 /** Catégorie du lieu (aligné sur PoiCategory de la feature carte) */
-export type PlaceCategory =
-  | 'resto'
-  | 'bar'
-  | 'activite'
-  | 'nature'
-  | 'culture'
-  | 'autre';
+export type PlaceCategory = 'resto' | 'bar' | 'activite' | 'nature' | 'culture' | 'autre';
 
 // ──────────────────────────────────────────────
 // Entité principale
@@ -51,7 +39,7 @@ export interface Place {
 
   // Source (tracking provider)
   source: PlaceSource;
-  source_id: string | null;  // ex: osm_id, google place_id, fsq_id
+  source_id: string | null; // ex: osm_id, google place_id, fsq_id
   source_url: string | null;
 
   // Données enrichies
@@ -59,8 +47,8 @@ export interface Place {
   phone: string | null;
   website: string | null;
   opening_hours: string | null;
-  price_range: string | null;   // '€' | '€€' | '€€€' | '€€€€' | 'Gratuit'
-  rating: number | null;        // 0 → 5
+  price_range: string | null; // '€' | '€€' | '€€€' | '€€€€' | 'Gratuit'
+  rating: number | null; // 0 → 5
   reviews_count: number;
   images: string[];
   tags: string[];
@@ -82,10 +70,7 @@ export interface Place {
 // ──────────────────────────────────────────────
 
 /** Payload pour insérer un lieu (custom ou importé) */
-export type CreatePlaceDto = Omit<
-  Place,
-  'id' | 'created_at' | 'updated_at' | 'reviews_count'
-> & {
+export type CreatePlaceDto = Omit<Place, 'id' | 'created_at' | 'updated_at' | 'reviews_count'> & {
   reviews_count?: number;
 };
 
@@ -123,9 +108,9 @@ export interface SearchPlacesParams {
   query?: string;
   lat?: number;
   lng?: number;
-  radius_m?: number;       // défaut: 2000m
+  radius_m?: number; // défaut: 2000m
   filter_cat?: PlaceCategory;
-  max_results?: number;    // défaut: 30
+  max_results?: number; // défaut: 30
 }
 
 // ──────────────────────────────────────────────
@@ -139,8 +124,8 @@ export interface SearchPlacesParams {
 export interface OsmPlaceMetadata {
   osm_type: 'N' | 'W' | 'R'; // Node, Way, Relation
   osm_id: number;
-  osm_key: string;    // ex: 'amenity'
-  osm_value: string;  // ex: 'restaurant'
+  osm_key: string; // ex: 'amenity'
+  osm_value: string; // ex: 'restaurant'
   [key: string]: unknown;
 }
 

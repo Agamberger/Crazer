@@ -1,8 +1,9 @@
 import React from 'react';
 import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { colors, radii, spacing, typography } from '@/shared/constants/theme';
+import { radii, spacing, ThemeColors, typography, useTheme } from '@/shared/theme';
 
-export type BadgeTone = 'primary' | 'neutral' | 'success' | 'warning' | 'error';
+export type BadgeTone =
+  'primary' | 'secondary' | 'info' | 'neutral' | 'success' | 'warning' | 'error';
 
 export interface BadgeProps {
   /** Texte ou nombre affiché. Les nombres > `max` deviennent `max+`. */
@@ -13,13 +14,16 @@ export interface BadgeProps {
   testID?: string;
 }
 
-const TONES: Record<BadgeTone, { bg: string; fg: string }> = {
-  primary: { bg: colors.primary, fg: colors.white },
+/** Background and text color of each tone; status tones use a tint so the text stays readable. */
+const badgeTones = (colors: ThemeColors): Record<BadgeTone, { bg: string; fg: string }> => ({
+  primary: { bg: colors.primary, fg: colors.onPrimary },
+  secondary: { bg: colors.secondary, fg: colors.onSecondary },
+  info: { bg: colors.infoBackground, fg: colors.primaryText },
   neutral: { bg: colors.surfaceLight, fg: colors.textSecondary },
-  success: { bg: colors.success, fg: colors.white },
-  warning: { bg: colors.warning, fg: colors.black },
-  error: { bg: colors.error, fg: colors.white },
-};
+  success: { bg: colors.successBackground, fg: colors.success },
+  warning: { bg: colors.warningBackground, fg: colors.warning },
+  error: { bg: colors.errorBackground, fg: colors.error },
+});
 
 /** Petite étiquette de statut ou compteur de notifications. */
 export const Badge: React.FC<BadgeProps> = ({
@@ -30,7 +34,8 @@ export const Badge: React.FC<BadgeProps> = ({
   testID,
 }) => {
   const text = typeof label === 'number' && label > max ? `${max}+` : String(label);
-  const { bg, fg } = TONES[tone];
+  const { colors } = useTheme();
+  const { bg, fg } = badgeTones(colors)[tone];
 
   return (
     <View style={[styles.badge, { backgroundColor: bg }, style]} testID={testID}>
@@ -47,12 +52,13 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     borderRadius: radii.full,
     justifyContent: 'center',
-    minWidth: 20,
-    paddingHorizontal: spacing.sm - 2,
+    minHeight: 24,
+    minWidth: 24,
+    paddingHorizontal: spacing.sm + 2,
     paddingVertical: 2,
   },
   text: {
     fontSize: typography.fontSizes.xs,
-    fontWeight: typography.fontWeights.bold,
+    ...typography.weight.bold,
   },
 });

@@ -1,7 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import { StyleProp, StyleSheet, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
-import { colors, iconSizes, opacity, radii, spacing, typography } from '@/shared/constants/theme';
+import { StyleProp, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
+import {
+  iconSizes,
+  makeStyles,
+  opacity,
+  radii,
+  spacing,
+  typography,
+  useTheme,
+} from '@/shared/theme';
 import { ThemedDateTimePicker } from './DateTimePicker';
 import { IconName } from './types';
 
@@ -51,30 +59,34 @@ const PickerButton: React.FC<PickerButtonProps> = ({
   onPress,
   testID,
   valueTestID,
-}) => (
-  <TouchableOpacity
-    style={[styles.button, active && styles.buttonActive, disabled && styles.disabled]}
-    onPress={onPress}
-    disabled={disabled}
-    activeOpacity={opacity.pressed}
-    accessibilityRole="button"
-    accessibilityLabel={`${label} : ${value}`}
-    accessibilityHint={`Modifier ${label.toLowerCase()}`}
-    testID={testID}
-  >
-    <View style={styles.buttonHeader}>
-      <Ionicons
-        name={icon}
-        size={iconSizes.sm}
-        color={active ? colors.primary : colors.textSecondary}
-      />
-      <Text style={[styles.buttonLabel, active && styles.buttonLabelActive]}>{label}</Text>
-    </View>
-    <Text style={styles.buttonValue} testID={valueTestID}>
-      {value}
-    </Text>
-  </TouchableOpacity>
-);
+}) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <TouchableOpacity
+      style={[styles.button, active && styles.buttonActive, disabled && styles.disabled]}
+      onPress={onPress}
+      disabled={disabled}
+      activeOpacity={opacity.pressed}
+      accessibilityRole="button"
+      accessibilityLabel={`${label} : ${value}`}
+      accessibilityHint={`Modifier ${label.toLowerCase()}`}
+      testID={testID}
+    >
+      <View style={styles.buttonHeader}>
+        <Ionicons
+          name={icon}
+          size={iconSizes.sm}
+          color={active ? colors.primaryText : colors.textSecondary}
+        />
+        <Text style={[styles.buttonLabel, active && styles.buttonLabelActive]}>{label}</Text>
+      </View>
+      <Text style={styles.buttonValue} testID={valueTestID}>
+        {value}
+      </Text>
+    </TouchableOpacity>
+  );
+};
 
 /** Champ « Date + Heure » qui ouvre le sélecteur thémé de Crazer. */
 export const DateTimeField: React.FC<DateTimeFieldProps> = ({
@@ -85,6 +97,8 @@ export const DateTimeField: React.FC<DateTimeFieldProps> = ({
   style,
   testIDScope,
 }) => {
+  const styles = useStyles();
+
   const [openMode, setOpenMode] = useState<PickerMode | null>(null);
   const scope = testIDScope ? `${testIDScope}-` : '';
 
@@ -130,11 +144,11 @@ export const DateTimeField: React.FC<DateTimeFieldProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   button: {
     backgroundColor: colors.surfaceLight,
     borderColor: colors.border,
-    borderRadius: radii.md - 2,
+    borderRadius: radii.lg,
     borderWidth: 1.5,
     flex: 1,
     paddingHorizontal: spacing.md,
@@ -153,16 +167,16 @@ const styles = StyleSheet.create({
   buttonLabel: {
     color: colors.textSecondary,
     fontSize: typography.fontSizes.xs,
-    fontWeight: typography.fontWeights.medium,
+    ...typography.weight.medium,
   },
   buttonLabelActive: {
-    color: colors.primary,
-    fontWeight: typography.fontWeights.semibold,
+    color: colors.primaryText,
+    ...typography.weight.semibold,
   },
   buttonValue: {
     color: colors.textPrimary,
     fontSize: typography.fontSizes.sm,
-    fontWeight: typography.fontWeights.semibold,
+    ...typography.weight.semibold,
   },
   container: {
     marginBottom: spacing.md,
@@ -173,11 +187,11 @@ const styles = StyleSheet.create({
   label: {
     color: colors.textSecondary,
     fontSize: typography.fontSizes.xs,
-    fontWeight: typography.fontWeights.medium,
+    ...typography.weight.medium,
     marginBottom: spacing.xs,
   },
   row: {
     flexDirection: 'row',
     gap: spacing.sm,
   },
-});
+}));

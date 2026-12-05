@@ -31,7 +31,7 @@ const places: PlaceItem[] = [
 const renderMap = (props: Partial<React.ComponentProps<typeof NativeMapLibreView>> = {}) =>
   render(
     <NativeMapLibreView
-      styleURL="https://example.com/style.json"
+      mapStyle="https://example.com/style.json"
       center={center}
       userLocation={null}
       places={places}
@@ -45,7 +45,7 @@ describe('NativeMapLibreView', () => {
   it('passes the style URL and centres the camera on the region', () => {
     const { getByTestId } = renderMap();
 
-    expect(getByTestId('maplibre-map-view').props.styleURL).toBe('https://example.com/style.json');
+    expect(getByTestId('maplibre-map-view').props.mapStyle).toBe('https://example.com/style.json');
     const camera = getByTestId('maplibre-camera');
     expect(camera.props.centerCoordinate).toEqual([2.35, 48.85]);
     expect(camera.props.zoomLevel).toBe(12);

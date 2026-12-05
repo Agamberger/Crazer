@@ -92,7 +92,9 @@ describe('OutingsScreen (Outings Tab)', () => {
 
   it('lists pending invitations and opens the join flow', () => {
     useOutingSchedulingStore.setState({
-      invitations: [{ outing: mockOuting, organizerName: 'Macéo', invitedAt: mockOuting.created_at }],
+      invitations: [
+        { outing: mockOuting, organizerName: 'Macéo', invitedAt: mockOuting.created_at },
+      ],
     });
     const { getByTestId } = render(<OutingsScreen />);
 

@@ -135,7 +135,7 @@ describe('friendsService', () => {
       (supabase.from as jest.Mock).mockReturnValue(chain);
 
       await expect(friendsService.sendFriendRequest('user-1', 'user-2')).rejects.toThrow(
-        'Impossible d\'envoyer la demande d\'ami : Erreur SQL'
+        "Impossible d'envoyer la demande d'ami : Erreur SQL",
       );
     });
   });
@@ -151,9 +151,7 @@ describe('friendsService', () => {
       await friendsService.acceptFriendRequest('friendship-10');
 
       expect(supabase.from).toHaveBeenCalledWith('friendships');
-      expect(chain.update).toHaveBeenCalledWith(
-        expect.objectContaining({ status: 'accepted' })
-      );
+      expect(chain.update).toHaveBeenCalledWith(expect.objectContaining({ status: 'accepted' }));
       expect(chain.eq).toHaveBeenCalledWith('id', 'friendship-10');
     });
   });

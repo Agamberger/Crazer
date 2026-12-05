@@ -1,6 +1,6 @@
 import React from 'react';
-import { ActivityIndicator, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { colors, spacing, typography } from '@/shared/constants/theme';
+import { ActivityIndicator, StyleProp, Text, View, ViewStyle } from 'react-native';
+import { makeStyles, spacing, typography, useTheme } from '@/shared/theme';
 
 export interface LoaderProps {
   message?: string;
@@ -17,19 +17,23 @@ export const Loader: React.FC<LoaderProps> = ({
   size = 'large',
   style,
   testID = 'loader',
-}) => (
-  <View
-    style={[styles.container, fullScreen && styles.fullScreen, style]}
-    accessibilityRole="progressbar"
-    accessibilityLabel={message ?? 'Chargement en cours'}
-    testID={testID}
-  >
-    <ActivityIndicator size={size} color={colors.primary} />
-    {message ? <Text style={styles.message}>{message}</Text> : null}
-  </View>
-);
+}) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <View
+      style={[styles.container, fullScreen && styles.fullScreen, style]}
+      accessibilityRole="progressbar"
+      accessibilityLabel={message ?? 'Chargement en cours'}
+      testID={testID}
+    >
+      <ActivityIndicator size={size} color={colors.primaryText} />
+      {message ? <Text style={styles.message}>{message}</Text> : null}
+    </View>
+  );
+};
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   container: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -42,6 +46,7 @@ const styles = StyleSheet.create({
   message: {
     color: colors.textSecondary,
     fontSize: typography.fontSizes.sm,
+    ...typography.weight.regular,
     marginTop: spacing.sm,
   },
-});
+}));

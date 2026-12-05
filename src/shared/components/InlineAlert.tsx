@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleProp, StyleSheet, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
-import { colors, iconSizes, radii, spacing, typography } from '@/shared/constants/theme';
+import { iconSizes, radii, spacing, ThemeColors, typography, useTheme } from '@/shared/theme';
 import { IconName } from './types';
 
 export type AlertTone = 'error' | 'success' | 'warning' | 'info';
@@ -16,12 +16,19 @@ export interface InlineAlertProps {
   testID?: string;
 }
 
-export const ALERT_TONES: Record<AlertTone, { color: string; bg: string; icon: IconName }> = {
+export interface AlertToneStyle {
+  color: string;
+  bg: string;
+  icon: IconName;
+}
+
+/** Color, tint and icon of each tone in the given theme (shared with `Toast`). */
+export const alertTones = (colors: ThemeColors): Record<AlertTone, AlertToneStyle> => ({
   error: { color: colors.error, bg: colors.errorBackground, icon: 'alert-circle' },
   success: { color: colors.success, bg: colors.successBackground, icon: 'checkmark-circle' },
   warning: { color: colors.warning, bg: colors.warningBackground, icon: 'warning' },
-  info: { color: colors.primary, bg: colors.infoBackground, icon: 'information-circle' },
-};
+  info: { color: colors.primaryText, bg: colors.infoBackground, icon: 'information-circle' },
+});
 
 /** Bandeau de message contextuel (erreur de formulaire, succès, info…). */
 export const InlineAlert: React.FC<InlineAlertProps> = ({
@@ -32,7 +39,9 @@ export const InlineAlert: React.FC<InlineAlertProps> = ({
   style,
   testID,
 }) => {
-  const { color, bg, icon } = ALERT_TONES[tone];
+  const { colors } = useTheme();
+
+  const { color, bg, icon } = alertTones(colors)[tone];
 
   return (
     <View
@@ -66,7 +75,7 @@ export const InlineAlert: React.FC<InlineAlertProps> = ({
 const styles = StyleSheet.create({
   container: {
     alignItems: 'flex-start',
-    borderRadius: radii.sm,
+    borderRadius: radii.lg,
     borderWidth: 1,
     flexDirection: 'row',
     marginBottom: spacing.md,
@@ -74,6 +83,7 @@ const styles = StyleSheet.create({
   },
   message: {
     fontSize: typography.fontSizes.sm,
+    ...typography.weight.regular,
   },
   texts: {
     flex: 1,
@@ -81,7 +91,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: typography.fontSizes.sm,
-    fontWeight: typography.fontWeights.semibold,
+    ...typography.weight.semibold,
     marginBottom: 2,
   },
 });

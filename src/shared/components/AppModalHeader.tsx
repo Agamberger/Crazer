@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { colors, spacing, typography } from '@/shared/constants/theme';
+import { Text, View } from 'react-native';
+import { makeStyles, spacing, typography } from '@/shared/theme';
 import { IconButton } from './IconButton';
 import { IconName } from './types';
 
@@ -26,6 +26,8 @@ export const AppModalHeader: React.FC<AppModalHeaderProps> = ({
   closeAccessibilityLabel,
   closeButtonTestID,
 }) => {
+  const styles = useStyles();
+
   if (!isFullScreen && !title) return null;
 
   const closeButton = (
@@ -54,7 +56,7 @@ export const AppModalHeader: React.FC<AppModalHeaderProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   header: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -69,11 +71,11 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     flex: 1,
     fontSize: typography.fontSizes.lg,
-    fontWeight: typography.fontWeights.bold,
+    ...typography.heading,
     marginRight: spacing.sm,
   },
   titleFullScreen: {
     marginHorizontal: spacing.sm,
     textAlign: 'center',
   },
-});
+}));

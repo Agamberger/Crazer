@@ -43,8 +43,16 @@ export const outingPlanningService = {
     subscriptionCounter += 1;
     const channel = supabase
       .channel(`outing-planning-${outingId}-${subscriptionCounter}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'planned_outings', filter }, onChange)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'outing_activities', filter }, onChange)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'planned_outings', filter },
+        onChange,
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'outing_activities', filter },
+        onChange,
+      )
       .subscribe();
     return () => {
       void supabase.removeChannel(channel);

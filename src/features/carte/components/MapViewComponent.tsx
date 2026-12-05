@@ -1,17 +1,20 @@
 import React from 'react';
-import { Platform, View, StyleSheet } from 'react-native';
+import { Platform, View } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { colors } from '@/shared/constants/theme';
+import { makeStyles, useTheme } from '@/shared/theme';
 import { PlaceItem } from '../types/carte';
-import { MAP_STYLE_URLS } from '../constants';
+import { useMapStyle } from '../hooks/useMapStyle';
 import { useMapStore } from '../store/useMapStore';
 import {
   buildLeafletHtml,
+  leafletMapColors,
   buildLeafletUpdateScript,
   LeafletMapState,
+  LeafletReportedView,
   MapVisibleArea,
   parseLeafletRegion,
   parseLeafletSelection,
+  withReportedView,
 } from '../utils/leafletMap';
 import { isMapLibreAvailable } from '../utils/mapLibreModule';
 import { parseLeafletPois, tilePoisToPlaces } from '../utils/tilePois';
@@ -40,6 +43,9 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
   onTilePlaces,
   onZoomChange,
 }) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+
   const handleRegionChange = (area: MapVisibleArea) => {
     onZoomChange?.(area.zoomLevel);
     onRegionChange?.(area);
@@ -53,7 +59,7 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
   const centerVersion = useMapStore((state) => state.centerVersion);
   const userLocation = useMapStore((state) => state.userLocation);
 
-  const styleURL = MAP_STYLE_URLS[mapStyleMode];
+  const mapStyle = useMapStyle(mapStyleMode);
 
   const webViewRef = React.useRef<React.ComponentRef<typeof WebView>>(null);
 
@@ -69,13 +75,21 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
   );
   const leafletStateRef = React.useRef(leafletState);
   leafletStateRef.current = leafletState;
+  const reportedViewRef = React.useRef<LeafletReportedView | null>(null);
 
   // Fallback Leaflet + OpenFreeMap vector tiles (Expo Go via WebView, web via iframe).
-  // Le HTML n'est reconstruit que si le style change : sinon chaque nouveau lieu rechargeait
-  // toute la carte et annulait le déplacement de l'utilisateur. Le reste passe par injectJavaScript.
+  // The HTML is only rebuilt when the map style or the app theme changes: otherwise each new
+  // place reloaded the whole map and cancelled the user's panning. The rest goes through
+  // injectJavaScript.
   const leafletHtmlSource = React.useMemo(
-    () => ({ html: buildLeafletHtml(mapStyleMode, leafletStateRef.current) }),
-    [mapStyleMode],
+    () => ({
+      html: buildLeafletHtml(
+        mapStyle,
+        withReportedView(leafletStateRef.current, reportedViewRef.current),
+        leafletMapColors(colors),
+      ),
+    }),
+    [mapStyle, colors],
   );
 
   const selectPlaceById = (id: string) => {
@@ -99,6 +113,7 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
     }
     const area = parseLeafletRegion(event.nativeEvent.data);
     if (area) {
+      reportedViewRef.current = { region: area, centerVersion: leafletState.centerVersion };
       handleRegionChange(area);
       return;
     }
@@ -111,7 +126,7 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
     return (
       <View style={styles.container} testID="map-view-container">
         <LeafletWebFrame
-          mapStyleMode={mapStyleMode}
+          mapStyle={mapStyle}
           state={leafletState}
           onSelectPlaceId={selectPlaceById}
           onRegionChange={handleRegionChange}
@@ -126,7 +141,7 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
     return (
       <View style={styles.container} testID="map-view-container">
         <NativeMapLibreView
-          styleURL={styleURL}
+          mapStyle={mapStyle}
           center={centerRegion}
           userLocation={userLocation}
           places={activePlaces}
@@ -156,7 +171,7 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   container: {
     backgroundColor: colors.background,
     flex: 1,
@@ -165,4 +180,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     flex: 1,
   },
-});
+}));

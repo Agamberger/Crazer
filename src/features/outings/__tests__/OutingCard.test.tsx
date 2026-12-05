@@ -35,7 +35,8 @@ describe('OutingCard Component', () => {
   it('truncates very long titles with ellipsis', () => {
     const longOuting: OutingRow = {
       ...mockOuting,
-      title: 'Titre extrêmement long pour tester le comportement du composant OutingCard et éviter le décalage du badge',
+      title:
+        'Titre extrêmement long pour tester le comportement du composant OutingCard et éviter le décalage du badge',
     };
     const { getByText } = render(<OutingCard outing={longOuting} />);
     const titleElement = getByText(longOuting.title);

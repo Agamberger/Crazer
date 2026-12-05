@@ -1,7 +1,7 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText } from '@/shared/components';
-import { colors, spacing } from '@/shared/constants/theme';
+import { makeStyles, spacing } from '@/shared/theme';
 import { formatDuration } from '../PlannedOutingCard';
 import { PlanningGap } from '../../types/planning';
 
@@ -12,6 +12,8 @@ export interface PlanningGapRowProps {
 
 /** Segment between two steps: travel / waiting time, or a warning when they overlap. */
 export const PlanningGapRow: React.FC<PlanningGapRowProps> = ({ gap, testID }) => {
+  const styles = useStyles();
+
   if (gap.kind === 'none') return null;
   const isOverlap = gap.kind === 'overlap';
   return (
@@ -26,7 +28,7 @@ export const PlanningGapRow: React.FC<PlanningGapRowProps> = ({ gap, testID }) =
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   line: {
     backgroundColor: colors.border,
     height: 24,
@@ -41,4 +43,4 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
   },
-});
+}));

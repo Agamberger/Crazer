@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { colors, spacing, typography } from '@/shared/constants/theme';
+import { Text, View } from 'react-native';
+import { makeStyles, spacing, typography } from '@/shared/theme';
 
 export interface TextFieldFooterProps {
   error?: string | null;
@@ -19,6 +19,8 @@ export const TextFieldFooter: React.FC<TextFieldFooterProps> = ({
   maxLength,
   length,
 }) => {
+  const styles = useStyles();
+
   const hasCounter = Boolean(showCounter && maxLength);
   if (!error && !helperText && !hasCounter) return null;
 
@@ -35,7 +37,7 @@ export const TextFieldFooter: React.FC<TextFieldFooterProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   errorText: {
     color: colors.error,
   },
@@ -48,5 +50,6 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     flexShrink: 1,
     fontSize: typography.fontSizes.xs,
+    ...typography.weight.regular,
   },
-});
+}));

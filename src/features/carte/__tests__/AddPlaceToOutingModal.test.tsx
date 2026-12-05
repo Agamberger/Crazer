@@ -2,7 +2,11 @@ import React from 'react';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import { AddPlaceToOutingModal } from '../components/AddPlaceToOutingModal';
 import { PlaceItem } from '../types/carte';
-import { outingSchedulingService, useOutingSchedulingStore, useOutingsStore } from '@/features/outings';
+import {
+  outingSchedulingService,
+  useOutingSchedulingStore,
+  useOutingsStore,
+} from '@/features/outings';
 import { ensurePlaceExists } from '../services/placeService';
 import { OutingRow, PlannedOutingRow } from '@/shared/types';
 import { useMapStore } from '../store/useMapStore';
@@ -109,8 +113,9 @@ describe('AddPlaceToOutingModal', () => {
       <AddPlaceToOutingModal
         visible={true}
         place={null}
-        onClose={mockOnClose} onCreateNewOuting={mockOnCreateNewOuting}
-      />
+        onClose={mockOnClose}
+        onCreateNewOuting={mockOnCreateNewOuting}
+      />,
     );
     expect(queryByTestId('modal-add-poi-to-outing')).toBeNull();
   });
@@ -120,8 +125,9 @@ describe('AddPlaceToOutingModal', () => {
       <AddPlaceToOutingModal
         visible={true}
         place={mockPlace}
-        onClose={mockOnClose} onCreateNewOuting={mockOnCreateNewOuting}
-      />
+        onClose={mockOnClose}
+        onCreateNewOuting={mockOnCreateNewOuting}
+      />,
     );
 
     expect(getByTestId('step-select-outing')).toBeTruthy();
@@ -140,8 +146,9 @@ describe('AddPlaceToOutingModal', () => {
       <AddPlaceToOutingModal
         visible={true}
         place={mockPlace}
-        onClose={mockOnClose} onCreateNewOuting={mockOnCreateNewOuting}
-      />
+        onClose={mockOnClose}
+        onCreateNewOuting={mockOnCreateNewOuting}
+      />,
     );
 
     expect(getByTestId('empty-outings-state')).toBeTruthy();
@@ -153,8 +160,9 @@ describe('AddPlaceToOutingModal', () => {
       <AddPlaceToOutingModal
         visible={true}
         place={mockPlace}
-        onClose={mockOnClose} onCreateNewOuting={mockOnCreateNewOuting}
-      />
+        onClose={mockOnClose}
+        onCreateNewOuting={mockOnCreateNewOuting}
+      />,
     );
 
     fireEvent.press(getByTestId(`btn-select-outing-${mockActiveOuting.id}`));
@@ -178,8 +186,9 @@ describe('AddPlaceToOutingModal', () => {
         visible={true}
         place={mockPlace}
         initialOuting={undated}
-        onClose={mockOnClose} onCreateNewOuting={mockOnCreateNewOuting}
-      />
+        onClose={mockOnClose}
+        onCreateNewOuting={mockOnCreateNewOuting}
+      />,
     );
 
     expect(getByTestId('step-base-date-loader')).toBeTruthy();
@@ -194,8 +203,9 @@ describe('AddPlaceToOutingModal', () => {
         visible={true}
         place={mockPlace}
         initialOuting={mockActiveOuting}
-        onClose={mockOnClose} onCreateNewOuting={mockOnCreateNewOuting}
-      />
+        onClose={mockOnClose}
+        onCreateNewOuting={mockOnCreateNewOuting}
+      />,
     );
 
     expect(queryByTestId('step-select-outing')).toBeNull();
@@ -211,8 +221,9 @@ describe('AddPlaceToOutingModal', () => {
       <AddPlaceToOutingModal
         visible={true}
         place={mockPlace}
-        onClose={mockOnClose} onCreateNewOuting={mockOnCreateNewOuting}
-      />
+        onClose={mockOnClose}
+        onCreateNewOuting={mockOnCreateNewOuting}
+      />,
     );
 
     expect(queryByTestId('step-select-outing')).toBeNull();
@@ -225,8 +236,9 @@ describe('AddPlaceToOutingModal', () => {
       <AddPlaceToOutingModal
         visible={true}
         place={mockPlace}
-        onClose={mockOnClose} onCreateNewOuting={mockOnCreateNewOuting}
-      />
+        onClose={mockOnClose}
+        onCreateNewOuting={mockOnCreateNewOuting}
+      />,
     );
 
     fireEvent.press(getByTestId(`btn-select-outing-${mockActiveOuting.id}`));
@@ -243,8 +255,9 @@ describe('AddPlaceToOutingModal', () => {
       <AddPlaceToOutingModal
         visible={true}
         place={mockPlace}
-        onClose={mockOnClose} onCreateNewOuting={mockOnCreateNewOuting}
-      />
+        onClose={mockOnClose}
+        onCreateNewOuting={mockOnCreateNewOuting}
+      />,
     );
 
     fireEvent.press(getByTestId(`btn-select-outing-${mockActiveOuting.id}`));
@@ -268,7 +281,7 @@ describe('AddPlaceToOutingModal', () => {
         place={mockPlace}
         onClose={mockOnClose}
         onCreateNewOuting={mockOnCreateNewOuting}
-      />
+      />,
     );
 
     fireEvent.press(getByTestId('btn-create-outing-empty'));
@@ -287,7 +300,7 @@ describe('AddPlaceToOutingModal', () => {
         place={mockPlace}
         onClose={mockOnClose}
         onCreateNewOuting={mockOnCreateNewOuting}
-      />
+      />,
     );
 
     fireEvent.press(getByTestId('btn-create-outing-empty'));
@@ -296,7 +309,7 @@ describe('AddPlaceToOutingModal', () => {
       expect(getByTestId('error-create-outing')).toBeTruthy();
     });
     expect(
-      getByText('Impossible de préparer la nouvelle sortie. Réessaie dans un instant.')
+      getByText('Impossible de préparer la nouvelle sortie. Réessaie dans un instant.'),
     ).toBeTruthy();
     expect(mockOnClose).not.toHaveBeenCalled();
   });
@@ -310,7 +323,7 @@ describe('AddPlaceToOutingModal', () => {
         place={mockPlace}
         onClose={mockOnClose}
         onCreateNewOuting={mockOnCreateNewOuting}
-      />
+      />,
     );
 
     expect(queryByTestId(`btn-select-outing-${mockActiveOuting.id}`)).toBeNull();
@@ -344,9 +357,10 @@ describe('AddPlaceToOutingModal', () => {
       <AddPlaceToOutingModal
         visible={true}
         place={mockPlace}
-        onClose={mockOnClose} onCreateNewOuting={mockOnCreateNewOuting}
+        onClose={mockOnClose}
+        onCreateNewOuting={mockOnCreateNewOuting}
         onSuccess={mockOnSuccess}
-      />
+      />,
     );
 
     fireEvent.press(getByTestId(`btn-select-outing-${mockActiveOuting.id}`));
@@ -368,14 +382,14 @@ describe('AddPlaceToOutingModal', () => {
           title: 'Café de Flore Modifié',
           duration_min: 90,
           status: 'confirmed',
-        })
+        }),
       );
       expect(useToastStore.getState().queue).toContainEqual(
         expect.objectContaining({
           tone: 'success',
           title: 'Étape ajoutée !',
           message: expect.stringContaining('Café de Flore'),
-        })
+        }),
       );
       expect(mockOnSuccess).toHaveBeenCalledWith(mockActiveOuting, createdPlanned);
       expect(mockOnClose).toHaveBeenCalled();

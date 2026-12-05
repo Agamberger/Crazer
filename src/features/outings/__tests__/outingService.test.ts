@@ -179,7 +179,7 @@ describe('outingService', () => {
       });
 
       await expect(outingService.createOuting(newOuting)).rejects.toThrow(
-        'Insert constraint error'
+        'Insert constraint error',
       );
     });
   });
@@ -243,7 +243,7 @@ describe('outingService', () => {
       });
 
       await expect(outingService.updateOuting('out-123', { title: 'Test' })).rejects.toThrow(
-        'Update error'
+        'Update error',
       );
     });
   });

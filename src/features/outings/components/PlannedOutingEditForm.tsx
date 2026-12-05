@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import {
   AppText,
   Button,
@@ -10,7 +10,7 @@ import {
   InlineAlert,
   TextField,
 } from '@/shared/components';
-import { colors, spacing } from '@/shared/constants/theme';
+import { makeStyles, spacing } from '@/shared/theme';
 import { PlannedOutingRow, PlannedOutingUpdate } from '@/shared/types';
 import { PLANNED_STATUS_OPTIONS } from '../constants';
 import { usePlannedOutingEditForm } from '../hooks/usePlannedOutingEditForm';
@@ -44,6 +44,8 @@ export const PlannedOutingEditForm: React.FC<PlannedOutingEditFormProps> = ({
   cancelTestID,
   deleteTestID,
 }) => {
+  const styles = useStyles();
+
   const form = usePlannedOutingEditForm(plannedOuting, {
     onSubmit,
     onDelete,
@@ -163,7 +165,7 @@ export const PlannedOutingEditForm: React.FC<PlannedOutingEditFormProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   contentContainer: {
     paddingBottom: spacing.xxl,
   },
@@ -193,4 +195,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     flex: 1,
   },
-});
+}));

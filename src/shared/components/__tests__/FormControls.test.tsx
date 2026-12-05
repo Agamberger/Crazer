@@ -6,12 +6,17 @@ import { Checkbox, SearchBar, SegmentedControl, TextField, Toggle } from '@/shar
 const floating = StyleSheet.create({ bar: { marginHorizontal: 16 } });
 
 describe('TextField', () => {
-  it("peut rétrécir dans son conteneur (sur le web, un <input> a une largeur intrinsèque qui déborde)", () => {
+  it('peut rétrécir dans son conteneur (sur le web, un <input> a une largeur intrinsèque qui déborde)', () => {
     const { getByTestId } = render(
-      <TextField variant="title" value="Soirée Burger & Bowling" onChangeText={() => {}} testID="input-title" />
+      <TextField
+        variant="title"
+        value="Soirée Burger & Bowling"
+        onChangeText={() => {}}
+        testID="input-title"
+      />,
     );
     expect(StyleSheet.flatten(getByTestId('input-title').props.style)).toEqual(
-      expect.objectContaining({ flex: 1, minWidth: 0 })
+      expect.objectContaining({ flex: 1, minWidth: 0 }),
     );
   });
 
@@ -69,11 +74,15 @@ describe('TextField', () => {
 
   it('variante title : grand texte en gras, sans cadre, avec soulignement', () => {
     const { getByTestId } = render(<TextField variant="title" testID="titre" />);
-    expect(getByTestId('titre')).toHaveStyle({ fontSize: 28, fontWeight: '700' });
+    // Bold comes from the display font family (custom fonts ignore fontWeight on Android).
+    expect(getByTestId('titre')).toHaveStyle({
+      fontSize: 28,
+      fontFamily: 'BricolageGrotesque_700Bold',
+    });
     expect(getByTestId('titre-wrapper')).toHaveStyle({
       backgroundColor: 'transparent',
       borderWidth: 0,
-      borderBottomWidth: 1,
+      borderBottomWidth: 1.5,
     });
   });
 
@@ -90,12 +99,7 @@ describe('TextField', () => {
 describe('SearchBar', () => {
   it('applique containerStyle au conteneur (ex : barre flottante)', () => {
     const { getByTestId } = render(
-      <SearchBar
-        value=""
-        onChangeText={jest.fn()}
-        containerStyle={floating.bar}
-        testID="search"
-      />,
+      <SearchBar value="" onChangeText={jest.fn()} containerStyle={floating.bar} testID="search" />,
     );
     expect(getByTestId('search-container')).toHaveStyle({ marginHorizontal: 16 });
   });

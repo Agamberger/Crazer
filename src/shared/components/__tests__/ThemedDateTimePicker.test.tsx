@@ -13,7 +13,7 @@ describe('ThemedDateTimePicker Component', () => {
         mode="date"
         onConfirm={jest.fn()}
         onCancel={jest.fn()}
-      />
+      />,
     );
 
     expect(getByTestId('themed-datetimepicker-modal')).toBeTruthy();
@@ -30,7 +30,7 @@ describe('ThemedDateTimePicker Component', () => {
         mode="date"
         onConfirm={jest.fn()}
         onCancel={jest.fn()}
-      />
+      />,
     );
 
     const titleBefore = getByTestId('month-title').props.children;
@@ -48,7 +48,7 @@ describe('ThemedDateTimePicker Component', () => {
         mode="date"
         onConfirm={handleConfirm}
         onCancel={jest.fn()}
-      />
+      />,
     );
 
     // Switch to time mode
@@ -72,7 +72,7 @@ describe('ThemedDateTimePicker Component', () => {
         mode="date"
         onConfirm={jest.fn()}
         onCancel={handleCancel}
-      />
+      />,
     );
 
     fireEvent.press(getByTestId('btn-picker-cancel'));

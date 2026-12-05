@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText, Badge, Card } from '@/shared/components';
-import { colors, iconSizes, radii, spacing } from '@/shared/constants/theme';
+import { iconSizes, makeStyles, radii, spacing, useTheme } from '@/shared/theme';
 import { PLANNED_OUTING_STATUS_CONFIG, PlannedOutingRow } from '@/shared/types';
 
 export interface PlannedOutingCardProps {
@@ -27,6 +27,9 @@ export const PlannedOutingCard: React.FC<PlannedOutingCardProps> = ({
   stepIndex,
   onPress,
 }) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+
   const scheduledDate = new Date(plannedOuting.scheduled_for);
   const isValidDate = !isNaN(scheduledDate.getTime());
 
@@ -107,7 +110,7 @@ export const PlannedOutingCard: React.FC<PlannedOutingCardProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   card: {
     flex: 1,
   },
@@ -156,4 +159,4 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
   },
-});
+}));

@@ -7,9 +7,9 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import { AppText, Card } from '@/shared/components';
-import { colors, spacing } from '@/shared/constants/theme';
+import { makeStyles, spacing } from '@/shared/theme';
 import { findSlotAt, nextScrollOffset, Rect, scrollStepNearEdge } from '../../../utils/dragUtils';
 
 type ViewInstance = React.ComponentRef<typeof View>;
@@ -68,6 +68,8 @@ export const ProgrammeDragProvider: React.FC<ProgrammeDragProviderProps> = ({
   children,
   onDrop,
 }) => {
+  const styles = useStyles();
+
   const [dragged, setDragged] = useState<DraggedActivity | null>(null);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [ghost, setGhost] = useState<{ x: number; y: number } | null>(null);
@@ -213,7 +215,7 @@ export const ProgrammeDragProvider: React.FC<ProgrammeDragProviderProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   ghost: {
     opacity: 0.9,
     position: 'absolute',
@@ -226,4 +228,4 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-});
+}));

@@ -1,16 +1,19 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { render, waitFor } from '@testing-library/react-native';
+import { PALETTES, useThemeStore } from '@/shared/theme';
+import { BASE_MAP_STYLE } from '../__fixtures__/baseMapStyle';
+import { loadMapStyle } from '../services/mapStyleService';
 import { MapViewComponent } from '../components/MapViewComponent';
 import { MAP_ATTRIBUTION_HTML, MAP_STYLE_URLS } from '../constants';
 import { useMapStore } from '../store/useMapStore';
-import { MapStyleMode } from '../types/carte';
+import { BasemapStyleName } from '../types/carte';
 
 // Simulates Expo Go: the native MapLibre module is unavailable, the component falls back to Leaflet.
 jest.mock('@maplibre/maplibre-react-native', () => {
   throw new Error('Module natif indisponible');
 });
 
-const MODES: MapStyleMode[] = ['dark', 'liberty', 'positron'];
+const MODES: BasemapStyleName[] = ['dark', 'liberty', 'positron'];
 
 describe('MAP_STYLE_URLS', () => {
   test.each(MODES)('pointe le style %s vers OpenFreeMap', (mode) => {
@@ -31,7 +34,7 @@ describe('MAP_STYLE_URLS', () => {
 
 /** The Leaflet fallback (Expo Go / web) draws the same OpenFreeMap vector style as native. */
 describe('MapViewComponent — fond de carte Leaflet', () => {
-  const renderHtml = (mode: MapStyleMode): string => {
+  const renderHtml = (mode: BasemapStyleName): string => {
     useMapStore.getState().setMapStyleMode(mode);
     const { getByTestId } = render(<MapViewComponent places={[]} onSelectPlace={jest.fn()} />);
     return (getByTestId('leaflet-webview-map').props.source as { html: string }).html;
@@ -51,6 +54,19 @@ describe('MapViewComponent — fond de carte Leaflet', () => {
 
   test("n'inverse plus les couleurs des tuiles pour le style sombre", () => {
     expect(renderHtml('dark')).not.toContain('filter: invert(1)');
+  });
+
+  test('dessine la carte Leaflet aux couleurs du thème en mode Thème', async () => {
+    useThemeStore.setState({ themeName: 'candy' });
+    useMapStore.getState().setMapStyleMode('theme');
+    jest.mocked(loadMapStyle).mockResolvedValueOnce(BASE_MAP_STYLE);
+    const { getByTestId } = render(<MapViewComponent places={[]} onSelectPlace={jest.fn()} />);
+    const html = () => (getByTestId('leaflet-webview-map').props.source as { html: string }).html;
+
+    await waitFor(() =>
+      expect(html()).toContain(`"background-color":"${PALETTES.candy.background}"`),
+    );
+    useThemeStore.setState({ themeName: 'night' });
   });
 
   test("affiche l'attribution OpenFreeMap", () => {

@@ -22,7 +22,7 @@ import {
 } from '@/features/carte';
 import { useAuth } from '@/features/auth';
 import { ProposalPlace, ProposePlaceActivityModal, useOutingsStore } from '@/features/outings';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { toast } from '@/shared/store/useToastStore';
 
 export default function CarteScreen() {

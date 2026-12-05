@@ -13,7 +13,7 @@ import {
 } from '@/features/outings';
 import { OUTINGS_SCREEN_EDGES } from '@/features/outings/constants';
 import { useFriends, PendingFriendRequestsBanner } from '@/features/profil';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 
 /** Sorties tab: pending invitations and my outings; an outing opens its hub. */
 export default function SortiesScreen() {

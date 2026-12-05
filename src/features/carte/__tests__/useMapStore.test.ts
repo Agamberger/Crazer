@@ -48,7 +48,10 @@ describe('useMapStore', () => {
     expect(INITIAL_PLACES).toEqual([]);
     expect(INITIAL_POIS).toEqual([]);
     expect(useMapStore.getState().selectedCategory).toBe('all');
-    expect(useMapStore.getState().mapStyleMode).toBe('dark');
+  });
+
+  test('ouvre la carte aux couleurs du thème', () => {
+    expect(useMapStore.getInitialState().mapStyleMode).toBe('theme');
   });
 
   test('doit filtrer les lieux par catégorie', () => {

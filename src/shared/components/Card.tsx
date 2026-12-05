@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleSheet, TouchableOpacity, View, ViewProps } from 'react-native';
-import { colors, opacity, radii, spacing } from '@/shared/constants/theme';
+import { TouchableOpacity, View, ViewProps } from 'react-native';
+import { makeStyles, opacity, radii, spacing } from '@/shared/theme';
 
 export type CardVariant = 'default' | 'elevated' | 'outlined';
 
@@ -20,6 +20,8 @@ export const Card: React.FC<CardProps> = ({
   style,
   ...props
 }) => {
+  const styles = useStyles();
+
   const cardStyle = [
     styles.card,
     variant === 'elevated' && styles.elevated,
@@ -49,23 +51,23 @@ export const Card: React.FC<CardProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors, scheme }) => ({
   card: {
     backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    padding: spacing.md,
+    borderRadius: radii.xl,
+    padding: spacing.md + 2,
   },
   elevated: {
-    borderWidth: 0,
     elevation: 6,
     shadowColor: colors.shadow,
     shadowOffset: { height: 4, width: 0 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
+    // Shadows need to be softer on light backgrounds.
+    shadowOpacity: scheme === 'dark' ? 0.3 : 0.08,
+    shadowRadius: 12,
   },
   outlined: {
     backgroundColor: colors.transparent,
+    borderColor: colors.border,
+    borderWidth: 1.5,
   },
-});
+}));

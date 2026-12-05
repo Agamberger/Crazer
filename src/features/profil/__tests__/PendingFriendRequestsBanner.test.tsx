@@ -29,7 +29,7 @@ describe('PendingFriendRequestsBanner', () => {
         pendingRequests={[]}
         onAccept={jest.fn()}
         onReject={jest.fn()}
-      />
+      />,
     );
     expect(queryByTestId('pending-friend-requests-banner')).toBeNull();
   });
@@ -43,7 +43,7 @@ describe('PendingFriendRequestsBanner', () => {
         pendingRequests={mockRequests}
         onAccept={onAcceptMock}
         onReject={onRejectMock}
-      />
+      />,
     );
 
     expect(getByText(/Demandes d'ami en attente/i)).toBeTruthy();
@@ -64,7 +64,7 @@ describe('PendingFriendRequestsBanner', () => {
         pendingRequests={mockRequests}
         onAccept={jest.fn()}
         onReject={jest.fn()}
-      />
+      />,
     );
 
     expect(getByTestId('pending-friend-requests-banner')).toBeTruthy();

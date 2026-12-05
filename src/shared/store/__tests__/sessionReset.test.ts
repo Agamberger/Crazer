@@ -28,7 +28,7 @@ describe('sessionReset', () => {
     unregister();
   });
 
-  it("continue la remise à zéro même si un store échoue", () => {
+  it('continue la remise à zéro même si un store échoue', () => {
     const failing = jest.fn(() => {
       throw new Error('boom');
     });

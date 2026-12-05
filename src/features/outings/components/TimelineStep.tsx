@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText, Badge, Card } from '@/shared/components';
-import { colors, iconSizes, radii, spacing } from '@/shared/constants/theme';
+import { iconSizes, makeStyles, radii, spacing, useTheme } from '@/shared/theme';
 import { PLANNED_OUTING_STATUS_CONFIG, PlannedOutingRow } from '@/shared/types';
 import { formatFieldTime } from '@/shared/components/DateTimeField';
 
@@ -19,6 +19,9 @@ const LINE_WIDTH = 2;
 
 /** Une étape de la timeline : nœud + segments de ligne + carte de détail. */
 export const TimelineStep: React.FC<TimelineStepProps> = ({ item, isFirst, isLast, onPress }) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+
   const status = PLANNED_OUTING_STATUS_CONFIG[item.status];
   const hasDuration = Boolean(item.duration_min && item.duration_min > 0);
 
@@ -75,7 +78,7 @@ export const TimelineStep: React.FC<TimelineStepProps> = ({ item, isFirst, isLas
             <AppText variant="caption" color="accent" weight="semibold">
               Modifier l&apos;étape
             </AppText>
-            <Ionicons name="chevron-forward" size={iconSizes.sm - 2} color={colors.primary} />
+            <Ionicons name="chevron-forward" size={iconSizes.sm - 2} color={colors.primaryText} />
           </View>
         ) : null}
       </Card>
@@ -83,7 +86,7 @@ export const TimelineStep: React.FC<TimelineStepProps> = ({ item, isFirst, isLas
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   card: {
     borderRadius: radii.md,
     flex: 1,
@@ -155,4 +158,4 @@ const styles = StyleSheet.create({
   title: {
     flex: 1,
   },
-});
+}));

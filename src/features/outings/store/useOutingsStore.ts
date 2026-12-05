@@ -38,12 +38,12 @@ interface OutingsState {
   fetchPlannedOutings: (outingId: string) => Promise<PlannedOutingRow[]>;
   createPlannedOuting: (
     outingId: string,
-    options?: CreatePlannedOutingOptions
+    options?: CreatePlannedOutingOptions,
   ) => Promise<PlannedOutingRow>;
   addPlannedOuting: (payload: PlannedOutingInsert) => Promise<PlannedOutingRow>;
   updatePlannedOuting: (
     id: string,
-    updates: PlannedOutingUpdate
+    updates: PlannedOutingUpdate,
   ) => Promise<PlannedOutingRow | null>;
   deletePlannedOuting: (id: string) => Promise<boolean>;
   setSelectedPlannedOutingId: (id: string | null) => void;
@@ -117,7 +117,8 @@ export const useOutingsStore = create<OutingsState>((set, get) => ({
       }));
       return newOuting;
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Erreur lors de la création de la sortie';
+      const message =
+        err instanceof Error ? err.message : 'Erreur lors de la création de la sortie';
       setLive({ error: message, isLoading: false });
       throw err;
     }
@@ -135,7 +136,8 @@ export const useOutingsStore = create<OutingsState>((set, get) => ({
       }));
       return updated;
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Erreur lors de la modification de la sortie';
+      const message =
+        err instanceof Error ? err.message : 'Erreur lors de la modification de la sortie';
       setLive({ error: message, isLoading: false });
       return null;
     }
@@ -154,7 +156,8 @@ export const useOutingsStore = create<OutingsState>((set, get) => ({
       }));
       return true;
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Erreur lors de la suppression de la sortie';
+      const message =
+        err instanceof Error ? err.message : 'Erreur lors de la suppression de la sortie';
       setLive({ error: message, isLoading: false });
       return false;
     }
@@ -187,17 +190,13 @@ export const useOutingsStore = create<OutingsState>((set, get) => ({
       }
       return steps;
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Erreur lors du chargement des étapes';
+      const message = err instanceof Error ? err.message : 'Erreur lors du chargement des étapes';
       setLive({ error: message, isLoadingPlannedOutings: false });
       return [];
     }
   },
 
-  createPlannedOuting: async (
-    outingId: string,
-    options?: CreatePlannedOutingOptions
-  ) => {
+  createPlannedOuting: async (outingId: string, options?: CreatePlannedOutingOptions) => {
     // Ignore les réponses arrivées après une déconnexion (compte suivant).
     const setLive = bindSetToSession(set);
     setLive({ isLoadingPlannedOutings: true, error: null });
@@ -253,8 +252,7 @@ export const useOutingsStore = create<OutingsState>((set, get) => ({
       }));
       return newPlanned;
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Erreur lors de la création de l\'étape';
+      const message = err instanceof Error ? err.message : "Erreur lors de la création de l'étape";
       setLive({ error: message, isLoadingPlannedOutings: false });
       throw err;
     }
@@ -279,8 +277,7 @@ export const useOutingsStore = create<OutingsState>((set, get) => ({
       }));
       return newPlanned;
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Erreur lors de l\'ajout de l\'étape';
+      const message = err instanceof Error ? err.message : "Erreur lors de l'ajout de l'étape";
       setLive({ error: message, isLoadingPlannedOutings: false });
       throw err;
     }
@@ -299,7 +296,7 @@ export const useOutingsStore = create<OutingsState>((set, get) => ({
       return updated;
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : 'Erreur lors de la modification de l\'étape';
+        err instanceof Error ? err.message : "Erreur lors de la modification de l'étape";
       setLive({ error: message, isLoadingPlannedOutings: false });
       return null;
     }
@@ -313,13 +310,14 @@ export const useOutingsStore = create<OutingsState>((set, get) => ({
       await outingService.deletePlannedOuting(id);
       setLive((state) => ({
         plannedOutings: state.plannedOutings.filter((p) => p.id !== id),
-        selectedPlannedOutingId: state.selectedPlannedOutingId === id ? null : state.selectedPlannedOutingId,
+        selectedPlannedOutingId:
+          state.selectedPlannedOutingId === id ? null : state.selectedPlannedOutingId,
         isLoadingPlannedOutings: false,
       }));
       return true;
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : 'Erreur lors de la suppression de l\'étape';
+        err instanceof Error ? err.message : "Erreur lors de la suppression de l'étape";
       setLive({ error: message, isLoadingPlannedOutings: false });
       return false;
     }

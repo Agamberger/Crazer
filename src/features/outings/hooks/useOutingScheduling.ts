@@ -21,9 +21,7 @@ export interface UseOutingSchedulingResult {
  * through a realtime subscription while the screen is mounted.
  */
 export const useOutingScheduling = (outingId: string | undefined): UseOutingSchedulingResult => {
-  const outing = useOutingsStore(
-    (state) => state.outings.find((o) => o.id === outingId) ?? null,
-  );
+  const outing = useOutingsStore((state) => state.outings.find((o) => o.id === outingId) ?? null);
   const fetchOutingById = useOutingsStore((state) => state.fetchOutingById);
   const scheduling = useOutingSchedulingStore((state) =>
     outingId ? (state.schedulingByOutingId[outingId] ?? null) : null,

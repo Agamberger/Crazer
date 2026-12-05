@@ -1,6 +1,7 @@
 import React from 'react';
 import { Platform } from 'react-native';
 import { act, render } from '@testing-library/react-native';
+import { useThemeStore } from '@/shared/theme';
 import { MapViewComponent } from '../components/MapViewComponent';
 import { PlaceItem } from '../types/carte';
 
@@ -39,11 +40,15 @@ describe('MapViewComponent — fallback web', () => {
       removeEventListener: () => undefined,
     });
     const utils = render(
-      <MapViewComponent places={[place]} onSelectPlace={jest.fn()} onRegionChange={onRegionChange} />,
+      <MapViewComponent
+        places={[place]}
+        onSelectPlace={jest.fn()}
+        onRegionChange={onRegionChange}
+      />,
       {
         createNodeMock: (element) =>
           element.type === 'iframe' ? { contentWindow: frameWindow } : null,
-      }
+      },
     );
     const send = (source: unknown, data: unknown) => act(() => messageHandler({ source, data }));
     return { ...utils, frameWindow, send };
@@ -51,7 +56,7 @@ describe('MapViewComponent — fallback web', () => {
 
   test('affiche la carte Leaflet dans une iframe, sans WebView ni MapLibre', () => {
     const { UNSAFE_root, queryByTestId } = render(
-      <MapViewComponent places={[place]} onSelectPlace={jest.fn()} />
+      <MapViewComponent places={[place]} onSelectPlace={jest.fn()} />,
     );
 
     const iframes = UNSAFE_root.findAll((node) => node.type === 'iframe');
@@ -64,7 +69,13 @@ describe('MapViewComponent — fallback web', () => {
   test('transmet la zone visible envoyée par la carte, et seulement par elle', () => {
     const onRegionChange = jest.fn();
     const { frameWindow, send } = mountWithFrame(onRegionChange);
-    const region = { type: 'REGION_CHANGE', latitude: 43.6, longitude: 1.44, zoomLevel: 13, radiusM: 3500 };
+    const region = {
+      type: 'REGION_CHANGE',
+      latitude: 43.6,
+      longitude: 1.44,
+      zoomLevel: 13,
+      radiusM: 3500,
+    };
 
     send({}, JSON.stringify(region));
     expect(onRegionChange).not.toHaveBeenCalled();
@@ -85,12 +96,36 @@ describe('MapViewComponent — fallback web', () => {
 
     rerender(
       <MapViewComponent
-        places={[place, { ...place, id: 'place-2', title: 'Chez Toulouse', latitude: 43.6, longitude: 1.44 }]}
+        places={[
+          place,
+          { ...place, id: 'place-2', title: 'Chez Toulouse', latitude: 43.6, longitude: 1.44 },
+        ]}
         onSelectPlace={jest.fn()}
-      />
+      />,
     );
 
     expect(srcDoc()).toBe(before);
     expect(String(frameWindow.postMessage.mock.calls.at(-1)?.[0])).toContain('Chez Toulouse');
+  });
+
+  test('garde la vue de l’utilisateur quand la carte est redessinée (thème changé)', () => {
+    const { UNSAFE_root, frameWindow, send } = mountWithFrame(jest.fn());
+    const srcDoc = () =>
+      String(UNSAFE_root.findAll((node) => node.type === 'iframe')[0].props.srcDoc);
+    send(
+      frameWindow,
+      JSON.stringify({
+        type: 'REGION_CHANGE',
+        latitude: 43.6,
+        longitude: 1.44,
+        zoomLevel: 13,
+        radiusM: 3500,
+      }),
+    );
+
+    act(() => useThemeStore.getState().setTheme('candy'));
+
+    expect(srcDoc()).toContain('.setView([43.6, 1.44], 13)');
+    act(() => useThemeStore.getState().setTheme('night'));
   });
 });

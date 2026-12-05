@@ -1,7 +1,7 @@
 import React from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, View } from 'react-native';
 import { AppText, Card } from '@/shared/components';
-import { colors, radii } from '@/shared/constants/theme';
+import { makeStyles, radii } from '@/shared/theme';
 
 export const THUMBNAIL_WIDTH = 150;
 export const THUMBNAIL_HEIGHT = 110;
@@ -25,6 +25,8 @@ export const PhotoThumbnail: React.FC<PhotoThumbnailProps> = ({
   onPress,
   testID,
 }) => {
+  const styles = useStyles();
+
   const image = url ? (
     <Image source={{ uri: url }} style={styles.image} accessibilityLabel={accessibilityLabel} />
   ) : (
@@ -65,7 +67,7 @@ export const PhotoThumbnail: React.FC<PhotoThumbnailProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   credit: {
     marginTop: 2,
     maxWidth: THUMBNAIL_WIDTH,
@@ -84,4 +86,4 @@ const styles = StyleSheet.create({
     borderWidth: 0,
     padding: 0,
   },
-});
+}));

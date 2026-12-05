@@ -56,27 +56,62 @@ const scheduling = outingSchedulingService as jest.Mocked<typeof outingSchedulin
 
 const DAY = '2026-11-14';
 const OUTING: OutingRow = {
-  id: 'o1', title: 'Samedi entre potes', description: null,
-  start_date: dateAtMinutes(DAY, 14 * 60), created_by: 'alice', status: 'planned',
-  cover_image: null, outing_type: 'one_day', created_at: 't', updated_at: 't',
+  id: 'o1',
+  title: 'Samedi entre potes',
+  description: null,
+  start_date: dateAtMinutes(DAY, 14 * 60),
+  created_by: 'alice',
+  status: 'planned',
+  cover_image: null,
+  outing_type: 'one_day',
+  created_at: 't',
+  updated_at: 't',
 };
 
 const member = (userId: string, displayName: string): OutingMember => ({
-  userId, displayName, avatarUrl: null, status: 'accepted', isOrganizer: userId === 'alice',
+  userId,
+  displayName,
+  avatarUrl: null,
+  status: 'accepted',
+  isOrganizer: userId === 'alice',
 });
 
 const slot = (userId: string, start: string, end: string): MemberAvailability => ({
-  userId, day: DAY, start, end,
+  userId,
+  day: DAY,
+  start,
+  end,
 });
 
-const step = (id: string, minutes: number, durationMin: number, title: string): PlannedOutingRow => ({
-  id, outing_id: 'o1', activity_id: id === 'karting' ? 'a-karting' : null, place_id: null, title,
-  description: null, notes: null, scheduled_for: dateAtMinutes(DAY, minutes), duration_min: durationMin,
-  status: 'pending', created_by: 'alice', created_at: 't', updated_at: 't',
+const step = (
+  id: string,
+  minutes: number,
+  durationMin: number,
+  title: string,
+): PlannedOutingRow => ({
+  id,
+  outing_id: 'o1',
+  activity_id: id === 'karting' ? 'a-karting' : null,
+  place_id: null,
+  title,
+  description: null,
+  notes: null,
+  scheduled_for: dateAtMinutes(DAY, minutes),
+  duration_min: durationMin,
+  status: 'pending',
+  created_by: 'alice',
+  created_at: 't',
+  updated_at: 't',
 });
 
 const activity = (id: string, title: string): OutingActivity => ({
-  id, outingId: 'o1', title, note: null, proposedBy: 'alice', place: null, createdAt: 't',
+  id,
+  outingId: 'o1',
+  title,
+  note: null,
+  proposedBy: 'alice',
+  place: null,
+  createdAt: 't',
 });
 
 let availabilities: MemberAvailability[];
@@ -87,13 +122,21 @@ const renderPlanning = () => render(<OutingPlanning outingId="o1" onClose={jest.
 beforeEach(() => {
   jest.clearAllMocks();
   mockUserId = 'alice';
-  availabilities = [slot('alice', '14:00', '23:30'), slot('bob', '14:00', '22:00'), slot('charlie', '20:00', '23:30')];
+  availabilities = [
+    slot('alice', '14:00', '23:30'),
+    slot('bob', '14:00', '22:00'),
+    slot('charlie', '20:00', '23:30'),
+  ];
   steps = [step('karting', 14 * 60, 90, 'Karting'), step('glace', 16 * 60, 30, 'Glace')];
   useToastStore.getState().clear();
   useActivityVotesStore.setState(useActivityVotesStore.getInitialState(), true);
   useOutingSchedulingStore.setState(useOutingSchedulingStore.getInitialState(), true);
   useOutingPlanningStore.setState(useOutingPlanningStore.getInitialState(), true);
-  useOutingsStore.setState({ outings: [OUTING], selectedOutingId: null, fetchOutingById: jest.fn() });
+  useOutingsStore.setState({
+    outings: [OUTING],
+    selectedOutingId: null,
+    fetchOutingById: jest.fn(),
+  });
 
   outings.fetchPlannedOutings.mockImplementation(async () => steps);
   votes.fetchActivities.mockResolvedValue([
@@ -197,7 +240,9 @@ describe('OutingPlanning', () => {
     const { findByTestId } = renderPlanning();
     fireEvent.press(await findByTestId('btn-planning-suggest'));
     await waitFor(() =>
-      expect(useToastStore.getState().queue[0]?.message).toBe('Impossible d’appliquer la suggestion.'),
+      expect(useToastStore.getState().queue[0]?.message).toBe(
+        'Impossible d’appliquer la suggestion.',
+      ),
     );
   });
 
@@ -212,7 +257,10 @@ describe('OutingPlanning', () => {
 
     fireEvent.press(getByTestId('btn-save-my-slot'));
     await waitFor(() =>
-      expect(planning.setMyAvailability).toHaveBeenCalledWith('o1', DAY, { start: '18:00', end: '23:00' }),
+      expect(planning.setMyAvailability).toHaveBeenCalledWith('o1', DAY, {
+        start: '18:00',
+        end: '23:00',
+      }),
     );
   });
 

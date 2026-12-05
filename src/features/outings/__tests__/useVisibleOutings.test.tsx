@@ -56,7 +56,13 @@ describe('useOutingMembers', () => {
 
   it('charge les membres de la sortie et retourne ceux du store', () => {
     const members = [
-      { userId: 'alice', displayName: 'Alice', avatarUrl: null, status: 'accepted' as const, isOrganizer: true },
+      {
+        userId: 'alice',
+        displayName: 'Alice',
+        avatarUrl: null,
+        status: 'accepted' as const,
+        isOrganizer: true,
+      },
     ];
     useOutingSchedulingStore.setState({
       schedulingByOutingId: { o1: { days: [], availabilities: [], members } },

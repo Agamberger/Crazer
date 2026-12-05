@@ -1,12 +1,29 @@
 import React, { useEffect } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastHost } from '@/shared/components/Toast';
 import { useAuthStore } from '@/features/auth';
-import { colors } from '@/shared/constants/theme';
+import { useAppFonts, useTheme, useThemeHydrated } from '@/shared/theme';
+
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 export default function RootLayout() {
+  const { colors, scheme } = useTheme();
+  const { ready: fontsReady } = useAppFonts();
+  const isThemeHydrated = useThemeHydrated();
+  const isAppReady = fontsReady && isThemeHydrated;
+
+  useEffect(() => {
+    if (isAppReady) SplashScreen.hideAsync().catch(() => undefined);
+  }, [isAppReady]);
+
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(colors.background).catch(() => undefined);
+  }, [colors.background]);
+
   const isInitialized = useAuthStore((state) => state.isInitialized);
   const session = useAuthStore((state) => state.session);
   const initializeAuth = useAuthStore((state) => state.initializeAuth);
@@ -18,22 +35,22 @@ export default function RootLayout() {
   }, [initializeAuth]);
 
   useEffect(() => {
-    if (!isInitialized) return;
+    if (!isInitialized || !isAppReady) return;
 
     const inAuthGroup = segments[0] === '(auth)';
 
     if (!session && !inAuthGroup) {
-      // Rediriger vers l'écran de connexion si non authentifié
       router.replace('/(auth)/login');
     } else if (session && inAuthGroup) {
-      // Rediriger vers le tableau de bord (tabs) si authentifié
       router.replace('/(tabs)');
     }
-  }, [isInitialized, session, segments, router]);
+  }, [isInitialized, isAppReady, session, segments, router]);
+
+  if (!isAppReady) return null;
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" />
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerShown: false,

@@ -21,8 +21,7 @@ export const computeActivityResult = (
     activity,
     acceptedUserIds,
     maybeUserIds,
-    score:
-      acceptedUserIds.length * VOTE_POINTS.accepted + maybeUserIds.length * VOTE_POINTS.maybe,
+    score: acceptedUserIds.length * VOTE_POINTS.accepted + maybeUserIds.length * VOTE_POINTS.maybe,
     myVote: own.find((e) => e.userId === currentUserId)?.vote ?? null,
   };
 };
@@ -43,5 +42,7 @@ export const rankActivities = (
     .sort((a, b) => b.score - a.score || a.activity.createdAt.localeCompare(b.activity.createdAt));
 
 /** The vote to send when tapping `tapped`: tapping the current vote again removes it. */
-export const nextVote = (current: ActivityVote | null, tapped: ActivityVote): ActivityVote | null =>
-  current === tapped ? null : tapped;
+export const nextVote = (
+  current: ActivityVote | null,
+  tapped: ActivityVote,
+): ActivityVote | null => (current === tapped ? null : tapped);

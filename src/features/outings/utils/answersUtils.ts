@@ -19,10 +19,14 @@ export const EMPTY_ANSWERS: OutingAnswers = {
 export const PLACE_WISH_MAX_LENGTH = 200;
 
 /** Keeps only the values of `raw` that belong to `allowed` (database text arrays are untyped). */
-const narrowValues = <T extends string>(raw: ReadonlyArray<string>, allowed: ReadonlyArray<T>): T[] =>
-  allowed.filter((value) => raw.includes(value));
+const narrowValues = <T extends string>(
+  raw: ReadonlyArray<string>,
+  allowed: ReadonlyArray<T>,
+): T[] => allowed.filter((value) => raw.includes(value));
 
-const DAY_PREFERENCE_VALUES: ReadonlyArray<DayPreference> = DAY_PREFERENCE_OPTIONS.map((o) => o.value);
+const DAY_PREFERENCE_VALUES: ReadonlyArray<DayPreference> = DAY_PREFERENCE_OPTIONS.map(
+  (o) => o.value,
+);
 const HOLIDAY_WISH_VALUES: ReadonlyArray<HolidayWish> = HOLIDAY_WISH_OPTIONS.map((o) => o.value);
 
 /** Converts a database row into the typed answers of a member. */
@@ -53,15 +57,20 @@ export const answersToColumns = (answers: OutingAnswers) => ({
 });
 
 /** First and last day of a selection, `null` bounds when empty. */
-export const periodFromDays = (days: ReadonlyArray<DayKey>): Pick<OutingAnswers, 'periodStart' | 'periodEnd'> => {
+export const periodFromDays = (
+  days: ReadonlyArray<DayKey>,
+): Pick<OutingAnswers, 'periodStart' | 'periodEnd'> => {
   if (days.length === 0) return { periodStart: null, periodEnd: null };
   const sorted = [...days].sort();
   return { periodStart: sorted[0], periodEnd: sorted[sorted.length - 1] };
 };
 
 /** Days to show as selected in the calendar for a period (its two bounds). */
-export const daysFromPeriod = (answers: Pick<OutingAnswers, 'periodStart' | 'periodEnd'>): DayKey[] =>
-  [...new Set([answers.periodStart, answers.periodEnd].filter((d): d is DayKey => d !== null))];
+export const daysFromPeriod = (
+  answers: Pick<OutingAnswers, 'periodStart' | 'periodEnd'>,
+): DayKey[] => [
+  ...new Set([answers.periodStart, answers.periodEnd].filter((d): d is DayKey => d !== null)),
+];
 
 /** Whether `answers` contain at least one answer to the questions of `type`. */
 export const hasAnswersFor = (type: OutingType, answers: OutingAnswers): boolean => {
@@ -93,7 +102,6 @@ export const validateAnswers = (type: OutingType, answers: OutingAnswers): strin
         : null;
   }
 };
-
 
 /** Value to store after pressing `selected` on a single-choice question: pressing it again clears it. */
 export const toggleChoice = <T extends string>(current: T | null, selected: T): T | null =>

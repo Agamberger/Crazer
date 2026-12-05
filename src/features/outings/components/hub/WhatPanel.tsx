@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppModal, InlineAlert, SectionHeader } from '@/shared/components';
 import { useMapStore } from '@/features/carte/store/useMapStore';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
 import { useProgrammePlacement } from '../../hooks/useProgrammePlacement';
 import { ProgrammeDragProvider } from './what/ProgrammeDragContext';

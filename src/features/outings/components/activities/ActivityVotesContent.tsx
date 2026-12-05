@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppModal, AppText, Button } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { ProposeActivityInput, UseActivityVotesResult } from '../../hooks/useActivityVotes';
 import { ActivityResult } from '../../types/activities';
 import { ActivityVoteCard } from './ActivityVoteCard';

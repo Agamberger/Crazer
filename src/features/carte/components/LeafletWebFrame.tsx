@@ -1,17 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { MapStyleMode, PlaceItem } from '../types/carte';
+import { useTheme } from '@/shared/theme';
+import { PlaceItem } from '../types/carte';
 import {
   buildLeafletHtml,
+  leafletMapColors,
   buildLeafletUpdateMessage,
   LeafletMapState,
+  LeafletReportedView,
   MapVisibleArea,
   parseLeafletRegion,
   parseLeafletSelection,
+  withReportedView,
 } from '../utils/leafletMap';
 import { parseLeafletPois, tilePoisToPlaces } from '../utils/tilePois';
+import { MapStyleSource } from '../utils/themedMapStyle';
 
 export interface LeafletWebFrameProps {
-  mapStyleMode: MapStyleMode;
+  mapStyle: MapStyleSource;
   state: LeafletMapState;
   onSelectPlaceId: (id: string) => void;
   onRegionChange?: (area: MapVisibleArea) => void;
@@ -27,7 +32,7 @@ const FRAME_STYLE = { border: 0, display: 'block', height: '100%', width: '100%'
  * sont mis à jour par `postMessage`.
  */
 export const LeafletWebFrame: React.FC<LeafletWebFrameProps> = ({
-  mapStyleMode,
+  mapStyle,
   state,
   onSelectPlaceId,
   onRegionChange,
@@ -42,9 +47,19 @@ export const LeafletWebFrame: React.FC<LeafletWebFrameProps> = ({
   onRegionRef.current = onRegionChange;
   const onTilePlacesRef = useRef(onTilePlaces);
   onTilePlacesRef.current = onTilePlaces;
+  const reportedViewRef = useRef<LeafletReportedView | null>(null);
 
   // L'état initial est lu au moment du (re)chargement ; ensuite tout passe par postMessage.
-  const html = useMemo(() => buildLeafletHtml(mapStyleMode, stateRef.current), [mapStyleMode]);
+  const { colors } = useTheme();
+  const html = useMemo(
+    () =>
+      buildLeafletHtml(
+        mapStyle,
+        withReportedView(stateRef.current, reportedViewRef.current),
+        leafletMapColors(colors),
+      ),
+    [mapStyle, colors],
+  );
 
   const pushState = useCallback(() => {
     frameRef.current?.contentWindow?.postMessage(buildLeafletUpdateMessage(stateRef.current), '*');
@@ -68,6 +83,7 @@ export const LeafletWebFrame: React.FC<LeafletWebFrameProps> = ({
       }
       const area = parseLeafletRegion(event.data);
       if (area) {
+        reportedViewRef.current = { region: area, centerVersion: stateRef.current.centerVersion };
         onRegionRef.current?.(area);
         return;
       }

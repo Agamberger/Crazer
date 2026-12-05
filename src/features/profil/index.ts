@@ -10,4 +10,6 @@ export * from './components/ProfileHeaderCard';
 export * from './components/InterestsSection';
 export * from './components/BadgesSection';
 export * from './components/PendingFriendRequestsBanner';
+export * from './components/ThemePicker';
+export * from './components/AppearanceSection';
 export * from './utils/userDisplay';

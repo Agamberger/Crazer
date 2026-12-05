@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { colors, spacing, typography } from '@/shared/constants/theme';
+import { StyleProp, Text, View, ViewStyle } from 'react-native';
+import { makeStyles, spacing, typography } from '@/shared/theme';
 import { Chip } from './Chip';
 import { CalendarPickerView } from './DateTimePicker';
 
@@ -42,6 +42,8 @@ export const MultiDateCalendar: React.FC<MultiDateCalendarProps> = ({
   style,
   testID = 'multi-date-calendar',
 }) => {
+  const styles = useStyles();
+
   // The month shown first: the earliest selected day, else `minDate` (or today).
   const [initial] = useState(() => {
     const first = [...values].sort()[0];
@@ -69,9 +71,7 @@ export const MultiDateCalendar: React.FC<MultiDateCalendarProps> = ({
   };
 
   const toggle = (key: string) =>
-    onChange(
-      values.includes(key) ? values.filter((v) => v !== key) : [...values, key].sort(),
-    );
+    onChange(values.includes(key) ? values.filter((v) => v !== key) : [...values, key].sort());
 
   return (
     <View style={[styles.container, style]} testID={testID}>
@@ -104,7 +104,7 @@ export const MultiDateCalendar: React.FC<MultiDateCalendarProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   label: {
     color: colors.textSecondary,
     fontSize: typography.fontSizes.xs,
-    fontWeight: typography.fontWeights.medium,
+    ...typography.weight.medium,
     marginBottom: spacing.xs,
   },
-});
+}));

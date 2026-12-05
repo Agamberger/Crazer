@@ -38,10 +38,17 @@ describe('useOutingAnswersStore', () => {
 
   it('remplace les réponses de l’utilisateur après enregistrement', async () => {
     useOutingAnswersStore.setState({
-      answersByOutingId: { o1: [{ ...EMPTY_ANSWERS, userId: 'alice' }, { ...EMPTY_ANSWERS, userId: 'bob' }] },
+      answersByOutingId: {
+        o1: [
+          { ...EMPTY_ANSWERS, userId: 'alice' },
+          { ...EMPTY_ANSWERS, userId: 'bob' },
+        ],
+      },
     });
     service.saveMyAnswers.mockResolvedValue();
-    await useOutingAnswersStore.getState().saveMyAnswers('o1', 'alice', { ...EMPTY_ANSWERS, eatBefore: true });
+    await useOutingAnswersStore
+      .getState()
+      .saveMyAnswers('o1', 'alice', { ...EMPTY_ANSWERS, eatBefore: true });
     const stored = useOutingAnswersStore.getState().answersByOutingId.o1;
     expect(stored).toHaveLength(2);
     expect(stored.find((a) => a.userId === 'alice')?.eatBefore).toBe(true);
@@ -64,7 +71,10 @@ describe('useOutingAnswersStore', () => {
   });
 
   it('relaie l’erreur d’origine si le type ne peut pas être choisi', async () => {
-    useOutingsStore.setState({ updateOuting: jest.fn().mockResolvedValue(null), error: 'new row violates RLS' });
+    useOutingsStore.setState({
+      updateOuting: jest.fn().mockResolvedValue(null),
+      error: 'new row violates RLS',
+    });
     await expect(useOutingAnswersStore.getState().setOutingType('o1', 'precise')).rejects.toThrow(
       'new row violates RLS',
     );

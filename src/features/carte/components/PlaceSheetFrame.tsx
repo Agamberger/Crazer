@@ -1,8 +1,8 @@
 import React, { useEffect } from 'react';
-import { Animated, BackHandler, StyleSheet, View } from 'react-native';
+import { Animated, BackHandler, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, IconButton } from '@/shared/components';
-import { colors, spacing } from '@/shared/constants/theme';
+import { makeStyles, spacing } from '@/shared/theme';
 import { useSheetRiseAnimation } from '../hooks/useSheetRiseAnimation';
 
 export interface PlaceSheetFrameProps {
@@ -23,6 +23,8 @@ export const PlaceSheetFrame: React.FC<PlaceSheetFrameProps> = ({
   children,
   testID,
 }) => {
+  const styles = useStyles();
+
   const insets = useSafeAreaInsets();
   const { isMounted, translateY } = useSheetRiseAnimation(visible);
 
@@ -64,7 +66,7 @@ export const PlaceSheetFrame: React.FC<PlaceSheetFrameProps> = ({
 
 const HEADER_BUTTON_SIZE = 32;
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   body: {
     flex: 1,
   },
@@ -90,4 +92,4 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'center',
   },
-});
+}));

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { TouchableOpacity } from 'react-native';
-import { colors, iconSizes } from '@/shared/constants/theme';
+import { iconSizes, useTheme } from '@/shared/theme';
 import { IconName } from './types';
 
 export interface TextFieldTrailingIconProps {
@@ -25,6 +25,8 @@ export const TextFieldTrailingIcon: React.FC<TextFieldTrailingIconProps> = ({
   onToggleSecure,
   testID,
 }) => {
+  const { colors } = useTheme();
+
   const trailingIcon: IconName | undefined = isPassword
     ? isSecureVisible
       ? 'eye-off-outline'

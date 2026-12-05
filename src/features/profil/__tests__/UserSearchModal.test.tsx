@@ -40,7 +40,7 @@ describe('Composants UI - Recherche d utilisateurs et Amis', () => {
       };
 
       const { getByText, getByTestId } = render(
-        <UserListItem user={user} onAddFriend={onAddFriendMock} />
+        <UserListItem user={user} onAddFriend={onAddFriendMock} />,
       );
 
       expect(getByText('Sophie Bernard')).toBeTruthy();
@@ -65,7 +65,7 @@ describe('Composants UI - Recherche d utilisateurs et Amis', () => {
       };
 
       const { getByTestId } = render(
-        <UserListItem user={user} onPressSelect={onPressSelectMock} />
+        <UserListItem user={user} onPressSelect={onPressSelectMock} />,
       );
 
       fireEvent.press(getByTestId('user-profile-touchable-user-2'));
@@ -105,7 +105,7 @@ describe('Composants UI - Recherche d utilisateurs et Amis', () => {
           visible={true}
           onClose={onCloseMock}
           onAddFriend={onAddFriendMock}
-        />
+        />,
       );
 
       expect(getByText('Claire Petit')).toBeTruthy();
@@ -136,7 +136,7 @@ describe('Composants UI - Recherche d utilisateurs et Amis', () => {
       });
 
       const { getByTestId, getByText } = render(
-        <UserSearchModal visible={true} onClose={jest.fn()} />
+        <UserSearchModal visible={true} onClose={jest.fn()} />,
       );
 
       expect(getByTestId('friends-list-section')).toBeTruthy();
@@ -160,7 +160,7 @@ describe('Composants UI - Recherche d utilisateurs et Amis', () => {
       const onCloseMock = jest.fn();
 
       const { getByTestId, getByText } = render(
-        <UserSearchModal visible={true} onClose={onCloseMock} />
+        <UserSearchModal visible={true} onClose={onCloseMock} />,
       );
 
       expect(getByText('Mes Amis & Recherche')).toBeTruthy();
@@ -180,7 +180,7 @@ describe('Composants UI - Recherche d utilisateurs et Amis', () => {
         expect(getByText("Profil de l'utilisateur")).toBeTruthy();
       });
     });
-      it('ne lance qu une requête après une frappe rapide (debounce)', () => {
+    it('ne lance qu une requête après une frappe rapide (debounce)', () => {
       jest.useFakeTimers();
       (friendsService.searchUsers as jest.Mock).mockResolvedValue([]);
       const { getByTestId } = render(<UserSearchModal visible onClose={jest.fn()} />);
@@ -199,5 +199,5 @@ describe('Composants UI - Recherche d utilisateurs et Amis', () => {
       expect(friendsService.searchUsers).toHaveBeenCalledWith('Luc', 'current-user-id');
       jest.useRealTimers();
     });
-});
+  });
 });

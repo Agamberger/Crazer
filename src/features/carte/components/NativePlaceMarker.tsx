@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { colors, typography } from '@/shared/constants/theme';
+import { Animated, Text, TouchableOpacity, View } from 'react-native';
+import { makeStyles, typography } from '@/shared/theme';
 import { PlaceItem } from '../types/carte';
 import { CATEGORY_EMOJIS, MARKER_FADE_MS } from '../utils/leafletMap';
 import { MapLibreMarker } from '../utils/mapLibreModule';
@@ -26,6 +26,8 @@ export const NativePlaceMarker: React.FC<NativePlaceMarkerProps> = ({
   isVisible,
   onSelect,
 }) => {
+  const styles = useStyles();
+
   const emoji = CATEGORY_EMOJIS[place.category] || CATEGORY_EMOJIS.all;
   const showName = !place.googlePlaceId;
   const opacity = useRef(new Animated.Value(0)).current;
@@ -77,18 +79,19 @@ export const NativePlaceMarker: React.FC<NativePlaceMarkerProps> = ({
 
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   container: {
     alignItems: 'center',
     maxWidth: 120,
   },
   emoji: {
     fontSize: 14,
+    ...typography.weight.regular,
   },
   name: {
     color: colors.white,
     fontSize: 10,
-    fontWeight: typography.fontWeights.semibold,
+    ...typography.weight.semibold,
     marginTop: 2,
     textShadowColor: colors.black,
     textShadowOffset: { width: 0, height: 1 },
@@ -118,4 +121,4 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     transform: [{ scale: 1.25 }],
   },
-});
+}));

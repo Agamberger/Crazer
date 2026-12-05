@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Avatar } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { OutingMember } from '../../types/scheduling';
 import { countPendingResponses } from '../../utils/availabilityUtils';
 
@@ -31,7 +31,12 @@ export const ParticipantAvatars: React.FC<ParticipantAvatarsProps> = ({
   return (
     <View style={styles.row} testID={testID} accessibilityLabel={summary}>
       {shown.map((member) => (
-        <Avatar key={member.userId} name={member.displayName} imageUrl={member.avatarUrl} size="xs" />
+        <Avatar
+          key={member.userId}
+          name={member.displayName}
+          imageUrl={member.avatarUrl}
+          size="xs"
+        />
       ))}
       {hidden > 0 ? (
         <AppText variant="caption" color="secondary">

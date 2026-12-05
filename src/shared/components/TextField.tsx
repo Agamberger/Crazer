@@ -1,15 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { forwardRef, useState } from 'react';
-import {
-  StyleProp,
-  StyleSheet,
-  Text,
-  TextInput,
-  TextInputProps,
-  View,
-  ViewStyle,
-} from 'react-native';
-import { colors, iconSizes, radii, spacing, typography } from '@/shared/constants/theme';
+import { StyleProp, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import { iconSizes, makeStyles, radii, spacing, typography, useTheme } from '@/shared/theme';
 import { TextFieldFooter } from './TextFieldFooter';
 import { TextFieldTrailingIcon } from './TextFieldTrailingIcon';
 import { IconName } from './types';
@@ -64,6 +56,9 @@ export const TextField = forwardRef<React.ComponentRef<typeof TextInput>, TextFi
     },
     ref,
   ) => {
+    const styles = useStyles();
+    const { colors } = useTheme();
+
     const [isFocused, setIsFocused] = useState(false);
     const [isSecureVisible, setIsSecureVisible] = useState(false);
 
@@ -101,7 +96,7 @@ export const TextField = forwardRef<React.ComponentRef<typeof TextInput>, TextFi
             ]}
             multiline={multiline}
             placeholderTextColor={colors.textMuted}
-            selectionColor={colors.primary}
+            selectionColor={colors.primaryText}
             editable={editable}
             value={value}
             maxLength={maxLength}
@@ -142,7 +137,7 @@ export const TextField = forwardRef<React.ComponentRef<typeof TextInput>, TextFi
 
 TextField.displayName = 'TextField';
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   container: {
     marginBottom: spacing.md,
   },
@@ -152,14 +147,17 @@ const styles = StyleSheet.create({
   input: {
     color: colors.textPrimary,
     flex: 1,
-    fontSize: typography.fontSizes.md,
-    // Sur le web, un <input> a une largeur intrinsèque : sans minWidth 0 il déborde du conteneur.
+    fontSize: typography.fontSizes.md + 1,
+    ...typography.weight.semibold,
+    // On web an <input> has an intrinsic width: without minWidth 0 it overflows its container.
     minWidth: 0,
+    minHeight: 52,
     paddingVertical: spacing.sm + 2,
   },
   inputTitle: {
     fontSize: typography.fontSizes.xxl,
-    fontWeight: typography.fontWeights.bold,
+    ...typography.heading,
+    minHeight: 0,
     paddingVertical: spacing.xs,
   },
   inputMultiline: {
@@ -167,15 +165,15 @@ const styles = StyleSheet.create({
   },
   inputWrapper: {
     alignItems: 'center',
-    backgroundColor: colors.surfaceLight,
-    borderRadius: radii.md - 2,
-    borderWidth: 1,
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    borderWidth: 1.5,
     flexDirection: 'row',
     paddingHorizontal: spacing.md,
   },
   inputWrapperTitle: {
     backgroundColor: colors.transparent,
-    borderBottomWidth: 1,
+    borderBottomWidth: 1.5,
     borderRadius: 0,
     borderWidth: 0,
     paddingHorizontal: spacing.xs,
@@ -185,11 +183,11 @@ const styles = StyleSheet.create({
   },
   label: {
     color: colors.textSecondary,
-    fontSize: typography.fontSizes.xs,
-    fontWeight: typography.fontWeights.medium,
-    marginBottom: spacing.xs,
+    fontSize: typography.fontSizes.sm - 1,
+    ...typography.weight.medium,
+    marginBottom: spacing.xs + 2,
   },
   leftIcon: {
     marginRight: spacing.sm,
   },
-});
+}));

@@ -8,7 +8,7 @@ import {
   InlineAlert,
   TextField,
 } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { DurationField } from '@/features/outings/components/DurationField';
 import { PLANNED_STATUS_OPTIONS } from '@/features/outings/constants';
 import { PlannedOutingStatus } from '@/shared/types';

@@ -120,3 +120,9 @@ if (typeof global.WebSocket === 'undefined') {
     removeEventListener() {}
   };
 }
+
+jest.mock('@/features/carte/services/mapStyleService', () => ({
+  ...jest.requireActual('@/features/carte/services/mapStyleService'),
+  loadMapStyle: jest.fn(() => new Promise(() => undefined)),
+  getLoadedMapStyle: jest.fn(() => null),
+}));

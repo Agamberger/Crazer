@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import {
   ActivityIndicator,
-  ViewStyle,
   StyleProp,
   StyleSheet,
   Text,
@@ -10,8 +9,18 @@ import {
   TouchableOpacity,
   TouchableOpacityProps,
   View,
+  ViewStyle,
 } from 'react-native';
-import { colors, iconSizes, opacity, radii, spacing, typography } from '@/shared/constants/theme';
+import {
+  iconSizes,
+  MIN_TOUCH_TARGET,
+  opacity,
+  radii,
+  spacing,
+  ThemeColors,
+  typography,
+  useTheme,
+} from '@/shared/theme';
 import { ComponentSize, IconName } from './types';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
@@ -30,21 +39,21 @@ export interface ButtonProps extends TouchableOpacityProps {
   textStyle?: StyleProp<TextStyle>;
 }
 
-const BACKGROUND: Record<ButtonVariant, string> = {
-  primary: colors.primary,
-  secondary: colors.secondary,
-  outline: colors.transparent,
-  ghost: colors.transparent,
-  danger: colors.error,
-};
-
-const FOREGROUND: Record<ButtonVariant, string> = {
-  primary: colors.textPrimary,
-  secondary: colors.textPrimary,
-  outline: colors.primary,
-  ghost: colors.primary,
-  danger: colors.textPrimary,
-};
+/** Background, text and border of each variant in the given theme. */
+const variantColors = (
+  colors: ThemeColors,
+): Record<ButtonVariant, { background: string; foreground: string; border?: string }> => ({
+  primary: { background: colors.primary, foreground: colors.onPrimary },
+  secondary: { background: colors.secondary, foreground: colors.onSecondary },
+  outline: {
+    background: colors.transparent,
+    foreground: colors.textPrimary,
+    border: colors.border,
+  },
+  ghost: { background: colors.transparent, foreground: colors.primaryText },
+  // The page background reads well on the error red in dark and light themes alike.
+  danger: { background: colors.error, foreground: colors.background },
+});
 
 const ICON_SIZE: Record<ComponentSize, number> = {
   sm: iconSizes.sm,
@@ -66,9 +75,15 @@ export const Button: React.FC<ButtonProps> = ({
   accessibilityLabel,
   ...props
 }) => {
+  const { colors } = useTheme();
+
   const isDisabled = Boolean(disabled || loading);
-  const backgroundColor = disabled ? colors.surfaceLight : BACKGROUND[variant];
-  const foreground = disabled ? colors.textMuted : FOREGROUND[variant];
+  const palette = variantColors(colors)[variant];
+  const backgroundColor =
+    disabled && palette.border === undefined ? colors.surfaceLight : palette.background;
+  const foreground = disabled ? colors.textMuted : palette.foreground;
+  const borderColor =
+    palette.border === undefined ? undefined : disabled ? colors.border : palette.border;
 
   return (
     <TouchableOpacity
@@ -76,8 +91,7 @@ export const Button: React.FC<ButtonProps> = ({
         styles.button,
         SIZE_STYLES[size].button,
         { backgroundColor },
-        variant === 'outline' && styles.outlineBorder,
-        variant === 'outline' && disabled && styles.outlineDisabled,
+        borderColor ? [styles.bordered, { borderColor }] : null,
         fullWidth && styles.fullWidth,
         style,
       ]}
@@ -118,9 +132,12 @@ export const Button: React.FC<ButtonProps> = ({
 };
 
 const styles = StyleSheet.create({
+  bordered: {
+    borderWidth: 1.5,
+  },
   button: {
     alignItems: 'center',
-    borderRadius: radii.md,
+    borderRadius: radii.lg,
     justifyContent: 'center',
   },
   content: {
@@ -131,45 +148,41 @@ const styles = StyleSheet.create({
   fullWidth: {
     alignSelf: 'stretch',
   },
-  lg: {
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.lg,
-  },
   leftIcon: {
     marginRight: spacing.sm,
-  },
-  md: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  outlineBorder: {
-    borderColor: colors.primary,
-    borderWidth: 1.5,
-  },
-  outlineDisabled: {
-    borderColor: colors.border,
   },
   rightIcon: {
     marginLeft: spacing.sm,
   },
-  sm: {
-    borderRadius: radii.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
   text: {
-    fontWeight: typography.fontWeights.semibold,
+    ...typography.weight.bold,
+  },
+});
+
+const sizeStyles = StyleSheet.create({
+  lg: {
+    minHeight: 60,
+    paddingHorizontal: spacing.xl,
+  },
+  md: {
+    minHeight: 54,
+    paddingHorizontal: spacing.lg,
+  },
+  sm: {
+    borderRadius: radii.md,
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: spacing.md,
   },
 });
 
 const textSizeStyles = StyleSheet.create({
   lg: { fontSize: typography.fontSizes.lg },
-  md: { fontSize: typography.fontSizes.md },
+  md: { fontSize: typography.fontSizes.md + 1 },
   sm: { fontSize: typography.fontSizes.sm },
 });
 
 const SIZE_STYLES: Record<ComponentSize, { button: ViewStyle; text: TextStyle }> = {
-  sm: { button: styles.sm, text: textSizeStyles.sm },
-  md: { button: styles.md, text: textSizeStyles.md },
-  lg: { button: styles.lg, text: textSizeStyles.lg },
+  sm: { button: sizeStyles.sm, text: textSizeStyles.sm },
+  md: { button: sizeStyles.md, text: textSizeStyles.md },
+  lg: { button: sizeStyles.lg, text: textSizeStyles.lg },
 };

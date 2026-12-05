@@ -10,7 +10,11 @@ export interface AvailabilityStepProps {
 }
 
 /** « Mes dispos » — one time slot per selected day (organizer and invitees). */
-export const AvailabilityStep: React.FC<AvailabilityStepProps> = ({ days, slots, onChangeSlot }) => (
+export const AvailabilityStep: React.FC<AvailabilityStepProps> = ({
+  days,
+  slots,
+  onChangeSlot,
+}) => (
   <>
     <AppText variant="h2">Mes dispos</AppText>
     <AppText color="secondary">Indique un créneau pour chaque jour.</AppText>

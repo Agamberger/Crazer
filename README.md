@@ -47,7 +47,8 @@ Crazer/
 │   │   └── profil/             # Profil utilisateur, amis, centres d'intérêt
 │   ├── shared/                 # Éléments réutilisables transversaux
 │   │   ├── components/         # Kit UI réutilisable (voir src/shared/components/README.md)
-│   │   ├── constants/          # Thème (Couleurs, Spacing, Typographie)
+│   │   ├── constants/          # Constantes métier partagées
+│   │   ├── theme/              # Thèmes, couleurs, polices, tokens (voir src/shared/theme/README.md)
 │   │   ├── hooks/              # Hooks personnalisés génériques
 │   │   ├── lib/                # Client Supabase singleton (supabase.ts)
 │   │   ├── utils/              # Utilitaires et helpers (dates, formatage)

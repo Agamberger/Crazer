@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Badge, BadgeTone } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { AttendanceKind, StepAttendance } from '../../types/planning';
 
 export interface StepAttendanceListProps {

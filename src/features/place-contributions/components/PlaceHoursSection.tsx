@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { AppText, Button, InlineAlert } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { useAuth } from '@/features/auth';
 import { usePlaceHours } from '../hooks/usePlaceHours';
 import { formatOpeningPeriods, isOpenAt } from '../utils/openingPeriods';

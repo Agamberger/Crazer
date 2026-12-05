@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppModal, AppText, Button, Card, Loader } from '@/shared/components';
-import { colors, iconSizes, radii, spacing } from '@/shared/constants/theme';
+import { iconSizes, makeStyles, radii, spacing, useTheme } from '@/shared/theme';
 import { PhotoSource } from '../services/photoProcessing';
 import { THUMBNAIL_HEIGHT } from './PhotoThumbnail';
 
@@ -16,6 +16,9 @@ export interface AddPhotoTileProps {
  * library; on the web it opens the file picker directly.
  */
 export const AddPhotoTile: React.FC<AddPhotoTileProps> = ({ isUploading, onAdd }) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+
   const [isChoosing, setIsChoosing] = useState(false);
   const canUseCamera = Platform.OS !== 'web';
 
@@ -73,7 +76,7 @@ export const AddPhotoTile: React.FC<AddPhotoTileProps> = ({ isUploading, onAdd }
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   choices: {
     gap: spacing.sm,
   },
@@ -92,4 +95,4 @@ const styles = StyleSheet.create({
     padding: 0,
     width: 72,
   },
-});
+}));

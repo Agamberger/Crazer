@@ -1,7 +1,7 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, spacing, typography } from '../../constants/theme';
+import { makeStyles, spacing, typography, useTheme } from '@/shared/theme';
 import { DAY_NAMES, MONTH_NAMES } from './constants';
 
 export interface CalendarPickerViewProps {
@@ -30,6 +30,9 @@ export const CalendarPickerView: React.FC<CalendarPickerViewProps> = ({
   isDayDisabled,
   disablePrevMonth = false,
 }) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+
   // Calcul des cases du calendrier
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
   const firstDayIndex = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7; // 0 = Lundi
@@ -149,7 +152,7 @@ export const CalendarPickerView: React.FC<CalendarPickerViewProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   calendarContainer: {
     marginTop: spacing.sm,
   },
@@ -169,14 +172,14 @@ const styles = StyleSheet.create({
   dayText: {
     color: colors.textPrimary,
     fontSize: typography.fontSizes.sm,
-    fontWeight: typography.fontWeights.medium,
+    ...typography.weight.medium,
   },
   dayTextDisabled: {
     color: colors.textMuted,
   },
   dayTextSelected: {
-    color: colors.white,
-    fontWeight: typography.fontWeights.bold,
+    color: colors.onPrimary,
+    ...typography.weight.bold,
   },
   daysGrid: {
     gap: 4,
@@ -190,7 +193,7 @@ const styles = StyleSheet.create({
   monthTitle: {
     color: colors.textPrimary,
     fontSize: typography.fontSizes.md,
-    fontWeight: typography.fontWeights.bold,
+    ...typography.weight.bold,
   },
   navButton: {
     backgroundColor: colors.surfaceLight,
@@ -200,7 +203,7 @@ const styles = StyleSheet.create({
   weekDayText: {
     color: colors.textMuted,
     fontSize: typography.fontSizes.xs,
-    fontWeight: typography.fontWeights.semibold,
+    ...typography.weight.semibold,
     textAlign: 'center',
     width: 38,
   },
@@ -213,4 +216,4 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: spacing.xs,
   },
-});
+}));

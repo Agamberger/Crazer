@@ -8,8 +8,11 @@ import {
 
 export type PlaceCategoryFilter = 'all' | 'resto' | 'bar' | 'activite' | 'nature' | 'culture';
 
-/** Basemap style, named after its OpenFreeMap style. */
-export type MapStyleMode = 'dark' | 'liberty' | 'positron';
+/** OpenFreeMap basemap style, drawn with its own colors. */
+export type BasemapStyleName = 'dark' | 'liberty' | 'positron';
+
+/** Basemap style picked by the user: an OpenFreeMap style, or `theme` (colors of the app theme). */
+export type MapStyleMode = 'theme' | BasemapStyleName;
 
 export interface MapRegion {
   latitude: number;

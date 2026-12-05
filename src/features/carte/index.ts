@@ -1,6 +1,8 @@
 export * from './types/carte';
 export * from './store/useMapStore';
-export { MAP_STYLE_URLS, MAP_ATTRIBUTION_HTML } from './constants';
+export { MAP_STYLE_URLS, MAP_ATTRIBUTION_HTML, DEFAULT_MAP_STYLE_MODE } from './constants';
+export * from './hooks/useMapStyle';
+export type { MapStyleDocument, MapStyleSource } from './utils/themedMapStyle';
 export * from './components/MapViewComponent';
 export * from './components/MapHeaderSearch';
 export * from './components/PlaceNameLabel';

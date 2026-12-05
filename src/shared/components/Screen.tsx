@@ -9,7 +9,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { Edge, SafeAreaView } from 'react-native-safe-area-context';
-import { colors, spacing } from '@/shared/constants/theme';
+import { makeStyles, spacing } from '@/shared/theme';
 
 export interface ScreenProps {
   children: React.ReactNode;
@@ -41,6 +41,8 @@ export const Screen: React.FC<ScreenProps> = ({
   contentStyle,
   testID = 'screen',
 }) => {
+  const styles = useStyles();
+
   const padding = padded ? styles.padded : null;
 
   const body = scrollable ? (
@@ -74,7 +76,7 @@ export const Screen: React.FC<ScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   container: {
     backgroundColor: colors.background,
     flex: 1,
@@ -94,4 +96,4 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingBottom: spacing.lg,
   },
-});
+}));

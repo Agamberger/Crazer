@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleProp, StyleSheet, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
-import { colors, spacing, typography } from '@/shared/constants/theme';
+import { StyleProp, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { makeStyles, spacing, typography } from '@/shared/theme';
 
 export interface SectionHeaderProps {
   title: string;
@@ -17,29 +17,32 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
   onAction,
   style,
   testID,
-}) => (
-  <View style={[styles.container, style]} testID={testID}>
-    <Text style={styles.title} accessibilityRole="header">
-      {title}
-    </Text>
-    {actionLabel && onAction ? (
-      <TouchableOpacity
-        onPress={onAction}
-        hitSlop={8}
-        accessibilityRole="button"
-        testID={testID ? `${testID}-action` : undefined}
-      >
-        <Text style={styles.action}>{actionLabel}</Text>
-      </TouchableOpacity>
-    ) : null}
-  </View>
-);
+}) => {
+  const styles = useStyles();
+  return (
+    <View style={[styles.container, style]} testID={testID}>
+      <Text style={styles.title} accessibilityRole="header">
+        {title}
+      </Text>
+      {actionLabel && onAction ? (
+        <TouchableOpacity
+          onPress={onAction}
+          hitSlop={8}
+          accessibilityRole="button"
+          testID={testID ? `${testID}-action` : undefined}
+        >
+          <Text style={styles.action}>{actionLabel}</Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+};
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   action: {
-    color: colors.primary,
+    color: colors.primaryText,
     fontSize: typography.fontSizes.sm,
-    fontWeight: typography.fontWeights.semibold,
+    ...typography.weight.semibold,
   },
   container: {
     alignItems: 'center',
@@ -51,6 +54,6 @@ const styles = StyleSheet.create({
   title: {
     color: colors.textPrimary,
     fontSize: typography.fontSizes.lg,
-    fontWeight: typography.fontWeights.bold,
+    ...typography.heading,
   },
-});
+}));

@@ -26,15 +26,32 @@ const outings = outingService as jest.Mocked<typeof outingService>;
 const votes = activityVotesService as jest.Mocked<typeof activityVotesService>;
 
 const OUTING: OutingRow = {
-  id: 'o1', title: 'Samedi', description: null, start_date: null, created_by: 'alice',
-  status: 'planned', cover_image: null, outing_type: 'one_day',
-  created_at: 't', updated_at: 't',
+  id: 'o1',
+  title: 'Samedi',
+  description: null,
+  start_date: null,
+  created_by: 'alice',
+  status: 'planned',
+  cover_image: null,
+  outing_type: 'one_day',
+  created_at: 't',
+  updated_at: 't',
 };
 
 const STEP: PlannedOutingRow = {
-  id: 's1', outing_id: 'o1', activity_id: null, place_id: null, title: 'Karting',
-  description: null, notes: null, scheduled_for: '2026-11-14T13:00:00.000Z', duration_min: 90,
-  status: 'pending', created_by: 'alice', created_at: 't', updated_at: 't',
+  id: 's1',
+  outing_id: 'o1',
+  activity_id: null,
+  place_id: null,
+  title: 'Karting',
+  description: null,
+  notes: null,
+  scheduled_for: '2026-11-14T13:00:00.000Z',
+  duration_min: 90,
+  status: 'pending',
+  created_by: 'alice',
+  created_at: 't',
+  updated_at: 't',
 };
 
 const CHANGES = {
@@ -45,7 +62,13 @@ const CHANGES = {
 describe('useOutingPlanningStore', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    useOutingPlanningStore.setState({ stepsByOutingId: {}, activitiesByOutingId: {}, isLoading: false, isSaving: false, error: null });
+    useOutingPlanningStore.setState({
+      stepsByOutingId: {},
+      activitiesByOutingId: {},
+      isLoading: false,
+      isSaving: false,
+      error: null,
+    });
     useOutingsStore.setState({ outings: [OUTING], selectedOutingId: null });
     outings.fetchPlannedOutings.mockResolvedValue([STEP]);
     outings.getOutingById.mockResolvedValue(OUTING);
@@ -64,8 +87,15 @@ describe('useOutingPlanningStore', () => {
 
   it('fetchActivities stores the activities without loading the votes', async () => {
     const activity = {
-      id: 'a1', outingId: 'o1', day: null, title: 'Resto', note: null, proposedBy: 'bob',
-      place: null, chosen: true, createdAt: 't',
+      id: 'a1',
+      outingId: 'o1',
+      day: null,
+      title: 'Resto',
+      note: null,
+      proposedBy: 'bob',
+      place: null,
+      chosen: true,
+      createdAt: 't',
     };
     votes.fetchActivities.mockResolvedValue([activity]);
     await useOutingPlanningStore.getState().fetchActivities('o1');
