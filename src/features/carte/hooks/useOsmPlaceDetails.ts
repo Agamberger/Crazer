@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { fetchOsmPlaceDetails, OsmPlaceDetails } from '../services/osmPlacesService';
 import { useMapStore } from '../store/useMapStore';
-import { PlaceItem } from '../types/carte';
+import { PlaceItem, UNKNOWN_PLACE_ADDRESS } from '../types/carte';
 import { TILE_PLACE_ID_PREFIX } from '../utils/tilePois';
 
 /** Address shown for a tile place until its details are known. */
-export const UNKNOWN_OSM_ADDRESS = 'Adresse non renseignée';
+export const UNKNOWN_OSM_ADDRESS = UNKNOWN_PLACE_ADDRESS;
 
 /** Status of the details of the selected OpenStreetMap place. */
 export type OsmDetailsStatus = 'idle' | 'loading' | 'ready' | 'unavailable';

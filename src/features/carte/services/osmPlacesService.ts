@@ -1,5 +1,5 @@
 import { registerUserScopedReset } from '@/shared/store/sessionReset';
-import { PlaceCategoryFilter } from '../types/carte';
+import { PlaceCategoryFilter, UNKNOWN_PLACE_ADDRESS } from '../types/carte';
 import { createQuotaGuard } from './googlePlaces/quotaGuard';
 import { createSessionMemoryCache } from './googlePlaces/sessionMemoryCache';
 
@@ -78,7 +78,7 @@ export function categoryOfOsmValue(value: string): PlaceCategoryFilter | null {
 const formatAddress = (tags: Record<string, string>): string => {
   const street = [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' ');
   const city = [tags['addr:postcode'], tags['addr:city']].filter(Boolean).join(' ');
-  return [street, city].filter(Boolean).join(', ') || 'Adresse non renseignée';
+  return [street, city].filter(Boolean).join(', ') || UNKNOWN_PLACE_ADDRESS;
 };
 
 /** Details of a place found in OpenStreetMap, shown on its card. */
@@ -175,7 +175,7 @@ const readTags = (body: unknown): Record<string, string> | null => {
 export function tagsToDetails(tags: Record<string, string>): OsmPlaceDetails {
   const address = formatAddress(tags);
   return {
-    address: address === 'Adresse non renseignée' ? undefined : address,
+    address: address === UNKNOWN_PLACE_ADDRESS ? undefined : address,
     openingHours: tags.opening_hours ? [tags.opening_hours] : undefined,
     phone: tags.phone ?? tags['contact:phone'],
     website: tags.website ?? tags['contact:website'],

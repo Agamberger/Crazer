@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -18,6 +18,7 @@ import {
   usePlaceSheet,
   useOsmPlaceDetails,
   useFilteredPlaces,
+  selectedPlaceZoom,
 } from '@/features/carte';
 import { useAuth } from '@/features/auth';
 import { ProposalPlace, ProposePlaceActivityModal, useOutingsStore } from '@/features/outings';
@@ -43,6 +44,7 @@ export default function CarteScreen() {
 
   const { requestLocation, loadNearby, loadVisibleArea, showTilePlaces } = usePlaces();
   const isInitialized = React.useRef(false);
+  const mapZoomRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (isInitialized.current) return;
@@ -71,8 +73,7 @@ export default function CarteScreen() {
     setCenterRegion({
       latitude: place.latitude,
       longitude: place.longitude,
-      // Close enough to keep the tile places, which only exist from zoom 14.
-      zoomLevel: 16,
+      zoomLevel: selectedPlaceZoom(mapZoomRef.current),
     });
   };
 
@@ -130,6 +131,9 @@ export default function CarteScreen() {
         onSelectPlace={handleSelectPlace}
         onRegionChange={loadVisibleArea}
         onTilePlaces={showTilePlaces}
+        onZoomChange={(zoom) => {
+          mapZoomRef.current = zoom;
+        }}
       />
 
       {/* Header Search & Category Filter Overlay positioned taking safe area into account */}

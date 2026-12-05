@@ -536,6 +536,24 @@ export type Database = {
           },
         ]
       }
+      place_photo_upload_log: {
+        Row: {
+          created_at: string
+          photo_id: string
+          uploaded_by: string
+        }
+        Insert: {
+          created_at?: string
+          photo_id: string
+          uploaded_by: string
+        }
+        Update: {
+          created_at?: string
+          photo_id?: string
+          uploaded_by?: string
+        }
+        Relationships: []
+      }
       place_photos: {
         Row: {
           created_at: string

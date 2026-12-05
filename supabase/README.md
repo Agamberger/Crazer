@@ -68,7 +68,7 @@ Les données de test sont découpées de manière modulaire dans le dossier `sup
 
 ### Place contributions (roadmap phase 2, `place_contributions`)
 
-- **`place_photos`** / **`place_photo_reports`**: photos added by users, files in the private bucket `place-photos` (`<place_id>/<photo_id>.jpg` + `_thumb.jpg`), registered by `add_place_photo` (10 / user / day, 20 visible / place), hidden at the 3rd report (`report_place_photo`), deleted by their uploader (`delete_place_photo`).
+- **`place_photos`** / **`place_photo_reports`**: photos added by users, files in the private bucket `place-photos` (`<place_id>/<photo_id>.jpg` + `_thumb.jpg`), registered by `add_place_photo` (10 / user / day, counted in the append-only `place_photo_upload_log` so deletions do not give uploads back; 20 visible / place), hidden at the 3rd report (`report_place_photo`, visible places only), deleted by their uploader (`delete_place_photo`).
 - **`place_hours_proposals`** / **`place_hours_votes`**: weekly opening hours (`periods` JSONB checked by `is_valid_opening_periods`), `propose_place_hours`, `vote_place_hours` → `pending` / `confirmed` / `rejected`.
 - **`place_reviews`**: one review per user and place (1–5, comment ≤ 500).
 - **`get_place_contribution_summaries(place_ids)`**: photo count, review count, average rating, confirmed hours (completeness score).

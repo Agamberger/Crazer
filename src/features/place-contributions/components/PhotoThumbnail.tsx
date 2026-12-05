@@ -1,6 +1,6 @@
 import React from 'react';
-import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { AppText } from '@/shared/components';
+import { Image, StyleSheet, View } from 'react-native';
+import { AppText, Card } from '@/shared/components';
 import { colors, radii } from '@/shared/constants/theme';
 
 export const THUMBNAIL_WIDTH = 150;
@@ -51,7 +51,9 @@ export const PhotoThumbnail: React.FC<PhotoThumbnailProps> = ({
     );
   }
   return (
-    <TouchableOpacity
+    <Card
+      variant="outlined"
+      style={styles.pressable}
       onPress={onPress}
       accessibilityRole="imagebutton"
       accessibilityLabel={accessibilityLabel}
@@ -59,7 +61,7 @@ export const PhotoThumbnail: React.FC<PhotoThumbnailProps> = ({
     >
       {image}
       {creditText}
-    </TouchableOpacity>
+    </Card>
   );
 };
 
@@ -76,5 +78,10 @@ const styles = StyleSheet.create({
   },
   placeholder: {
     backgroundColor: colors.surfaceLight,
+  },
+  pressable: {
+    borderRadius: 0,
+    borderWidth: 0,
+    padding: 0,
   },
 });

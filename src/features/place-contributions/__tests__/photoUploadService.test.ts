@@ -4,11 +4,12 @@ import { placeContributionsService } from '../services/placeContributionsService
 import { ContributionError } from '../services/contributionError';
 
 jest.mock('@/shared/lib/supabase', () => ({
-  supabase: { storage: { from: jest.fn() } },
+  supabase: { storage: { from: jest.fn() }, rpc: jest.fn() },
 }));
 jest.mock('@/shared/utils/uuid', () => ({ createUuidV4: () => 'photo-uuid' }));
 
 const storageFrom = supabase.storage.from as jest.Mock;
+const rpc = supabase.rpc as jest.Mock;
 const prepared = {
   full: { uri: 'file://full.jpg', width: 1080, height: 720 },
   thumbnail: { uri: 'file://thumb.jpg', width: 320, height: 213 },
@@ -78,14 +79,27 @@ describe('photoUploadService', () => {
     expect(remove).toHaveBeenCalledWith(['p1/photo-uuid.jpg', 'p1/photo-uuid_thumb.jpg']);
   });
 
-  it('reports a Storage policy refusal as a reached quota and cleans up', async () => {
+  it('reports a Storage policy refusal as a reached quota when the daily quota is used up', async () => {
+    rpc.mockResolvedValue({ data: 22, error: null });
     upload.mockResolvedValueOnce({ data: {}, error: null }).mockResolvedValueOnce({
       data: null,
       error: { message: 'new row violates row-level security policy' },
     });
 
     await expect(uploadPlacePhoto('p1', prepared)).rejects.toMatchObject({ kind: 'quota_reached' });
+    expect(rpc).toHaveBeenCalledWith('place_photo_uploads_last_day');
     expect(remove).toHaveBeenCalledWith(['p1/photo-uuid.jpg']);
     expect(register).not.toHaveBeenCalled();
+  });
+
+  it('reports any other Storage policy refusal as forbidden', async () => {
+    rpc.mockResolvedValue({ data: 3, error: null });
+    upload.mockResolvedValueOnce({
+      data: null,
+      error: { message: 'new row violates row-level security policy' },
+    });
+
+    await expect(uploadPlacePhoto('p1', prepared)).rejects.toMatchObject({ kind: 'forbidden' });
+    expect(remove).not.toHaveBeenCalled();
   });
 });

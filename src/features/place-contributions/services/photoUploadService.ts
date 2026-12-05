@@ -1,7 +1,7 @@
 import { supabase } from '@/shared/lib/supabase';
 import { createUuidV4 } from '@/shared/utils/uuid';
 import { PlacePhoto } from '../types/contributions';
-import { ContributionError, toContributionError } from './contributionError';
+import { ContributionError, ContributionErrorKind, toContributionError } from './contributionError';
 import { PreparedPhoto } from './photoProcessing';
 import { PLACE_PHOTOS_BUCKET, placeContributionsService } from './placeContributionsService';
 
@@ -25,17 +25,26 @@ const readFileBytes = async (uri: string): Promise<ArrayBuffer> => {
   }
 };
 
+/** Files a user may upload per rolling day, as in the bucket policy (10 photos + thumbnails). */
+export const DAILY_UPLOAD_FILE_LIMIT = 22;
+
+const isPolicyRefusal = (message: string): boolean => /row-level security|policy/i.test(message);
+
+/** Why the bucket policy refused an upload: the daily quota, or anything else (place not visible…). */
+const policyRefusalKind = async (): Promise<ContributionErrorKind> => {
+  const { data, error } = await supabase.rpc('place_photo_uploads_last_day');
+  if (error || data === null) return 'forbidden';
+  return data >= DAILY_UPLOAD_FILE_LIMIT ? 'quota_reached' : 'forbidden';
+};
+
 const uploadFile = async (path: string, uri: string): Promise<void> => {
   const bytes = await readFileBytes(uri);
   const { error } = await supabase.storage
     .from(PLACE_PHOTOS_BUCKET)
     .upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
   if (error) {
-    // Storage refuses an upload beyond the daily quota through its RLS policy.
-    throw new ContributionError(
-      /row-level security|policy/i.test(error.message) ? 'quota_reached' : 'network',
-      error.message,
-    );
+    const kind = isPolicyRefusal(error.message) ? await policyRefusalKind() : 'network';
+    throw new ContributionError(kind, error.message);
   }
 };
 

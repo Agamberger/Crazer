@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { captureUserSession } from '@/shared/store/sessionReset';
 import { ContributionError } from '../services/contributionError';
 import { pickPhoto, PhotoSource, preparePhoto } from '../services/photoProcessing';
@@ -75,8 +75,14 @@ export function usePlacePhotos({
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedPlaceId, setSavedPlaceId] = useState<string | null>(placeId);
+  const shownPlaceIdRef = useRef(placeId);
+  shownPlaceIdRef.current = placeId;
 
-  useEffect(() => setSavedPlaceId(placeId), [placeId]);
+  useEffect(() => {
+    setSavedPlaceId(placeId);
+    setPhotos([]);
+    setError(null);
+  }, [placeId]);
 
   useEffect(() => {
     if (!savedPlaceId) {
@@ -107,6 +113,7 @@ export function usePlacePhotos({
     async (source: PhotoSource): Promise<boolean> => {
       setError(null);
       try {
+        const uploadPlaceId = shownPlaceIdRef.current;
         const picked = await pickPhoto(source);
         if (!picked) return false;
         setIsUploading(true);
@@ -114,6 +121,8 @@ export function usePlacePhotos({
         const targetId = savedPlaceId ?? (await resolvePlaceId());
         const saved = await uploadPlacePhoto(targetId, prepared);
         const [displayed] = await toDisplayed([saved]);
+        // Another place is shown now: the photo belongs to the previous one.
+        if (shownPlaceIdRef.current !== uploadPlaceId) return true;
         setSavedPlaceId(targetId);
         setPhotos((current) => [displayed, ...current.filter((photo) => photo.id !== saved.id)]);
         return true;

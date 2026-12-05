@@ -7,7 +7,8 @@
 --   1. `name`, `location` and `category` become nullable: a Google row has none.
 --   2. New column `source_id_refreshed_at`: last time the Google place ID was
 --      confirmed (Google recommends refreshing IDs older than 12 months).
---   3. PURGE of every existing Google row (source = 'google'): name, address,
+--   3. PURGE of every existing Google row (source = 'google'), after deleting
+--      the ones without a place ID (they could never be fetched again): name, address,
 --      street, city, postcode, location, category, source_url, description,
 --      phone, website, opening_hours, price_range, rating, reviews_count,
 --      images, tags and metadata are emptied. Kept: id, source, source_id,
@@ -32,7 +33,11 @@ ALTER TABLE public.places ADD COLUMN source_id_refreshed_at TIMESTAMPTZ;
 COMMENT ON COLUMN public.places.source_id_refreshed_at IS
   'Last confirmation of the external place ID (Google: refresh when older than 12 months).';
 
--- 3. Purge Google content already stored
+-- 3. Purge Google content already stored. A Google row without a place ID can
+--    never be resolved again: it is deleted (outing steps and activity votes
+--    keep their row, with place_id set to NULL).
+DELETE FROM public.places WHERE source = 'google' AND source_id IS NULL;
+
 UPDATE public.places
 SET
   name = NULL,

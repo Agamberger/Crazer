@@ -36,6 +36,8 @@ export interface NativeMapLibreViewProps {
   onSelectPlace: (place: PlaceItem) => void;
   /** OpenStreetMap places read from the visible tiles (no network request). */
   onTilePlaces?: (places: PlaceItem[]) => void;
+  /** Zoom of the map after each camera move. */
+  onZoomChange?: (zoom: number) => void;
 }
 
 /**
@@ -51,6 +53,7 @@ export const NativeMapLibreView: React.FC<NativeMapLibreViewProps> = ({
   selectedPlaceId,
   onSelectPlace,
   onTilePlaces,
+  onZoomChange,
 }) => {
   const mapRef = useRef<TilePoisMapRef | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -67,6 +70,7 @@ export const NativeMapLibreView: React.FC<NativeMapLibreViewProps> = ({
       const currentZoom = await map.getZoom();
       if (!isLatestRead()) return;
       setZoom(currentZoom);
+      onZoomChange?.(currentZoom);
       if (!onTilePlaces) return;
       if (currentZoom < TILE_POIS_MIN_ZOOM) {
         onTilePlaces([]);
@@ -79,7 +83,7 @@ export const NativeMapLibreView: React.FC<NativeMapLibreViewProps> = ({
     } catch (error: unknown) {
       console.warn('[NativeMapLibreView] Lieux des tuiles illisibles', error);
     }
-  }, [onTilePlaces]);
+  }, [onTilePlaces, onZoomChange]);
 
   const scheduleRead = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current);

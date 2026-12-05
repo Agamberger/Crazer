@@ -546,6 +546,31 @@ describe('usePlaces', () => {
     mockStoreState.selectedPlaceId = null;
   });
 
+  test('showTilePlaces — n’ajoute pas un second pin pour le lieu OSM sélectionné déjà enregistré', async () => {
+    const selected: PlaceItem = {
+      id: 'osm-tile/1',
+      title: 'Café de Flore',
+      category: 'resto',
+      latitude: 48.854,
+      longitude: 2.332,
+      address: 'Adresse non renseignée',
+      rating: 0,
+      reviewsCount: 0,
+    };
+    mockStoreState.places = [selected];
+    mockStoreState.selectedPlaceId = selected.id;
+    const { result } = renderHook(() => usePlaces());
+
+    await act(async () => {
+      await result.current.loadNearby(48.854, 2.332);
+    });
+
+    const shown = mockSetPlaces.mock.calls[mockSetPlaces.mock.calls.length - 1][0] as PlaceItem[];
+    expect(shown.map((place) => place.id)).toEqual(['osm-tile/1']);
+    mockStoreState.places = [];
+    mockStoreState.selectedPlaceId = null;
+  });
+
   test('loadVisibleArea — borne le rayon demandé', async () => {
     const { result } = renderHook(() => usePlaces());
 

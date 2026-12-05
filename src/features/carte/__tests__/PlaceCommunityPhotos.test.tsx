@@ -15,7 +15,7 @@ jest.mock('@/features/place-contributions', () => ({
     return null;
   },
   placeContributionsService: {
-    findPlaceIdByGooglePlaceId: (...args: unknown[]) => mockFindPlaceId(...args),
+    findPlaceIdBySource: (...args: unknown[]) => mockFindPlaceId(...args),
   },
 }));
 
@@ -52,7 +52,7 @@ describe('PlaceCommunityPhotos', () => {
 
     expect(lastSectionProps().placeId).toBeNull();
     await waitFor(() => expect(lastSectionProps().placeId).toBe('google-row'));
-    expect(mockFindPlaceId).toHaveBeenCalledWith('ChIJ1');
+    expect(mockFindPlaceId).toHaveBeenCalledWith('google', 'ChIJ1');
   });
 
   it('saves the place through ensurePlaceExists on the first upload', async () => {
