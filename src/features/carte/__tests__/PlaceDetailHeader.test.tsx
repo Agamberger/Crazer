@@ -16,17 +16,7 @@ const place: PlaceItem = {
 };
 
 const renderHeader = (props: Partial<PlaceDetailHeaderProps> = {}) =>
-  render(
-    <PlaceDetailHeader
-      place={place}
-      isExpanded={false}
-      isSaved={false}
-      onToggleExpand={jest.fn()}
-      onToggleSaved={jest.fn()}
-      onClose={jest.fn()}
-      {...props}
-    />,
-  );
+  render(<PlaceDetailHeader place={place} isSaved={false} onToggleSaved={jest.fn()} {...props} />);
 
 describe('PlaceDetailHeader', () => {
   it('shows the category, the price and no open status when unknown', () => {
@@ -47,24 +37,12 @@ describe('PlaceDetailHeader', () => {
     ).toBeTruthy();
   });
 
-  it('wires the expand, save and close buttons', () => {
-    const onToggleExpand = jest.fn();
+  it('wires the save button and labels it according to the saved state', () => {
     const onToggleSaved = jest.fn();
-    const onClose = jest.fn();
-    const { getByTestId } = renderHeader({ onToggleExpand, onToggleSaved, onClose });
+    const { getByTestId, getByLabelText } = renderHeader({ onToggleSaved, isSaved: true });
 
-    fireEvent.press(getByTestId('expand-button'));
     fireEvent.press(getByTestId('bookmark-button'));
-    fireEvent.press(getByTestId('close-button'));
-    expect(onToggleExpand).toHaveBeenCalledTimes(1);
     expect(onToggleSaved).toHaveBeenCalledTimes(1);
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('labels the buttons according to the expanded and saved states', () => {
-    const { getByLabelText } = renderHeader({ isExpanded: true, isSaved: true });
-
-    expect(getByLabelText('Réduire')).toBeTruthy();
     expect(getByLabelText('Retirer des enregistrés')).toBeTruthy();
   });
 });

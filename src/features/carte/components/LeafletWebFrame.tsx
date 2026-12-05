@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { MapStyleMode } from '../types/carte';
+import { MapStyleMode, PlaceItem } from '../types/carte';
 import {
   buildLeafletHtml,
   buildLeafletUpdateMessage,
@@ -8,12 +8,15 @@ import {
   parseLeafletRegion,
   parseLeafletSelection,
 } from '../utils/leafletMap';
+import { parseLeafletPois, tilePoisToPlaces } from '../utils/tilePois';
 
 export interface LeafletWebFrameProps {
   mapStyleMode: MapStyleMode;
   state: LeafletMapState;
   onSelectPlaceId: (id: string) => void;
   onRegionChange?: (area: MapVisibleArea) => void;
+  /** OpenStreetMap places read from the visible tiles. */
+  onTilePlaces?: (places: PlaceItem[]) => void;
 }
 
 const FRAME_STYLE = { border: 0, display: 'block', height: '100%', width: '100%' } as const;
@@ -28,6 +31,7 @@ export const LeafletWebFrame: React.FC<LeafletWebFrameProps> = ({
   state,
   onSelectPlaceId,
   onRegionChange,
+  onTilePlaces,
 }) => {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const stateRef = useRef(state);
@@ -36,6 +40,8 @@ export const LeafletWebFrame: React.FC<LeafletWebFrameProps> = ({
   onSelectRef.current = onSelectPlaceId;
   const onRegionRef = useRef(onRegionChange);
   onRegionRef.current = onRegionChange;
+  const onTilePlacesRef = useRef(onTilePlaces);
+  onTilePlacesRef.current = onTilePlaces;
 
   // L'état initial est lu au moment du (re)chargement ; ensuite tout passe par postMessage.
   const html = useMemo(() => buildLeafletHtml(mapStyleMode, stateRef.current), [mapStyleMode]);
@@ -61,7 +67,12 @@ export const LeafletWebFrame: React.FC<LeafletWebFrameProps> = ({
         return;
       }
       const area = parseLeafletRegion(event.data);
-      if (area) onRegionRef.current?.(area);
+      if (area) {
+        onRegionRef.current?.(area);
+        return;
+      }
+      const pois = parseLeafletPois(event.data);
+      if (pois) onTilePlacesRef.current?.(tilePoisToPlaces(pois));
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);

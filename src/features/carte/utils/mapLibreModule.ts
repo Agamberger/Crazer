@@ -49,3 +49,7 @@ export const MapLibreMarker: React.ElementType =
   (defaultObj?.Marker as React.ElementType) ||
   (defaultObj?.MarkerView as React.ElementType) ||
   View;
+
+/** Style layer component (used for the invisible layer that loads the tile places). */
+export const MapLibreLayer: React.ElementType =
+  (mapLibreObj?.Layer as React.ElementType) || (defaultObj?.Layer as React.ElementType) || View;

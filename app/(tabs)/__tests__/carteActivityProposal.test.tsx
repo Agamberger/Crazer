@@ -109,6 +109,7 @@ describe('CarteScreen — « Chercher sur la carte » (proposer une activité)',
     const { getByTestId, getByText, findByTestId } = render(<CarteScreen />);
 
     expect(getByText('💡 Proposer une activité pour')).toBeTruthy();
+    fireEvent.press(getByTestId('place-peek-open'));
     fireEvent.press(getByTestId('add-to-outing-button'));
 
     expect(await findByTestId('propose-activity-place')).toHaveTextContent('📍 Bowling Strike');

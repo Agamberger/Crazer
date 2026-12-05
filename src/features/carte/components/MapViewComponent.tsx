@@ -3,7 +3,8 @@ import { Platform, View, StyleSheet } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { colors } from '@/shared/constants/theme';
 import { PlaceItem } from '../types/carte';
-import { useMapStore, MAP_STYLE_URLS } from '../store/useMapStore';
+import { MAP_STYLE_URLS } from '../constants';
+import { useMapStore } from '../store/useMapStore';
 import {
   buildLeafletHtml,
   buildLeafletUpdateScript,
@@ -13,6 +14,7 @@ import {
   parseLeafletSelection,
 } from '../utils/leafletMap';
 import { isMapLibreAvailable } from '../utils/mapLibreModule';
+import { parseLeafletPois, tilePoisToPlaces } from '../utils/tilePois';
 import { LeafletWebFrame } from './LeafletWebFrame';
 import { NativeMapLibreView } from './NativeMapLibreView';
 
@@ -23,6 +25,10 @@ export interface MapViewComponentProps {
   onSelectPoi?: (poi: PlaceItem) => void;
   /** Zone visible de la carte Leaflet (chargement, déplacement, zoom), pour y charger les lieux. */
   onRegionChange?: (area: MapVisibleArea) => void;
+  /** OpenStreetMap places read from the visible map tiles (no network request). */
+  onTilePlaces?: (places: PlaceItem[]) => void;
+  /** Zoom of the map after each move (every map implementation). */
+  onZoomChange?: (zoom: number) => void;
 }
 
 export const MapViewComponent: React.FC<MapViewComponentProps> = ({
@@ -31,7 +37,13 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
   onSelectPlace,
   onSelectPoi,
   onRegionChange,
+  onTilePlaces,
+  onZoomChange,
 }) => {
+  const handleRegionChange = (area: MapVisibleArea) => {
+    onZoomChange?.(area.zoomLevel);
+    onRegionChange?.(area);
+  };
   const activePlaces = React.useMemo(() => places || pois || [], [places, pois]);
   const handleSelect = onSelectPlace || onSelectPoi || (() => {});
 
@@ -58,7 +70,7 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
   const leafletStateRef = React.useRef(leafletState);
   leafletStateRef.current = leafletState;
 
-  // Fallback OpenStreetMap / Leaflet (Expo Go via WebView, web via iframe).
+  // Fallback Leaflet + OpenFreeMap vector tiles (Expo Go via WebView, web via iframe).
   // Le HTML n'est reconstruit que si le style change : sinon chaque nouveau lieu rechargeait
   // toute la carte et annulait le déplacement de l'utilisateur. Le reste passe par injectJavaScript.
   const leafletHtmlSource = React.useMemo(
@@ -86,7 +98,12 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
       return;
     }
     const area = parseLeafletRegion(event.nativeEvent.data);
-    if (area) onRegionChange?.(area);
+    if (area) {
+      handleRegionChange(area);
+      return;
+    }
+    const pois = parseLeafletPois(event.nativeEvent.data);
+    if (pois) onTilePlaces?.(tilePoisToPlaces(pois));
   };
 
   // Web : react-native-webview n'a pas d'implémentation, la carte Leaflet passe par une iframe.
@@ -97,7 +114,8 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
           mapStyleMode={mapStyleMode}
           state={leafletState}
           onSelectPlaceId={selectPlaceById}
-          onRegionChange={onRegionChange}
+          onRegionChange={handleRegionChange}
+          onTilePlaces={onTilePlaces}
         />
       </View>
     );
@@ -114,6 +132,8 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
           places={activePlaces}
           selectedPlaceId={selectedPlaceId}
           onSelectPlace={handleSelect}
+          onTilePlaces={onTilePlaces}
+          onZoomChange={onZoomChange}
         />
       </View>
     );

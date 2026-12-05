@@ -1,17 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, Animated } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
   MapViewComponent,
   MapHeaderSearch,
-  PlaceDetailCard,
   AddPlaceToOutingModal,
   TargetOutingBanner,
   useMapStore,
   usePlaces,
   PlaceItem,
   ensurePlaceExists,
+  GooglePlaceSheet,
+  PlacePeekCard,
+  PlaceSheet,
+  toMapPinPlace,
+  usePlaceSheet,
+  useOsmPlaceDetails,
+  useFilteredPlaces,
+  selectedPlaceZoom,
 } from '@/features/carte';
 import { useAuth } from '@/features/auth';
 import { ProposalPlace, ProposePlaceActivityModal, useOutingsStore } from '@/features/outings';
@@ -24,7 +31,6 @@ export default function CarteScreen() {
   const insets = useSafeAreaInsets();
   const selectedPlaceId = useMapStore((state) => state.selectedPlaceId);
   const places = useMapStore((state) => state.places);
-  const getFilteredPlaces = useMapStore((state) => state.getFilteredPlaces);
   const setSelectedPlaceId = useMapStore((state) => state.setSelectedPlaceId);
   const setCenterRegion = useMapStore((state) => state.setCenterRegion);
   const targetOutingId = useMapStore((state) => state.targetOutingId);
@@ -36,10 +42,9 @@ export default function CarteScreen() {
   const [isAddModalVisible, setIsAddModalVisible] = useState(false);
   const [proposalPlace, setProposalPlace] = useState<ProposalPlace | null>(null);
 
-  const { requestLocation, loadNearby, loadVisibleArea } = usePlaces();
+  const { requestLocation, loadNearby, loadVisibleArea, showTilePlaces } = usePlaces();
   const isInitialized = React.useRef(false);
-
-  const expandAnim = useRef(new Animated.Value(0)).current;
+  const mapZoomRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (isInitialized.current) return;
@@ -56,8 +61,11 @@ export default function CarteScreen() {
     initMapData();
   }, [requestLocation, loadNearby]);
 
-  const filteredPlaces = getFilteredPlaces();
+  const filteredPlaces = useFilteredPlaces();
   const selectedPlace = places.find((p) => p.id === selectedPlaceId) || null;
+  const placeSheet = usePlaceSheet(selectedPlace);
+  useOsmPlaceDetails(selectedPlace);
+  const mapPins = filteredPlaces.map(toMapPinPlace);
   const targetOuting = targetOutingId ? outings.find((o) => o.id === targetOutingId) || null : null;
 
   const handleSelectPlace = (place: PlaceItem) => {
@@ -65,7 +73,7 @@ export default function CarteScreen() {
     setCenterRegion({
       latitude: place.latitude,
       longitude: place.longitude,
-      zoomLevel: 14,
+      zoomLevel: selectedPlaceZoom(mapZoomRef.current),
     });
   };
 
@@ -82,6 +90,12 @@ export default function CarteScreen() {
     }
     setModalPlace(place);
     setIsAddModalVisible(true);
+  };
+
+  /** The sheet closes first, so the outing picker is not hidden under it. */
+  const handleAddFromSheet = (place: PlaceItem) => {
+    placeSheet.close();
+    void handleAddToOuting(place);
   };
 
   const handleActivityProposed = () => {
@@ -109,29 +123,22 @@ export default function CarteScreen() {
     toast.info(`Calcul de l'itinéraire vers ${place.address}...`, { title: 'Itinéraire' });
   };
 
-  const headerTranslateY = expandAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -35],
-  });
-
   return (
     <View style={styles.container}>
       {/* Map View spanning 100% full screen edge-to-edge */}
       <MapViewComponent
-        places={filteredPlaces}
+        places={mapPins}
         onSelectPlace={handleSelectPlace}
         onRegionChange={loadVisibleArea}
+        onTilePlaces={showTilePlaces}
+        onZoomChange={(zoom) => {
+          mapZoomRef.current = zoom;
+        }}
       />
 
       {/* Header Search & Category Filter Overlay positioned taking safe area into account */}
-      <Animated.View
-        style={[
-          styles.headerOverlay,
-          {
-            top: insets.top + spacing.xs,
-            transform: [{ translateY: headerTranslateY }],
-          },
-        ]}
+      <View
+        style={[styles.headerOverlay, { top: insets.top + spacing.xs }]}
         pointerEvents="box-none"
       >
         <MapHeaderSearch />
@@ -144,22 +151,36 @@ export default function CarteScreen() {
             onClear={() => setTargetOutingId(null)}
           />
         )}
-      </Animated.View>
+      </View>
 
-      {/* Detail Card Overlay at Bottom */}
-      {selectedPlace && (
+      {selectedPlace ? (
         <View style={styles.bottomCardOverlay}>
-          <PlaceDetailCard
+          <PlacePeekCard
             place={selectedPlace}
+            onOpen={placeSheet.open}
             onClose={() => setSelectedPlaceId(null)}
-            onAddToOuting={handleAddToOuting}
-            onGetDirections={handleGetDirections}
-            expandAnim={expandAnim}
-            hasTargetOuting={!!targetOutingId}
-            targetOutingTitle={targetOuting?.title}
           />
         </View>
-      )}
+      ) : null}
+
+      <GooglePlaceSheet
+        googlePlaceId={placeSheet.isOpen ? (selectedPlace?.googlePlaceId ?? null) : null}
+        placeItemId={selectedPlace?.id}
+        onClose={placeSheet.close}
+        onAddToOuting={handleAddFromSheet}
+        onGetDirections={handleGetDirections}
+        isTargetMode={!!targetOutingId}
+        targetKind={targetKind}
+      />
+
+      <PlaceSheet
+        place={placeSheet.isOpen && !selectedPlace?.googlePlaceId ? selectedPlace : null}
+        onClose={placeSheet.close}
+        onAddToOuting={handleAddFromSheet}
+        onGetDirections={handleGetDirections}
+        isTargetMode={!!targetOutingId}
+        targetKind={targetKind}
+      />
 
       {/* Add Place to Outing Modal */}
       <AddPlaceToOutingModal

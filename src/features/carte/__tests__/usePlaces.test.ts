@@ -7,6 +7,8 @@
 
 import { renderHook, act } from '@testing-library/react-native';
 import { usePlaces } from '../hooks/usePlaces';
+import { PlaceItem } from '../types/carte';
+import { resetUserScopedStores } from '@/shared/store/sessionReset';
 
 // ── Mock expo-location ────────────────────────────────────────────────────────
 jest.mock('expo-location', () => ({
@@ -29,12 +31,14 @@ const mockStoreState = {
   setUserLocation: jest.fn(),
   centerRegion: { latitude: 48.8566, longitude: 2.3522, zoomLevel: 12 },
   userLocation: null,
+  places: [] as PlaceItem[],
+  selectedPlaceId: null as string | null,
 };
 
 jest.mock('../store/useMapStore', () => {
   const useMapStoreMock = Object.assign(
     <T>(selector: (state: typeof mockStoreState) => T) => selector(mockStoreState),
-    { getState: () => mockStoreState }
+    { getState: () => mockStoreState },
   );
   return {
     useMapStore: useMapStoreMock,
@@ -82,7 +86,15 @@ describe('usePlaces', () => {
       canAskAgain: true,
     });
     mockLocation.getCurrentPositionAsync.mockResolvedValue({
-      coords: { latitude: 48.86, longitude: 2.35, altitude: null, accuracy: 10, altitudeAccuracy: null, heading: null, speed: null },
+      coords: {
+        latitude: 48.86,
+        longitude: 2.35,
+        altitude: null,
+        accuracy: 10,
+        altitudeAccuracy: null,
+        heading: null,
+        speed: null,
+      },
       timestamp: Date.now(),
       mocked: false,
     });
@@ -172,7 +184,7 @@ describe('usePlaces', () => {
     expect(result.current.error).toBe('Supabase unavailable');
   });
 
-  test('searchByQuery — attend 300ms avant d\'appeler searchPlaces', async () => {
+  test("searchByQuery — attend 300ms avant d'appeler searchPlaces", async () => {
     const { result } = renderHook(() => usePlaces());
 
     act(() => {
@@ -226,10 +238,10 @@ describe('usePlaces', () => {
     // Sur le web, expo-location passe ces options à navigator.geolocation : sans maximumAge: 0,
     // le navigateur peut renvoyer une position en cache, prise ailleurs.
     expect(mockLocation.getCurrentPositionAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ maximumAge: 0 })
+      expect.objectContaining({ maximumAge: 0 }),
     );
     expect(mockLocation.getLastKnownPositionAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ maxAge: expect.any(Number) })
+      expect.objectContaining({ maxAge: expect.any(Number) }),
     );
   });
 
@@ -237,8 +249,18 @@ describe('usePlaces', () => {
     const { result } = renderHook(() => usePlaces());
 
     act(() => {
-      result.current.loadVisibleArea({ latitude: 46.6, longitude: 1.88, zoomLevel: 6, radiusM: 600_000 });
-      result.current.loadVisibleArea({ latitude: 43.6, longitude: 1.44, zoomLevel: 13, radiusM: 3_500 });
+      result.current.loadVisibleArea({
+        latitude: 46.6,
+        longitude: 1.88,
+        zoomLevel: 6,
+        radiusM: 600_000,
+      });
+      result.current.loadVisibleArea({
+        latitude: 43.6,
+        longitude: 1.44,
+        zoomLevel: 13,
+        radiusM: 3_500,
+      });
     });
     expect(mockFetchNearby).not.toHaveBeenCalled();
 
@@ -252,11 +274,313 @@ describe('usePlaces', () => {
     expect(mockSetPlaces).toHaveBeenCalled();
   });
 
+  test('loadVisibleArea — garde le lieu Google sélectionné, absent des résultats de la base', async () => {
+    const googleItem: PlaceItem = {
+      id: 'google-ChIJ1',
+      googlePlaceId: 'ChIJ1',
+      title: 'Musée d’Orsay',
+      category: 'culture',
+      latitude: 48.86,
+      longitude: 2.326,
+      address: 'Esplanade Valéry Giscard d’Estaing',
+      rating: 4.8,
+      reviewsCount: 10,
+    };
+    mockStoreState.places = [googleItem];
+    mockStoreState.selectedPlaceId = 'google-ChIJ1';
+    mockFetchNearby.mockResolvedValueOnce([mockPlaceResult]);
+    const { result } = renderHook(() => usePlaces());
+
+    act(() => {
+      result.current.loadVisibleArea({
+        latitude: 48.86,
+        longitude: 2.33,
+        zoomLevel: 15,
+        radiusM: 2_000,
+      });
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(400);
+    });
+
+    const shown = mockSetPlaces.mock.calls[mockSetPlaces.mock.calls.length - 1][0] as PlaceItem[];
+    expect(shown.map((place) => place.id)).toEqual(['google-ChIJ1', 'place-1']);
+    mockStoreState.places = [];
+    mockStoreState.selectedPlaceId = null;
+  });
+
+  test('loadVisibleArea — garde le lien Google d’un lieu sélectionné que la base renvoie', async () => {
+    const linked: PlaceItem = {
+      id: 'place-1',
+      googlePlaceId: 'ChIJ_flore',
+      title: 'Café de Flore',
+      category: 'resto',
+      latitude: 48.854,
+      longitude: 2.332,
+      address: '172 Bd Saint-Germain',
+      rating: 0,
+      reviewsCount: 0,
+    };
+    mockStoreState.places = [linked];
+    mockStoreState.selectedPlaceId = 'place-1';
+    mockFetchNearby.mockResolvedValueOnce([mockPlaceResult]);
+    const { result } = renderHook(() => usePlaces());
+
+    act(() => {
+      result.current.loadVisibleArea({
+        latitude: 48.85,
+        longitude: 2.33,
+        zoomLevel: 15,
+        radiusM: 2_000,
+      });
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(400);
+    });
+
+    const shown = mockSetPlaces.mock.calls[mockSetPlaces.mock.calls.length - 1][0] as PlaceItem[];
+    expect(shown).toHaveLength(1);
+    expect(shown[0]).toMatchObject({ id: 'place-1', googlePlaceId: 'ChIJ_flore' });
+    mockStoreState.places = [];
+    mockStoreState.selectedPlaceId = null;
+  });
+
+  test('showTilePlaces — ne remet pas les lieux Crazer du compte précédent après une déconnexion', async () => {
+    mockFetchNearby.mockResolvedValueOnce([mockPlaceResult]);
+    const { result } = renderHook(() => usePlaces());
+    act(() => {
+      result.current.loadVisibleArea({
+        latitude: 48.86,
+        longitude: 2.34,
+        zoomLevel: 15,
+        radiusM: 1_200,
+      });
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(400);
+    });
+
+    resetUserScopedStores();
+    act(() => {
+      result.current.showTilePlaces([
+        {
+          id: 'osm-tile/9',
+          title: 'Chez Paul',
+          category: 'resto',
+          latitude: 48.86,
+          longitude: 2.34,
+          address: 'Adresse non renseignée',
+          rating: 0,
+          reviewsCount: 0,
+        },
+      ]);
+    });
+
+    const shown = mockSetPlaces.mock.calls[mockSetPlaces.mock.calls.length - 1][0] as PlaceItem[];
+    expect(shown.map((place) => place.id)).toEqual(['osm-tile/9']);
+  });
+
+  test('loadVisibleArea — affiche les données fraîches du lieu sélectionné, avec son lien Google', async () => {
+    const linked: PlaceItem = {
+      id: 'place-1',
+      googlePlaceId: 'ChIJ_flore',
+      googleMapsUri: 'https://maps.google.com/?cid=1',
+      title: 'Café de Flore',
+      category: 'resto',
+      latitude: 48.854,
+      longitude: 2.332,
+      address: 'Ancienne adresse',
+      rating: 0,
+      reviewsCount: 0,
+    };
+    mockStoreState.places = [linked];
+    mockStoreState.selectedPlaceId = 'place-1';
+    mockFetchNearby.mockResolvedValueOnce([mockPlaceResult]);
+    const { result } = renderHook(() => usePlaces());
+
+    act(() => {
+      result.current.loadVisibleArea({
+        latitude: 48.85,
+        longitude: 2.33,
+        zoomLevel: 15,
+        radiusM: 2_000,
+      });
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(400);
+    });
+
+    const shown = mockSetPlaces.mock.calls[mockSetPlaces.mock.calls.length - 1][0] as PlaceItem[];
+    expect(shown[0]).toMatchObject({
+      id: 'place-1',
+      googlePlaceId: 'ChIJ_flore',
+      googleMapsUri: 'https://maps.google.com/?cid=1',
+      address: '172 Bd Saint-Germain',
+      rating: 4.3,
+    });
+    mockStoreState.places = [];
+    mockStoreState.selectedPlaceId = null;
+  });
+
+  test('showTilePlaces — ajoute les lieux des tuiles aux lieux Crazer, sans doublon', async () => {
+    mockFetchNearby.mockResolvedValueOnce([mockPlaceResult]);
+    const { result } = renderHook(() => usePlaces());
+    act(() => {
+      result.current.loadVisibleArea({
+        latitude: 48.86,
+        longitude: 2.34,
+        zoomLevel: 15,
+        radiusM: 1_200,
+      });
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(400);
+    });
+
+    const tile = (id: string, title: string, latitude: number, longitude: number): PlaceItem => ({
+      id,
+      title,
+      category: 'resto',
+      latitude,
+      longitude,
+      address: 'Adresse non renseignée',
+      rating: 0,
+      reviewsCount: 0,
+    });
+    act(() => {
+      result.current.showTilePlaces([
+        tile('osm-tile/9', 'Chez Paul', 48.86, 2.34),
+        tile('osm-tile/8', 'Café de Flore', 48.854, 2.332),
+      ]);
+    });
+
+    const shown = mockSetPlaces.mock.calls[mockSetPlaces.mock.calls.length - 1][0] as PlaceItem[];
+    expect(shown.map((place) => place.id)).toEqual(['place-1', 'osm-tile/9']);
+  });
+
+  test('loadVisibleArea — garde les derniers lieux des tuiles après un nouveau chargement Crazer', async () => {
+    const { result } = renderHook(() => usePlaces());
+    act(() => {
+      result.current.showTilePlaces([
+        {
+          id: 'osm-tile/9',
+          title: 'Chez Paul',
+          category: 'resto',
+          latitude: 48.86,
+          longitude: 2.34,
+          address: '',
+          rating: 0,
+          reviewsCount: 0,
+        },
+      ]);
+    });
+    mockFetchNearby.mockResolvedValueOnce([mockPlaceResult]);
+
+    act(() => {
+      result.current.loadVisibleArea({
+        latitude: 48.86,
+        longitude: 2.34,
+        zoomLevel: 15,
+        radiusM: 1_200,
+      });
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(400);
+    });
+
+    const shown = mockSetPlaces.mock.calls[mockSetPlaces.mock.calls.length - 1][0] as PlaceItem[];
+    expect(shown.map((place) => place.id)).toEqual(['place-1', 'osm-tile/9']);
+  });
+
+  test('showTilePlaces — n’ajoute pas un second pin pour le lieu Google sélectionné', () => {
+    const googleItem: PlaceItem = {
+      id: 'google-ChIJ_brasserie',
+      googlePlaceId: 'ChIJ_brasserie',
+      title: 'Brasserie Vieilledent',
+      category: 'resto',
+      latitude: 43.5873,
+      longitude: 1.4475,
+      address: '',
+      rating: 0,
+      reviewsCount: 0,
+    };
+    mockStoreState.places = [googleItem];
+    mockStoreState.selectedPlaceId = googleItem.id;
+    const { result } = renderHook(() => usePlaces());
+
+    act(() => {
+      result.current.showTilePlaces([
+        { ...googleItem, id: 'osm-tile/5', googlePlaceId: undefined, latitude: 43.5874 },
+        { ...googleItem, id: 'osm-tile/6', googlePlaceId: undefined, title: 'Chez Paul' },
+      ]);
+    });
+
+    const shown = mockSetPlaces.mock.calls[mockSetPlaces.mock.calls.length - 1][0] as PlaceItem[];
+    expect(shown.map((place) => place.id)).toEqual(['google-ChIJ_brasserie', 'osm-tile/6']);
+    mockStoreState.places = [];
+    mockStoreState.selectedPlaceId = null;
+  });
+
+  test('showTilePlaces — garde le lieu OSM sélectionné absent des nouvelles tuiles', () => {
+    const selected: PlaceItem = {
+      id: 'osm-tile/1',
+      title: 'Chez Paul',
+      category: 'resto',
+      latitude: 43.58,
+      longitude: 1.45,
+      address: 'Adresse non renseignée',
+      rating: 0,
+      reviewsCount: 0,
+    };
+    mockStoreState.places = [selected];
+    mockStoreState.selectedPlaceId = selected.id;
+    const { result } = renderHook(() => usePlaces());
+
+    act(() => {
+      result.current.showTilePlaces([]);
+    });
+
+    const shown = mockSetPlaces.mock.calls[mockSetPlaces.mock.calls.length - 1][0] as PlaceItem[];
+    expect(shown.map((place) => place.id)).toEqual(['osm-tile/1']);
+    mockStoreState.places = [];
+    mockStoreState.selectedPlaceId = null;
+  });
+
+  test('showTilePlaces — n’ajoute pas un second pin pour le lieu OSM sélectionné déjà enregistré', async () => {
+    const selected: PlaceItem = {
+      id: 'osm-tile/1',
+      title: 'Café de Flore',
+      category: 'resto',
+      latitude: 48.854,
+      longitude: 2.332,
+      address: 'Adresse non renseignée',
+      rating: 0,
+      reviewsCount: 0,
+    };
+    mockStoreState.places = [selected];
+    mockStoreState.selectedPlaceId = selected.id;
+    const { result } = renderHook(() => usePlaces());
+
+    await act(async () => {
+      await result.current.loadNearby(48.854, 2.332);
+    });
+
+    const shown = mockSetPlaces.mock.calls[mockSetPlaces.mock.calls.length - 1][0] as PlaceItem[];
+    expect(shown.map((place) => place.id)).toEqual(['osm-tile/1']);
+    mockStoreState.places = [];
+    mockStoreState.selectedPlaceId = null;
+  });
+
   test('loadVisibleArea — borne le rayon demandé', async () => {
     const { result } = renderHook(() => usePlaces());
 
     act(() => {
-      result.current.loadVisibleArea({ latitude: 0, longitude: 0, zoomLevel: 1, radiusM: 50_000_000 });
+      result.current.loadVisibleArea({
+        latitude: 0,
+        longitude: 0,
+        zoomLevel: 1,
+        radiusM: 50_000_000,
+      });
     });
     await act(async () => {
       jest.advanceTimersByTime(400);
@@ -267,9 +591,14 @@ describe('usePlaces', () => {
   });
 
   test('ignore la réponse d’un chargement plus ancien arrivée en dernier', async () => {
-    let resolveSlow: (value: typeof mockPlaceResult[]) => void = () => undefined;
+    let resolveSlow: (value: (typeof mockPlaceResult)[]) => void = () => undefined;
     mockFetchNearby
-      .mockImplementationOnce(() => new Promise((resolve) => { resolveSlow = resolve; }))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSlow = resolve;
+          }),
+      )
       .mockResolvedValueOnce([{ ...mockPlaceResult, id: 'recent' }]);
     const { result } = renderHook(() => usePlaces());
 

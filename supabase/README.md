@@ -36,7 +36,8 @@ Les données de test sont découpées de manière modulaire dans le dossier `sup
 
 - `01_users.sql` : Création des comptes de test (`auth.users`, `auth.identities` et `profiles`).
 - `02_friendships.sql` : Relations d'amitié entre utilisateurs.
-- `03_places.sql` : Lieux et POIs de test (coordonnées PostGIS).
+- `05_place_contributions.sql` : avis (Alice et Bob sur le Burger Gourmet, Charlie sur la Tour Eiffel) et horaires confirmés du Bowling (proposés par Alice, validés par Bob et Charlie). Pas de photo (fichiers Storage nécessaires).
+- `03_places.sql` : Lieux et POIs de test (coordonnées PostGIS) et un lieu Google (Tour Eiffel) stocké par son seul place ID, lié à l'activité « Pique-nique au Champ-de-Mars ».
 - `04_outings.sql` : Sorties, participants et étapes planifiées. Also seeds the scheduling workflow: candidate days and Alice's availability for the rooftop outing (`c2222…`), with a pending invitation for Bob.
 
 ### Comptes de Test par Défaut
@@ -55,7 +56,7 @@ Les données de test sont découpées de manière modulaire dans le dossier `sup
 
 1. **`profiles`** : Profils utilisateurs (synchronisés automatiquement via trigger avec `auth.users`).
 2. **`friendships`** : Relations d'amitié entre profils (`pending`, `accepted`, `rejected`).
-3. **`places`** : Lieux et POIs (restaurants, bars, activités, nature) stockés avec coordonnées PostGIS `GEOGRAPHY(POINT, 4326)`.
+3. **`places`** : Lieux Crazer / OSM (restaurants, bars, activités, nature) stockés avec coordonnées PostGIS `GEOGRAPHY(POINT, 4326)`, et lieux Google réduits à leur **place ID** (`source = 'google'`, `source_id`, `source_id_refreshed_at` ; nom, position et catégorie `NULL`). Écriture des lieux Google : RPC `ensure_google_place(p_google_place_id)`. `search_places` ne renvoie que les lieux Crazer / OSM. Règle complète : `docs/SUPABASE.md` › « Lieux Google ».
 4. **`outings`** : Sorties organisées entre amis (`draft`, `planned`, `ongoing`, `done`, `cancelled`).
 5. **`outing_participants`** : Participants invités/inscrits aux sorties (`invited`, `accepted`, `declined`, `maybe`).
 6. **`planned_outings`** : Étapes planifiées au sein d'une sortie, liées à des lieux et triées par heure.
@@ -64,6 +65,14 @@ Les données de test sont découpées de manière modulaire dans le dossier `sup
 9. **`outing_answers`**: guided answers (step 4), one row per member and outing (`UNIQUE (outing_id, user_id)`) with typed columns; which columns are used depends on `outings.outing_type`.
 10. **`outing_activities`** / **`outing_activity_votes`**: activity proposals and their votes (step 5, see below).
 11. **`planned_outings.activity_id`**: links a step to the retained activity it comes from (step 6, planning of the day, see below).
+
+### Place contributions (roadmap phase 2, `place_contributions`)
+
+- **`place_photos`** / **`place_photo_reports`**: photos added by users, files in the private bucket `place-photos` (`<place_id>/<photo_id>.jpg` + `_thumb.jpg`), registered by `add_place_photo` (10 / user / day, counted in the append-only `place_photo_upload_log` so deletions do not give uploads back; 20 visible / place), hidden at the 3rd report (`report_place_photo`, visible places only), deleted by their uploader (`delete_place_photo`).
+- **`place_hours_proposals`** / **`place_hours_votes`**: weekly opening hours (`periods` JSONB checked by `is_valid_opening_periods`), `propose_place_hours`, `vote_place_hours` → `pending` / `confirmed` / `rejected`.
+- **`place_reviews`**: one review per user and place (1–5, comment ≤ 500).
+- **`get_place_contribution_summaries(place_ids)`**: photo count, review count, average rating, confirmed hours (completeness score).
+- Tests: `tests/database/place_contributions.test.sql`.
 
 ### Outing type and guided questions (step 4)
 

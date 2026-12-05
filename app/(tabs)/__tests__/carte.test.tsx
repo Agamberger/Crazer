@@ -1,8 +1,9 @@
 import React from 'react';
-import { render, waitFor, fireEvent } from '@testing-library/react-native';
+import { act, render, waitFor, fireEvent } from '@testing-library/react-native';
 import { useRouter } from 'expo-router';
 import CarteScreen from '../carte';
 import { PlaceItem, useMapStore } from '@/features/carte';
+import { SHEET_RISE_DURATION_MS } from '@/features/carte/hooks/useSheetRiseAnimation';
 import { ensurePlaceExists } from '@/features/carte/services/placeService';
 import { useOutingsStore } from '@/features/outings';
 import { OutingRow } from '@/shared/types';
@@ -33,6 +34,10 @@ const mockTargetOuting: OutingRow = {
 };
 
 describe('CarteScreen', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   beforeEach(() => {
     useMapStore.setState({
       targetOutingId: null,
@@ -90,10 +95,12 @@ describe('CarteScreen', () => {
 
     test('enregistre le lieu puis ouvre l’assistant de création autour de lui', async () => {
       (ensurePlaceExists as jest.Mock).mockResolvedValueOnce('place-uuid-1');
-      const { getByTestId } = render(<CarteScreen />);
+      const { getByTestId, findByTestId } = render(<CarteScreen />);
+
+      fireEvent.press(getByTestId('place-peek-open'));
 
       fireEvent.press(getByTestId('add-to-outing-button'));
-      fireEvent.press(getByTestId('btn-create-outing-empty'));
+      fireEvent.press(await findByTestId('btn-create-outing-empty'));
 
       await waitFor(() => {
         expect(useRouter().push).toHaveBeenCalledWith({
@@ -106,13 +113,82 @@ describe('CarteScreen', () => {
 
     test('reste sur la carte et affiche l’erreur si le lieu ne peut pas être enregistré', async () => {
       (ensurePlaceExists as jest.Mock).mockRejectedValueOnce(new Error('RLS'));
-      const { getByTestId } = render(<CarteScreen />);
+      const { getByTestId, findByTestId } = render(<CarteScreen />);
+
+      fireEvent.press(getByTestId('place-peek-open'));
 
       fireEvent.press(getByTestId('add-to-outing-button'));
-      fireEvent.press(getByTestId('btn-create-outing-empty'));
+      fireEvent.press(await findByTestId('btn-create-outing-empty'));
 
       await waitFor(() => expect(getByTestId('error-create-outing')).toBeTruthy());
       expect(useRouter().push).not.toHaveBeenCalled();
     });
+  });
+
+  test('un lieu Google sélectionné : aucune donnée Google sur la carte, fiche plein écran à part', async () => {
+    process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY = '';
+    useMapStore.setState({
+      places: [
+        {
+          id: 'google-ChIJ1',
+          googlePlaceId: 'ChIJ1',
+          title: 'Tour Eiffel',
+          category: 'culture',
+          latitude: 48.85,
+          longitude: 2.29,
+          address: 'Champ de Mars',
+          rating: 4.7,
+          reviewsCount: 10,
+        },
+      ],
+      selectedPlaceId: 'google-ChIJ1',
+    });
+
+    const { findByTestId, getByTestId, queryByTestId, queryByText, getByText } = render(
+      <CarteScreen />,
+    );
+
+    expect(await findByTestId('place-peek-card')).toBeTruthy();
+    expect(getByText('📍 Lieu choisi')).toBeTruthy();
+    expect(queryByText('Tour Eiffel')).toBeNull();
+    expect(queryByTestId('google-place-sheet')).toBeNull();
+
+    fireEvent.press(getByTestId('place-peek-open'));
+    expect(await findByTestId('google-place-sheet')).toBeTruthy();
+    expect(queryByTestId('place-sheet')).toBeNull();
+  });
+
+  test('un lieu Crazer sélectionné : aperçu sur la carte, puis fiche plein écran', async () => {
+    jest.useFakeTimers();
+    useMapStore.setState({
+      places: [
+        {
+          id: 'uuid-1',
+          title: 'Le Burger Gourmet',
+          category: 'resto',
+          latitude: 48.86,
+          longitude: 2.33,
+          address: '15 rue de la Paix',
+          rating: 4.2,
+          reviewsCount: 10,
+        },
+      ],
+      selectedPlaceId: 'uuid-1',
+    });
+    const { findByTestId, getByTestId, queryByTestId, getByLabelText } = render(<CarteScreen />);
+
+    expect(await findByTestId('place-peek-card')).toBeTruthy();
+    expect(queryByTestId('place-sheet')).toBeNull();
+
+    fireEvent.press(getByTestId('place-peek-open'));
+    expect(await findByTestId('place-sheet')).toBeTruthy();
+    expect(getByTestId('bookmark-button')).toBeTruthy();
+
+    fireEvent.press(getByLabelText('Revenir à la carte'));
+    act(() => {
+      jest.advanceTimersByTime(SHEET_RISE_DURATION_MS + 100);
+    });
+    expect(queryByTestId('place-sheet')).toBeNull();
+    expect(getByTestId('place-peek-card')).toBeTruthy();
   });
 });

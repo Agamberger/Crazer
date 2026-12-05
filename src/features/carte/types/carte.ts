@@ -1,9 +1,15 @@
-import { Place, PlaceCategory, PlaceSource, CreatePlaceDto, PlaceSearchResult } from '@/shared/types';
-import { toDisplayImageUrl, toStorableImageRef } from '../utils/googlePhotos';
+import {
+  Place,
+  PlaceCategory,
+  PlaceSource,
+  CreatePlaceDto,
+  PlaceSearchResult,
+} from '@/shared/types';
 
 export type PlaceCategoryFilter = 'all' | 'resto' | 'bar' | 'activite' | 'nature' | 'culture';
 
-export type MapStyleMode = 'dark' | 'voyager' | 'outdoor';
+/** Basemap style, named after its OpenFreeMap style. */
+export type MapStyleMode = 'dark' | 'liberty' | 'positron';
 
 export interface MapRegion {
   latitude: number;
@@ -16,6 +22,9 @@ export interface MapCategoryFilter {
   label: string;
   iconName: string;
 }
+
+/** Address shown for a place whose address is not known yet (never stored). */
+export const UNKNOWN_PLACE_ADDRESS = 'Adresse non renseignée';
 
 /**
  * Interface unifiée d'un lieu (Place) pour la carte et les interactions UI.
@@ -38,18 +47,19 @@ export interface PlaceItem {
   isOpenNow?: boolean;
   phone?: string;
   website?: string;
+  /** Google place ID when the place comes from Google (the only Google value we store). */
+  googlePlaceId?: string;
+  /** Link to the place on Google Maps (attribution target). */
+  googleMapsUri?: string;
+  /** Author of each image of `images`, same order (Google requires crediting them). */
+  imageCredits?: (string | undefined)[];
 }
 
 /**
  * Convertit une entité Place (ou PlaceSearchResult) en PlaceItem pour la carte.
  */
 export function placeToPlaceItem(place: Place | PlaceSearchResult): PlaceItem {
-  // Les références Google stockées (`google-photo:…`) sont résolues avec la clé de l'app.
-  const images: string[] = Array.isArray(place.images)
-    ? place.images
-        .map(toDisplayImageUrl)
-        .filter((url): url is string => Boolean(url))
-    : [];
+  const images: string[] = Array.isArray(place.images) ? place.images.filter(Boolean) : [];
 
   let openingHours: string[] | undefined;
   if (Array.isArray(place.opening_hours)) {
@@ -58,9 +68,11 @@ export function placeToPlaceItem(place: Place | PlaceSearchResult): PlaceItem {
     openingHours = place.opening_hours.split('\n').filter(Boolean);
   }
 
-  const category = (['resto', 'bar', 'activite', 'nature', 'culture'].includes(place.category)
-    ? place.category
-    : 'activite') as PlaceCategoryFilter;
+  const category = (
+    ['resto', 'bar', 'activite', 'nature', 'culture'].includes(place.category)
+      ? place.category
+      : 'activite'
+  ) as PlaceCategoryFilter;
 
   return {
     id: place.id,
@@ -96,7 +108,10 @@ export function parseAddressComponents(address?: string | null): {
   }
 
   const cleaned = address.trim();
-  const parts = cleaned.split(',').map((p) => p.trim()).filter(Boolean);
+  const parts = cleaned
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
 
   let street: string | null = null;
   let city: string | null = null;
@@ -143,24 +158,24 @@ export function parseAddressComponents(address?: string | null): {
 }
 
 /**
- * Convertit un PlaceItem en CreatePlaceDto enrichi au maximum avec
- * toutes les colonnes supportées par le schéma SQL `places`.
+ * Convertit un PlaceItem non Google (Crazer, OSM…) en CreatePlaceDto pour la table `places`.
+ *
+ * @throws Error pour un lieu Google : seul son place ID peut être stocké (`ensureGooglePlace`)
  */
-export function placeItemToCreatePlaceDto(
-  place: PlaceItem,
-  createdBy?: string,
-): CreatePlaceDto {
-  const { street, city, postcode, country_code } = parseAddressComponents(place.address);
+export function placeItemToCreatePlaceDto(place: PlaceItem, createdBy?: string): CreatePlaceDto {
+  const address = place.address === UNKNOWN_PLACE_ADDRESS ? null : place.address || null;
+  const { street, city, postcode, country_code } = parseAddressComponents(address);
 
   // Déterminer la source et le source_id externe
   let source: PlaceSource = 'custom';
   let source_id: string | null = null;
 
+  if (place.googlePlaceId || place.id.startsWith('google-')) {
+    throw new Error('A Google place is saved by its place ID only (ensureGooglePlace).');
+  }
+
   if (place.id) {
-    if (place.id.startsWith('google-')) {
-      source = 'google';
-      source_id = place.id.replace(/^google-/, '');
-    } else if (place.id.startsWith('osm-')) {
+    if (place.id.startsWith('osm-')) {
       source = 'osm';
       source_id = place.id.replace(/^osm-/, '');
     } else if (place.id.startsWith('fsq-')) {
@@ -181,24 +196,18 @@ export function placeItemToCreatePlaceDto(
   const category: PlaceCategory =
     place.category === 'all'
       ? 'autre'
-      : (['resto', 'bar', 'activite', 'nature', 'culture'].includes(place.category)
-          ? (place.category as PlaceCategory)
-          : 'autre');
+      : ['resto', 'bar', 'activite', 'nature', 'culture'].includes(place.category)
+        ? (place.category as PlaceCategory)
+        : 'autre';
 
-  // Jamais de clé API en base : les photos Google deviennent des références.
-  const images = (
-    place.images && place.images.length > 0
-      ? place.images
-      : place.imageUrl
-      ? [place.imageUrl]
-      : []
-  ).map(toStorableImageRef);
+  const images =
+    place.images && place.images.length > 0 ? place.images : place.imageUrl ? [place.imageUrl] : [];
 
   const openingHoursStr = Array.isArray(place.openingHours)
     ? place.openingHours.join('\n')
     : typeof place.openingHours === 'string'
-    ? place.openingHours
-    : null;
+      ? place.openingHours
+      : null;
 
   const tags: string[] = [];
   if (place.category && place.category !== 'all') {
@@ -224,7 +233,7 @@ export function placeItemToCreatePlaceDto(
     category,
     latitude: place.latitude,
     longitude: place.longitude,
-    address: place.address || null,
+    address,
     street,
     city,
     postcode,
