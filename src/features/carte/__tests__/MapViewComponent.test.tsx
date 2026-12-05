@@ -43,7 +43,7 @@ describe('MapViewComponent', () => {
       <MapViewComponent places={mockPlaces} onSelectPlace={jest.fn()} />,
     );
 
-    expect(getByTestId('maplibre-map-view').props.styleURL).toBe(
+    expect(getByTestId('maplibre-map-view').props.mapStyle).toBe(
       'https://tiles.openfreemap.org/styles/positron',
     );
     useMapStore.getState().setMapStyleMode('dark');

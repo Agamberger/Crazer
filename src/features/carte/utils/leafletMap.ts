@@ -1,6 +1,7 @@
 import { DEFAULT_THEME_NAME, THEMES, ThemeColors, withAlpha } from '@/shared/theme';
-import { MAP_ATTRIBUTION_HTML, MAP_STYLE_URLS } from '../constants';
-import { MapRegion, MapStyleMode, PlaceItem } from '../types/carte';
+import { MAP_ATTRIBUTION_HTML } from '../constants';
+import { MapRegion, PlaceItem } from '../types/carte';
+import { MapStyleSource } from './themedMapStyle';
 import {
   LEAFLET_POIS_MESSAGE,
   MAX_TILE_POIS_READ,
@@ -126,15 +127,21 @@ export const leafletMapColors = (colors: ThemeColors): LeafletMapColors => ({
 
 const DEFAULT_MAP_COLORS = leafletMapColors(THEMES[DEFAULT_THEME_NAME].colors);
 
-/** Document HTML complet de la carte Leaflet. */
+/**
+ * Complete HTML document of the Leaflet map.
+ * @param style the basemap style: an OpenFreeMap URL or a style document (theme colors).
+ * @param state places, selection, center and user position drawn first.
+ * @param colors theme colors of the pins, labels and attribution.
+ * @returns the HTML page.
+ */
 export const buildLeafletHtml = (
-  mode: MapStyleMode,
+  style: MapStyleSource,
   state: LeafletMapState,
   colors: LeafletMapColors = DEFAULT_MAP_COLORS,
 ): string => {
   const { center } = state;
   const basemapOptions = {
-    style: MAP_STYLE_URLS[mode],
+    style,
     attributionControl: { customAttribution: MAP_ATTRIBUTION_HTML },
   };
 

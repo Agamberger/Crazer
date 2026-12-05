@@ -1,5 +1,5 @@
 import type { BadgeTone } from '@/shared/components/Badge';
-import { MapStyleMode } from './types/carte';
+import { BasemapStyleName, MapStyleMode } from './types/carte';
 
 export interface PlaceCategoryLabel {
   name: string;
@@ -23,12 +23,18 @@ export const getPlaceCategoryLabel = (category: string): PlaceCategoryLabel =>
 /** Base URL of the OpenFreeMap vector styles (free OSM tiles, no API key, provided as-is). */
 export const OPENFREEMAP_STYLES_BASE_URL = 'https://tiles.openfreemap.org/styles';
 
-/** MapLibre style URL of each map style mode (native MapLibre and web vector map). */
-export const MAP_STYLE_URLS: Record<MapStyleMode, string> = {
+/** MapLibre style URL of each OpenFreeMap style (native MapLibre and web vector map). */
+export const MAP_STYLE_URLS: Record<BasemapStyleName, string> = {
   dark: `${OPENFREEMAP_STYLES_BASE_URL}/dark`,
   liberty: `${OPENFREEMAP_STYLES_BASE_URL}/liberty`,
   positron: `${OPENFREEMAP_STYLES_BASE_URL}/positron`,
 };
+
+/** OpenFreeMap style recolored by the `theme` map style: plain, with few colors to replace. */
+export const THEMED_MAP_BASE_STYLE: BasemapStyleName = 'positron';
+
+/** Map style the app opens with: the colors of the app theme. */
+export const DEFAULT_MAP_STYLE_MODE: MapStyleMode = 'theme';
 
 /** Attribution required by OpenFreeMap, OpenMapTiles and OpenStreetMap (HTML, web map). */
 export const MAP_ATTRIBUTION_HTML =

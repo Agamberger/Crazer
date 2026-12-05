@@ -45,7 +45,7 @@ const renderNative = (onTilePlaces: jest.Mock) =>
   render(
     <View>
       <NativeMapLibreView
-        styleURL="https://tiles.openfreemap.org/styles/dark"
+        mapStyle="https://tiles.openfreemap.org/styles/dark"
         center={{ latitude: 43.6, longitude: 1.44, zoomLevel: 15 }}
         userLocation={null}
         places={[]}
@@ -81,7 +81,7 @@ describe('NativeMapLibreView — tile places', () => {
     const onZoomChange = jest.fn();
     render(
       <NativeMapLibreView
-        styleURL="https://tiles.openfreemap.org/styles/dark"
+        mapStyle="https://tiles.openfreemap.org/styles/dark"
         center={{ latitude: 43.6, longitude: 1.44, zoomLevel: 15 }}
         userLocation={null}
         places={[]}

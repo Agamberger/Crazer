@@ -3,14 +3,14 @@ import { render } from '@testing-library/react-native';
 import { MapViewComponent } from '../components/MapViewComponent';
 import { MAP_ATTRIBUTION_HTML, MAP_STYLE_URLS } from '../constants';
 import { useMapStore } from '../store/useMapStore';
-import { MapStyleMode } from '../types/carte';
+import { BasemapStyleName } from '../types/carte';
 
 // Simulates Expo Go: the native MapLibre module is unavailable, the component falls back to Leaflet.
 jest.mock('@maplibre/maplibre-react-native', () => {
   throw new Error('Module natif indisponible');
 });
 
-const MODES: MapStyleMode[] = ['dark', 'liberty', 'positron'];
+const MODES: BasemapStyleName[] = ['dark', 'liberty', 'positron'];
 
 describe('MAP_STYLE_URLS', () => {
   test.each(MODES)('pointe le style %s vers OpenFreeMap', (mode) => {
@@ -31,7 +31,7 @@ describe('MAP_STYLE_URLS', () => {
 
 /** The Leaflet fallback (Expo Go / web) draws the same OpenFreeMap vector style as native. */
 describe('MapViewComponent — fond de carte Leaflet', () => {
-  const renderHtml = (mode: MapStyleMode): string => {
+  const renderHtml = (mode: BasemapStyleName): string => {
     useMapStore.getState().setMapStyleMode(mode);
     const { getByTestId } = render(<MapViewComponent places={[]} onSelectPlace={jest.fn()} />);
     return (getByTestId('leaflet-webview-map').props.source as { html: string }).html;

@@ -5,7 +5,9 @@ import {
   parseLeafletSelection,
   serializeForScript,
 } from '../utils/leafletMap';
+import { MAP_STYLE_URLS } from '../constants';
 import { PlaceItem } from '../types/carte';
+import { BASE_MAP_STYLE } from '../__fixtures__/baseMapStyle';
 
 const maliciousPlace: PlaceItem = {
   id: 'evil',
@@ -41,21 +43,32 @@ describe('serializeForScript', () => {
 });
 
 describe('buildLeafletHtml', () => {
+  test('draws an OpenFreeMap style from its URL', () => {
+    expect(buildLeafletHtml(MAP_STYLE_URLS.dark, state)).toContain(
+      `"style":${JSON.stringify(MAP_STYLE_URLS.dark)}`,
+    );
+  });
+
+  test('draws a style document built by the app (theme colors)', () => {
+    const html = buildLeafletHtml(BASE_MAP_STYLE, state);
+    expect(html).toContain(`"style":${serializeForScript(BASE_MAP_STYLE)}`);
+  });
+
   test("n'injecte pas de balise <script> venant du nom d'un lieu", () => {
-    const html = buildLeafletHtml('dark', state);
+    const html = buildLeafletHtml(MAP_STYLE_URLS.dark, state);
     expect(html).not.toContain('<script>window.pwned');
     // Only the template tags exist: leaflet.js, maplibre-gl.js, the binding and the inline script.
     expect(html.match(/<\/script>/g)).toHaveLength(4);
   });
 
   test("relaie les clics vers la page parente quand il n'y a pas de WebView native (web)", () => {
-    const html = buildLeafletHtml('liberty', state);
+    const html = buildLeafletHtml(MAP_STYLE_URLS.liberty, state);
     expect(html).toContain('window.ReactNativeWebView');
     expect(html).toContain('window.parent.postMessage');
   });
 
   test('accepte les mises à jour envoyées par la page parente (web)', () => {
-    const html = buildLeafletHtml('liberty', state);
+    const html = buildLeafletHtml(MAP_STYLE_URLS.liberty, state);
     expect(html).toContain("addEventListener('message'");
     expect(html).toContain('UPDATE_MAP');
   });

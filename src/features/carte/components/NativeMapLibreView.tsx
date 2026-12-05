@@ -13,6 +13,7 @@ import {
   TilePoi,
   tilePoisToPlaces,
 } from '../utils/tilePois';
+import { MapStyleSource } from '../utils/themedMapStyle';
 import { NativePlaceMarker } from './NativePlaceMarker';
 import { UserLocationMarker } from './UserLocationMarker';
 
@@ -28,7 +29,8 @@ interface TilePoisMapRef {
 }
 
 export interface NativeMapLibreViewProps {
-  styleURL: string;
+  /** Style URL, or style document (theme colors). */
+  mapStyle: MapStyleSource;
   center: MapRegion;
   userLocation: { latitude: number; longitude: number } | null;
   places: PlaceItem[];
@@ -46,7 +48,7 @@ export interface NativeMapLibreViewProps {
  * Pins show from the neighbourhood zoom (the selected one always) and fade in and out.
  */
 export const NativeMapLibreView: React.FC<NativeMapLibreViewProps> = ({
-  styleURL,
+  mapStyle,
   center,
   userLocation,
   places,
@@ -101,8 +103,7 @@ export const NativeMapLibreView: React.FC<NativeMapLibreViewProps> = ({
     <MapLibreMap
       ref={mapRef}
       style={styles.map}
-      mapStyle={styleURL}
-      styleURL={styleURL}
+      mapStyle={mapStyle}
       logo={false}
       logoEnabled={false}
       attribution={true}

@@ -85,15 +85,29 @@ Small pins (26 px on the web, 28 px on native, category emoji) with the **place 
 ## 🗺️ Basemap tiles (OpenFreeMap)
 
 - **Provider**: [OpenFreeMap](https://openfreemap.org) — free OpenStreetMap vector tiles for MapLibre, **no API key, no usage limit, no registration**, open source. It replaced CARTO, whose free tier needs an API key, stops at 1M tile requests/month for commercial use and can be suspended at any time.
-- **Styles**: `MAP_STYLE_URLS` (`constants.ts`, `Record<MapStyleMode, string>`) is the single source of the style URLs, shared by native MapLibre (`NativeMapLibreView`) and the Leaflet fallback (`utils/leafletMap.ts`):
+- **Styles**: `MAP_STYLE_URLS` (`constants.ts`, `Record<BasemapStyleName, string>`) is the single source of the OpenFreeMap style URLs. `useMapStyle(mode)` (`hooks/useMapStyle.ts`) turns the picked `MapStyleMode` into the `MapStyleSource` (a URL or a style document) drawn by native MapLibre (`NativeMapLibreView`, `mapStyle` prop) and the Leaflet fallback (`buildLeafletHtml`):
 
-  | `MapStyleMode`   | OpenFreeMap style                               | UI label |
-  | :--------------- | :---------------------------------------------- | :------- |
-  | `dark` (default) | `https://tiles.openfreemap.org/styles/dark`     | Sombre   |
-  | `liberty`        | `https://tiles.openfreemap.org/styles/liberty`  | Coloré   |
-  | `positron`       | `https://tiles.openfreemap.org/styles/positron` | Clair    |
+  | `MapStyleMode`    | Style                                           | UI label |
+  | :---------------- | :---------------------------------------------- | :------- |
+  | `theme` (default) | `positron`, recolored with the active app theme | Thème    |
+  | `dark`            | `https://tiles.openfreemap.org/styles/dark`     | Sombre   |
+  | `liberty`         | `https://tiles.openfreemap.org/styles/liberty`  | Coloré   |
+  | `positron`        | `https://tiles.openfreemap.org/styles/positron` | Clair    |
 
   Other available styles: `bright`, `fiord`.
+
+- **Theme-colored map** (`theme` style): `loadMapStyle` (`services/mapStyleService.ts`) downloads the `positron` style document once per session (validated by `isMapStyleDocument`, failures are not cached). `themeMapStyle(base, palette)` (`utils/themedMapStyle.ts`) recolors its layers by role, matched on the layer id:
+
+  | Role                          | Color                                                               |
+  | :---------------------------- | :------------------------------------------------------------------ |
+  | Land (background)             | `palette.background`                                                |
+  | Water, parks / woods          | blue / green tints (`MAP_NATURE_TINTS`) blended into the background |
+  | Residential areas, buildings  | `surfaceAlt` blended into the background, outlines `line`           |
+  | Roads (minor / major, casing) | `surface` / `surfaceAlt` (dark) or `surface` (light), casing `line` |
+  | Railways, boundaries          | `line`, `textMuted`                                                 |
+  | Place names, road names       | `text`, `textMuted`, with a halo of the background                  |
+
+  Layers with no role (road shields…) keep their colors. Until the base style is downloaded, or if it cannot be, the map uses the plain OpenFreeMap style of the theme's brightness (`dark` or `positron`). Picking another app theme redraws the map in its colors. Unit tests never download the style: `jest.setup.js` stubs `mapStyleService` (its own tests and `useMapStyle`'s use the real module).
 
 - **Attribution (required)**: « © OpenFreeMap © OpenMapTiles Data from OpenStreetMap ». On web / Expo Go it is passed explicitly to the Leaflet attribution control (`MAP_ATTRIBUTION_HTML`); on native, MapLibre's attribution control (`attributionEnabled`) shows the attribution declared by the style's tile source. Never hide either control.
 - **Terms**: the public instance is provided **as-is, without SLA**; the data is © OpenStreetMap contributors (ODbL). See the [terms of use](https://openfreemap.org/tos/) and the [quick start](https://openfreemap.org/quick_start/).

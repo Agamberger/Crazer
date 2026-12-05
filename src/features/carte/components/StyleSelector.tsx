@@ -5,6 +5,7 @@ import { MapStyleMode } from '../types/carte';
 import { useMapStore } from '../store/useMapStore';
 
 const MAP_STYLES: { id: MapStyleMode; label: string; icon: string }[] = [
+  { id: 'theme', label: 'Thème', icon: '🎨' },
   { id: 'dark', label: 'Sombre', icon: '🌙' },
   { id: 'liberty', label: 'Coloré', icon: '☀️' },
   { id: 'positron', label: 'Clair', icon: '🧭' },

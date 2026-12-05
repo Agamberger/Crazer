@@ -3,7 +3,7 @@ import { Platform, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { makeStyles, useTheme } from '@/shared/theme';
 import { PlaceItem } from '../types/carte';
-import { MAP_STYLE_URLS } from '../constants';
+import { useMapStyle } from '../hooks/useMapStyle';
 import { useMapStore } from '../store/useMapStore';
 import {
   buildLeafletHtml,
@@ -57,7 +57,7 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
   const centerVersion = useMapStore((state) => state.centerVersion);
   const userLocation = useMapStore((state) => state.userLocation);
 
-  const styleURL = MAP_STYLE_URLS[mapStyleMode];
+  const mapStyle = useMapStyle(mapStyleMode);
 
   const webViewRef = React.useRef<React.ComponentRef<typeof WebView>>(null);
 
@@ -80,9 +80,9 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
   // injectJavaScript.
   const leafletHtmlSource = React.useMemo(
     () => ({
-      html: buildLeafletHtml(mapStyleMode, leafletStateRef.current, leafletMapColors(colors)),
+      html: buildLeafletHtml(mapStyle, leafletStateRef.current, leafletMapColors(colors)),
     }),
-    [mapStyleMode, colors],
+    [mapStyle, colors],
   );
 
   const selectPlaceById = (id: string) => {
@@ -118,7 +118,7 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
     return (
       <View style={styles.container} testID="map-view-container">
         <LeafletWebFrame
-          mapStyleMode={mapStyleMode}
+          mapStyle={mapStyle}
           state={leafletState}
           onSelectPlaceId={selectPlaceById}
           onRegionChange={handleRegionChange}
@@ -133,7 +133,7 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
     return (
       <View style={styles.container} testID="map-view-container">
         <NativeMapLibreView
-          styleURL={styleURL}
+          mapStyle={mapStyle}
           center={centerRegion}
           userLocation={userLocation}
           places={activePlaces}

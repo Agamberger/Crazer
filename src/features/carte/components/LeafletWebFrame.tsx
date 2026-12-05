@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTheme } from '@/shared/theme';
-import { MapStyleMode, PlaceItem } from '../types/carte';
+import { PlaceItem } from '../types/carte';
 import {
   buildLeafletHtml,
   leafletMapColors,
@@ -11,9 +11,10 @@ import {
   parseLeafletSelection,
 } from '../utils/leafletMap';
 import { parseLeafletPois, tilePoisToPlaces } from '../utils/tilePois';
+import { MapStyleSource } from '../utils/themedMapStyle';
 
 export interface LeafletWebFrameProps {
-  mapStyleMode: MapStyleMode;
+  mapStyle: MapStyleSource;
   state: LeafletMapState;
   onSelectPlaceId: (id: string) => void;
   onRegionChange?: (area: MapVisibleArea) => void;
@@ -29,7 +30,7 @@ const FRAME_STYLE = { border: 0, display: 'block', height: '100%', width: '100%'
  * sont mis à jour par `postMessage`.
  */
 export const LeafletWebFrame: React.FC<LeafletWebFrameProps> = ({
-  mapStyleMode,
+  mapStyle,
   state,
   onSelectPlaceId,
   onRegionChange,
@@ -48,8 +49,8 @@ export const LeafletWebFrame: React.FC<LeafletWebFrameProps> = ({
   // L'état initial est lu au moment du (re)chargement ; ensuite tout passe par postMessage.
   const { colors } = useTheme();
   const html = useMemo(
-    () => buildLeafletHtml(mapStyleMode, stateRef.current, leafletMapColors(colors)),
-    [mapStyleMode, colors],
+    () => buildLeafletHtml(mapStyle, stateRef.current, leafletMapColors(colors)),
+    [mapStyle, colors],
   );
 
   const pushState = useCallback(() => {

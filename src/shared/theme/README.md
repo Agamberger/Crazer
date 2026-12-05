@@ -87,14 +87,17 @@ that no longer exists falls back to `DEFAULT_THEME_NAME` (`night`). Every compon
 (`AppearanceSection` / `ThemePicker` in `src/features/profil`).
 
 The root layout follows the theme for the status bar style (`scheme`), the navigators'
-background and the native root background (`expo-system-ui`).
+background and the native root background (`expo-system-ui`). The map's default `Thème` style
+redraws the basemap in the palette's colors (see `src/features/carte/README.md`, « Theme-colored
+map »).
 
 ## Adding a theme
 
 1. Copy `palettes/night.ts` to `palettes/<name>.ts` and set its colors, `label` and `scheme`.
 2. Register it in `PALETTES` in `palettes/index.ts` (the order is the picker's order).
 3. Run `npm test`: `__tests__/createTheme.test.ts` checks that every role is a valid color and
-   that text, accents and status colors keep a WCAG AA contrast on the new backgrounds.
+   that text, accents and status colors keep a WCAG AA contrast on the new backgrounds;
+   `src/features/carte/__tests__/themedMapStyle.test.ts` checks that map place names stay readable.
 
 ## Tests
 
