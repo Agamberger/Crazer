@@ -118,6 +118,40 @@ describe('OutingHub', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('l’organisateur supprime la sortie après confirmation, quel que soit son statut', async () => {
+    const deleteOuting = jest.fn().mockResolvedValue(true);
+    useOutingsStore.setState({ outings: [{ ...OUTING, status: 'cancelled' }], deleteOuting });
+    const { getByTestId, queryByTestId } = renderHub();
+    expect(queryByTestId('confirm-delete-outing-confirm')).toBeNull();
+
+    fireEvent.press(getByTestId('btn-hub-delete'));
+    expect(deleteOuting).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.press(getByTestId('confirm-delete-outing-confirm'));
+    });
+
+    expect(deleteOuting).toHaveBeenCalledWith('o1');
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('garde la sortie ouverte si la suppression échoue', async () => {
+    const deleteOuting = jest.fn().mockResolvedValue(false);
+    useOutingsStore.setState({ deleteOuting });
+    const { getByTestId } = renderHub();
+    fireEvent.press(getByTestId('btn-hub-delete'));
+    await act(async () => {
+      fireEvent.press(getByTestId('confirm-delete-outing-confirm'));
+    });
+    expect(deleteOuting).toHaveBeenCalledWith('o1');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('un membre non organisateur ne voit pas le bouton de suppression', () => {
+    mockUserId = 'bob';
+    const { queryByTestId } = renderHub();
+    expect(queryByTestId('btn-hub-delete')).toBeNull();
+  });
+
   it('Quand ? ouvre le panneau des jours et des dispos', async () => {
     const { getByTestId, findByTestId } = renderHub();
     await waitFor(() => expect(service.fetchMembers).toHaveBeenCalled());

@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { EmptyState, IconButton, Loader, Screen } from '@/shared/components';
+import { Button, ConfirmDialog, EmptyState, IconButton, Loader, Screen } from '@/shared/components';
+import { toast } from '@/shared/store/useToastStore';
 import { spacing } from '@/shared/theme';
 import { useOutingHub } from '../../hooks/useOutingHub';
+import { useOutingsStore } from '../../store/useOutingsStore';
 import { HubSection } from '../../types/hub';
 import { ParticipantAvatars } from '../scheduling/ParticipantAvatars';
 import { WhatPanel } from './WhatPanel';
@@ -27,7 +29,19 @@ export interface OutingHubProps {
 export const OutingHub: React.FC<OutingHubProps> = ({ outingId, onClose, onOpenPlanning }) => {
   const hub = useOutingHub(outingId);
   const [openSection, setOpenSection] = useState<HubSection | null>(null);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const deleteOuting = useOutingsStore((state) => state.deleteOuting);
   const { outing } = hub;
+
+  const confirmDelete = async () => {
+    setIsDeleting(true);
+    const deleted = await deleteOuting(outingId);
+    setIsDeleting(false);
+    setIsConfirmingDelete(false);
+    if (deleted) onClose();
+    else toast.error('Impossible de supprimer la sortie.', { title: 'Erreur' });
+  };
 
   const header = (
     <View style={styles.header}>
@@ -107,6 +121,29 @@ export const OutingHub: React.FC<OutingHubProps> = ({ outingId, onClose, onOpenP
         isOrganizer={hub.isOrganizer}
         onOpenPlanning={onOpenPlanning}
       />
+      {hub.isOrganizer ? (
+        <Button
+          title="Supprimer la sortie"
+          variant="danger"
+          leftIcon="trash-outline"
+          fullWidth
+          loading={isDeleting}
+          onPress={() => setIsConfirmingDelete(true)}
+          style={styles.deleteButton}
+          testID="btn-hub-delete"
+        />
+      ) : null}
+      <ConfirmDialog
+        visible={isConfirmingDelete}
+        title="Supprimer la sortie"
+        message={`Êtes-vous sûr de vouloir supprimer "${outing.title}" ? Cette action est définitive.`}
+        confirmLabel="Supprimer"
+        destructive
+        loading={isDeleting}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setIsConfirmingDelete(false)}
+        testID="confirm-delete-outing"
+      />
       <WhoPanel
         visible={openSection === 'who'}
         onClose={() => setOpenSection(null)}
@@ -121,6 +158,9 @@ export const OutingHub: React.FC<OutingHubProps> = ({ outingId, onClose, onOpenP
 };
 
 const styles = StyleSheet.create({
+  deleteButton: {
+    marginTop: spacing.xl,
+  },
   header: {
     flexDirection: 'row',
     paddingHorizontal: spacing.sm,
