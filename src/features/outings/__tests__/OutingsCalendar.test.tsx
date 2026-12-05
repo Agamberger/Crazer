@@ -1,0 +1,91 @@
+import React from 'react';
+import { act, fireEvent, render } from '@testing-library/react-native';
+import { OutingRow } from '@/shared/types';
+import { OutingsCalendar } from '../components/OutingsCalendar';
+
+const mockCalendar = jest.fn();
+jest.mock('react-native-big-calendar', () => ({
+  Calendar: (props: Record<string, unknown>) => {
+    mockCalendar(props);
+    return null;
+  },
+}));
+
+const OUTING: OutingRow = {
+  id: 'o1',
+  title: 'Bowling',
+  description: null,
+  start_date: '2026-12-05T18:00:00.000Z',
+  created_by: 'alice',
+  status: 'planned',
+  cover_image: null,
+  outing_type: 'one_day',
+  created_at: '2026-11-01T00:00:00Z',
+  updated_at: '2026-11-01T00:00:00Z',
+};
+
+const lastProps = () => mockCalendar.mock.calls[mockCalendar.mock.calls.length - 1][0];
+
+const renderCalendar = (props: Partial<React.ComponentProps<typeof OutingsCalendar>> = {}) => {
+  const utils = render(<OutingsCalendar outings={[OUTING]} onPressOuting={jest.fn()} {...props} />);
+  // The calendar waits for its container to be measured.
+  fireEvent(utils.getByTestId('outings-calendar').children[3] as never, 'layout', {
+    nativeEvent: { layout: { height: 500, width: 300, x: 0, y: 0 } },
+  });
+  return utils;
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.useFakeTimers().setSystemTime(new Date(2026, 11, 5, 12));
+});
+afterEach(() => jest.useRealTimers());
+
+describe('OutingsCalendar', () => {
+  it('affiche les sorties datées dans le mois courant, semaine commençant le lundi', () => {
+    renderCalendar();
+    const props = lastProps();
+    expect(props.mode).toBe('month');
+    expect(props.weekStartsOn).toBe(1);
+    expect(props.height).toBe(500);
+    expect(props.events).toHaveLength(1);
+    expect(props.events[0].title).toBe('Bowling');
+  });
+
+  it('change de zoom : jour, semaine, mois', () => {
+    const { getByTestId } = renderCalendar();
+    fireEvent.press(getByTestId('outings-calendar-mode-day'));
+    expect(lastProps().mode).toBe('day');
+    fireEvent.press(getByTestId('outings-calendar-mode-week'));
+    expect(lastProps().mode).toBe('week');
+    fireEvent.press(getByTestId('outings-calendar-mode-month'));
+    expect(lastProps().mode).toBe('month');
+  });
+
+  it('navigue entre les périodes et revient à aujourd’hui', () => {
+    const { getByTestId } = renderCalendar();
+    expect(getByTestId('outings-calendar-title')).toHaveTextContent('Décembre 2026');
+    fireEvent.press(getByTestId('outings-calendar-next'));
+    expect(getByTestId('outings-calendar-title')).toHaveTextContent('Janvier 2027');
+    expect(lastProps().date.getMonth()).toBe(0);
+    fireEvent.press(getByTestId('outings-calendar-today'));
+    expect(getByTestId('outings-calendar-title')).toHaveTextContent('Décembre 2026');
+    fireEvent.press(getByTestId('outings-calendar-prev'));
+    expect(getByTestId('outings-calendar-title')).toHaveTextContent('Novembre 2026');
+  });
+
+  it('ouvre la sortie touchée', () => {
+    const onPressOuting = jest.fn();
+    renderCalendar({ onPressOuting });
+    lastProps().onPressEvent(lastProps().events[0]);
+    expect(onPressOuting).toHaveBeenCalledWith(OUTING);
+  });
+
+  it('toucher un jour du mois zoome sur ce jour', () => {
+    renderCalendar();
+    const day = new Date(2026, 11, 9);
+    act(() => lastProps().onPressDateHeader(day));
+    expect(lastProps().mode).toBe('day');
+    expect(lastProps().date).toEqual(day);
+  });
+});
