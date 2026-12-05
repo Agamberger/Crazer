@@ -21,6 +21,14 @@ jest.mock('@/features/auth', () => ({
   }),
 }));
 
+const mockCalendar = jest.fn();
+jest.mock('react-native-big-calendar', () => ({
+  Calendar: (props: Record<string, unknown>) => {
+    mockCalendar(props);
+    return null;
+  },
+}));
+
 describe('OutingsScreen (Outings Tab)', () => {
   const mockFetchOutings = jest.fn();
   const mockFetchInvitations = jest.fn();
@@ -104,6 +112,25 @@ describe('OutingsScreen (Outings Tab)', () => {
     expect(useRouter().push).toHaveBeenCalledWith({
       pathname: '/outing/[id]/join',
       params: { id: 'out-1' },
+    });
+  });
+
+  describe('vue liste / agenda', () => {
+    it('affiche la liste par défaut puis bascule sur l’agenda et inversement', () => {
+      useOutingsStore.setState({ outings: [mockOuting] });
+      const { getByTestId, queryByTestId, queryByText, getByText } = render(<OutingsScreen />);
+
+      expect(getByText('Soirée Jeux de Société')).toBeTruthy();
+      expect(queryByTestId('outings-calendar')).toBeNull();
+
+      fireEvent.press(getByTestId('outings-view-agenda'));
+      expect(getByTestId('outings-calendar')).toBeTruthy();
+      expect(queryByTestId('outings-calendar-today')).toBeTruthy();
+      expect(queryByText('A la maison') !== null).toBe(false);
+
+      fireEvent.press(getByTestId('outings-view-list'));
+      expect(queryByTestId('outings-calendar')).toBeNull();
+      expect(getByText('A la maison')).toBeTruthy();
     });
   });
 });

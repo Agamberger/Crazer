@@ -1,11 +1,19 @@
 import React, { useEffect, useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { AppText, Button, List, Screen } from '@/shared/components';
+import {
+  AppText,
+  Button,
+  List,
+  Screen,
+  SegmentedControl,
+  SegmentOption,
+} from '@/shared/components';
 import { useAuth } from '@/features/auth';
 import {
   OutingCard,
   OutingInvitation,
+  OutingsCalendar,
   PendingInvitationsSection,
   useOutingSchedulingStore,
   useOutingsStore,
@@ -15,7 +23,14 @@ import { OUTINGS_SCREEN_EDGES } from '@/features/outings/constants';
 import { useFriends, PendingFriendRequestsBanner } from '@/features/profil';
 import { spacing } from '@/shared/theme';
 
-/** Sorties tab: pending invitations and my outings; an outing opens its hub. */
+type OutingsView = 'list' | 'agenda';
+
+const VIEW_OPTIONS: ReadonlyArray<SegmentOption<OutingsView>> = [
+  { value: 'list', label: 'Liste' },
+  { value: 'agenda', label: 'Agenda' },
+];
+
+/** Sorties tab: pending invitations and my outings as a list or an agenda (day / week / month); an outing opens its hub. */
 export default function SortiesScreen() {
   const { user } = useAuth();
   const router = useRouter();
@@ -29,6 +44,7 @@ export default function SortiesScreen() {
   const { pendingRequests, fetchFriendsList, acceptFriendRequest, removeFriendship } = useFriends();
 
   const [refreshing, setRefreshing] = useState(false);
+  const [view, setView] = useState<OutingsView>('list');
 
   useEffect(() => {
     fetchOutings();
@@ -92,33 +108,59 @@ export default function SortiesScreen() {
         />
       </View>
 
-      <List
-        data={visibleOutings}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <OutingCard outing={item} onPress={() => handleOpenOuting(item.id)} />
-        )}
-        contentContainerStyle={styles.listContent}
-        loading={isLoading}
-        refreshing={refreshing}
-        onRefresh={handleRefresh}
-        empty={{
-          icon: 'calendar-outline',
-          title: 'Aucune sortie pour le moment.',
-          description: 'Crée ta première sortie en cliquant ci-dessus !',
-        }}
+      <SegmentedControl
+        options={VIEW_OPTIONS}
+        value={view}
+        onChange={setView}
+        style={styles.viewSwitch}
+        testID="outings-view"
       />
+
+      {view === 'agenda' ? (
+        <View style={styles.agenda}>
+          <OutingsCalendar
+            outings={visibleOutings}
+            onPressOuting={(outing) => handleOpenOuting(outing.id)}
+          />
+        </View>
+      ) : (
+        <List
+          data={visibleOutings}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => (
+            <OutingCard outing={item} onPress={() => handleOpenOuting(item.id)} />
+          )}
+          contentContainerStyle={styles.listContent}
+          loading={isLoading}
+          refreshing={refreshing}
+          onRefresh={handleRefresh}
+          empty={{
+            icon: 'calendar-outline',
+            title: 'Aucune sortie pour le moment.',
+            description: 'Crée ta première sortie en cliquant ci-dessus !',
+          }}
+        />
+      )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  agenda: {
+    flex: 1,
+    paddingBottom: spacing.md,
+    paddingHorizontal: spacing.md,
+  },
   createButton: {
     marginTop: spacing.sm,
   },
   headerArea: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
+  },
+  viewSwitch: {
+    marginBottom: spacing.sm,
+    marginHorizontal: spacing.md,
   },
   listContent: {
     paddingBottom: spacing.xxl,

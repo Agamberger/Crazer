@@ -29,6 +29,12 @@ Entry points:
 - Calls `create_outing_with_invites` with no day, type nor invitee (an undated `draft` outing; the organizer is an `accepted` participant).
 - From a place, the place becomes a `pending` 60 min step dated now (the trigger `outings_align_planned_outings` moves it once a date is chosen). If the step cannot be added, the outing is still created and a warning toast says so. The place must already be saved (`ensurePlaceExists`, done by the map).
 
+### Sorties tab: list / agenda (`OutingsCalendar`)
+
+- The Sorties tab has a « Liste / Agenda » switch (`SegmentedControl`). The agenda shows the user's outings (`useVisibleOutings`) on a calendar with a « Jour / Semaine / Mois » zoom (month by default), previous / next period buttons and « Aujourd’hui ».
+- Built on [`react-native-big-calendar`](https://github.com/acro5piano/react-native-big-calendar) (themed with the app palette, French, weeks start on Monday). Look: compact header (title, « Aujourd’hui », arrows), today as a filled circle, no grid lines (soft rounded tiles in the month view, barely visible hour guides in day / week), colored dots per outing in the month view (primary = planned, secondary = draft, muted = done), rounded blocks with the title (and the time in day view) in the day / week views, opened on 8:00. The pieces are in `components/OutingsCalendarParts.tsx`. Tapping an outing opens its hub; tapping a day header of the month view zooms on that day.
+- `utils/calendarUtils.ts`: `outingsToCalendarEvents` (outings without a date and cancelled ones are left out; an outing is drawn as a 2 h slot), `shiftCalendarDate`, `formatCalendarTitle`.
+
 ### Hub (`OutingHub`, `useOutingHub`)
 
 - The organizer renames the outing in place (`OutingHubTitle`, saved on blur); members see the name.
