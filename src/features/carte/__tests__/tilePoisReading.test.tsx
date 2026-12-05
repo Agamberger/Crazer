@@ -75,6 +75,30 @@ describe('NativeMapLibreView — tile places', () => {
     });
   });
 
+  it('reports the zoom of the map after a camera move', async () => {
+    mockMap.getZoom.mockResolvedValue(18);
+    mockMap.queryRenderedFeatures.mockResolvedValue([]);
+    const onZoomChange = jest.fn();
+    render(
+      <NativeMapLibreView
+        styleURL="https://tiles.openfreemap.org/styles/dark"
+        center={{ latitude: 43.6, longitude: 1.44, zoomLevel: 15 }}
+        userLocation={null}
+        places={[]}
+        selectedPlaceId={null}
+        onSelectPlace={jest.fn()}
+        onZoomChange={onZoomChange}
+      />,
+    );
+
+    await act(async () => {
+      (mockMapProps.onRegionDidChange as () => void)();
+      jest.advanceTimersByTime(400);
+    });
+
+    await waitFor(() => expect(onZoomChange).toHaveBeenCalledWith(18));
+  });
+
   it('reads the rendered tile places after a camera move', async () => {
     mockMap.getZoom.mockResolvedValue(15);
     mockMap.queryRenderedFeatures.mockResolvedValue([
