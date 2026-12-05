@@ -7,6 +7,7 @@ import {
   MapStyleError,
 } from '../services/mapStyleService';
 import { BASE_MAP_STYLE } from '../__fixtures__/baseMapStyle';
+import { MAP_STYLE_TIMEOUT_MS } from '../constants';
 
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 
@@ -14,7 +15,7 @@ const jsonResponse = (body: unknown, status = 200): Response =>
   ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response;
 
 describe('loadMapStyle', () => {
-  const fetchMock = jest.fn<Promise<Response>, [string]>();
+  const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>();
 
   beforeEach(() => {
     clearMapStyleCache();
@@ -32,7 +33,7 @@ describe('loadMapStyle', () => {
     expect(second).toBe(first);
     expect(third).toBe(first);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith(STYLE_URL);
+    expect(fetchMock).toHaveBeenCalledWith(STYLE_URL, expect.anything());
   });
 
   it('gives the downloaded style without waiting once loaded', async () => {
@@ -56,6 +57,26 @@ describe('loadMapStyle', () => {
     expect(error).toBeInstanceOf(MapStyleError);
     expect((error as MapStyleError).code).toBe(code);
     expect(getLoadedMapStyle(STYLE_URL)).toBeNull();
+  });
+
+  it('gives up on a request that never answers, then tries again', async () => {
+    jest.useFakeTimers();
+    fetchMock.mockImplementationOnce(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        }),
+    );
+    fetchMock.mockResolvedValueOnce(jsonResponse(BASE_MAP_STYLE));
+
+    const hung = loadMapStyle(STYLE_URL).catch((caught: unknown) => caught);
+    jest.advanceTimersByTime(MAP_STYLE_TIMEOUT_MS);
+    const error = await hung;
+    jest.useRealTimers();
+
+    expect(error).toBeInstanceOf(MapStyleError);
+    expect((error as MapStyleError).code).toBe('timeout');
+    await expect(loadMapStyle(STYLE_URL)).resolves.toEqual(BASE_MAP_STYLE);
   });
 
   it('tries again after a failure', async () => {

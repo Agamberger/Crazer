@@ -121,8 +121,6 @@ if (typeof global.WebSocket === 'undefined') {
   };
 }
 
-// Unit tests never download the basemap style: the themed map keeps its plain fallback style.
-// The tests of the service and of `useMapStyle` use the real module (`jest.unmock`).
 jest.mock('@/features/carte/services/mapStyleService', () => ({
   ...jest.requireActual('@/features/carte/services/mapStyleService'),
   loadMapStyle: jest.fn(() => new Promise(() => undefined)),

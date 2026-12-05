@@ -1,6 +1,9 @@
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { PALETTES, useThemeStore } from '@/shared/theme';
+import { BASE_MAP_STYLE } from '../__fixtures__/baseMapStyle';
 import { MapViewComponent } from '../components/MapViewComponent';
+import { loadMapStyle } from '../services/mapStyleService';
 import { useMapStore } from '../store/useMapStore';
 import { PlaceItem } from '../types/carte';
 
@@ -46,6 +49,21 @@ describe('MapViewComponent', () => {
     expect(getByTestId('maplibre-map-view').props.mapStyle).toBe(
       'https://tiles.openfreemap.org/styles/positron',
     );
+    useMapStore.getState().setMapStyleMode('dark');
+  });
+
+  test('dessine la carte native aux couleurs du thème en mode Thème', async () => {
+    useThemeStore.setState({ themeName: 'mint' });
+    useMapStore.getState().setMapStyleMode('theme');
+    jest.mocked(loadMapStyle).mockResolvedValueOnce(BASE_MAP_STYLE);
+    const { getByTestId } = render(<MapViewComponent places={[]} onSelectPlace={jest.fn()} />);
+
+    await waitFor(() =>
+      expect(getByTestId('maplibre-map-view').props.mapStyle.layers[0].paint).toEqual({
+        'background-color': PALETTES.mint.background,
+      }),
+    );
+    useThemeStore.setState({ themeName: 'night' });
     useMapStore.getState().setMapStyleMode('dark');
   });
 

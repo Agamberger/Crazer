@@ -6,20 +6,20 @@ import * as SystemUI from 'expo-system-ui';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastHost } from '@/shared/components/Toast';
 import { useAuthStore } from '@/features/auth';
-import { useAppFonts, useTheme } from '@/shared/theme';
+import { useAppFonts, useTheme, useThemeHydrated } from '@/shared/theme';
 
-// Keep the splash screen until the fonts are ready, so text never flashes in the system font.
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 export default function RootLayout() {
   const { colors, scheme } = useTheme();
   const { ready: fontsReady } = useAppFonts();
+  const isThemeHydrated = useThemeHydrated();
+  const isAppReady = fontsReady && isThemeHydrated;
 
   useEffect(() => {
-    if (fontsReady) SplashScreen.hideAsync().catch(() => undefined);
-  }, [fontsReady]);
+    if (isAppReady) SplashScreen.hideAsync().catch(() => undefined);
+  }, [isAppReady]);
 
-  // Native root view behind the app (visible during transitions and keyboard animations).
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.background).catch(() => undefined);
   }, [colors.background]);
@@ -35,21 +35,18 @@ export default function RootLayout() {
   }, [initializeAuth]);
 
   useEffect(() => {
-    // Navigation needs the Stack below to be mounted.
-    if (!isInitialized || !fontsReady) return;
+    if (!isInitialized || !isAppReady) return;
 
     const inAuthGroup = segments[0] === '(auth)';
 
     if (!session && !inAuthGroup) {
-      // Signed out: go to the login screen.
       router.replace('/(auth)/login');
     } else if (session && inAuthGroup) {
-      // Signed in: go to the tabs.
       router.replace('/(tabs)');
     }
-  }, [isInitialized, fontsReady, session, segments, router]);
+  }, [isInitialized, isAppReady, session, segments, router]);
 
-  if (!fontsReady) return null;
+  if (!isAppReady) return null;
 
   return (
     <SafeAreaProvider>

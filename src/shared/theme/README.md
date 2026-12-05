@@ -86,7 +86,7 @@ that no longer exists falls back to `DEFAULT_THEME_NAME` (`night`). Every compon
 `useTheme` or a `makeStyles` hook re-renders on change. Users pick a theme in the Profile tab
 (`AppearanceSection` / `ThemePicker` in `src/features/profil`).
 
-The root layout follows the theme for the status bar style (`scheme`), the navigators'
+The root layout keeps the splash screen until the saved theme is read (`useThemeHydrated`), so the app never flashes in the default theme. It follows the theme for the status bar style (`scheme`), the navigators'
 background and the native root background (`expo-system-ui`). The map's default `Thème` style
 redraws the basemap in the palette's colors (see `src/features/carte/README.md`, « Theme-colored
 map »).

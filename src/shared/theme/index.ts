@@ -7,5 +7,6 @@ export { contrastRatio, mix, withAlpha } from './colorUtils';
 export { useThemeStore, THEME_STORAGE_KEY } from './store/useThemeStore';
 export type { ThemeState } from './store/useThemeStore';
 export { useTheme, getActiveTheme } from './useTheme';
+export { useThemeHydrated } from './useThemeHydrated';
 export { makeStyles } from './makeStyles';
 export { useAppFonts } from './useAppFonts';

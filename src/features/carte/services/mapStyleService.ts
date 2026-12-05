@@ -1,7 +1,8 @@
+import { MAP_STYLE_TIMEOUT_MS } from '../constants';
 import { isMapStyleDocument, MapStyleDocument } from '../utils/themedMapStyle';
 
 /** Why a basemap style could not be loaded. */
-export type MapStyleErrorCode = 'network' | 'http' | 'invalid';
+export type MapStyleErrorCode = 'network' | 'timeout' | 'http' | 'invalid';
 
 /** A basemap style could not be downloaded or is not a MapLibre style. */
 export class MapStyleError extends Error {
@@ -20,11 +21,16 @@ const stylesByUrl = new Map<string, Promise<MapStyleDocument>>();
 const loadedStylesByUrl = new Map<string, MapStyleDocument>();
 
 const downloadMapStyle = async (url: string): Promise<MapStyleDocument> => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), MAP_STYLE_TIMEOUT_MS);
   let response: Response;
   try {
-    response = await fetch(url);
+    response = await fetch(url, { signal: controller.signal });
   } catch (error: unknown) {
+    if (controller.signal.aborted) throw new MapStyleError('timeout');
     throw new MapStyleError('network', error instanceof Error ? error.message : undefined);
+  } finally {
+    clearTimeout(timer);
   }
   if (!response.ok) throw new MapStyleError('http', String(response.status));
   const body: unknown = await response.json().catch(() => null);

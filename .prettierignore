@@ -3,3 +3,4 @@ node_modules/
 dist/
 coverage/
 package-lock.json
+src/shared/types/database.types.ts

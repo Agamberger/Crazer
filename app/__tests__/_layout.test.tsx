@@ -46,8 +46,31 @@ const mockedUseFonts = useFonts as jest.Mock;
 
 describe('RootLayout', () => {
   beforeEach(() => {
+    jest.restoreAllMocks();
     jest.clearAllMocks();
     useThemeStore.setState({ themeName: 'night' });
+  });
+
+  it('keeps the splash screen until the saved theme is read', () => {
+    mockedUseFonts.mockReturnValue([true, null]);
+    let finishHydration: () => void = () => undefined;
+    jest.spyOn(useThemeStore.persist, 'hasHydrated').mockReturnValue(false);
+    jest.spyOn(useThemeStore.persist, 'onFinishHydration').mockImplementation((listener) => {
+      finishHydration = () => listener({ themeName: 'sun', setTheme: jest.fn() });
+      return () => undefined;
+    });
+    const { toJSON, UNSAFE_getByType } = render(<RootLayout />);
+
+    expect(toJSON()).toBeNull();
+    expect(SplashScreen.hideAsync).not.toHaveBeenCalled();
+
+    act(() => {
+      useThemeStore.setState({ themeName: 'sun' });
+      finishHydration();
+    });
+
+    expect(UNSAFE_getByType('Stack' as unknown as React.ComponentType)).toBeTruthy();
+    expect(SplashScreen.hideAsync).toHaveBeenCalled();
   });
 
   it('renders nothing and keeps the splash screen while fonts load', () => {

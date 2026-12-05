@@ -24,8 +24,11 @@ export const BASE_MAP_STYLE: MapStyleDocument = {
     {
       id: 'highway_motorway_inner',
       type: 'line',
-      paint: { 'line-color': ['interpolate', ['linear'], ['zoom'], 5.8, '#ddd', 6, '#fff'] },
+      paint: {
+        'line-color': ['interpolate', ['linear'], ['zoom'], 5.8, 'hsla(0,0%,85%,0.53)', 6, '#fff'],
+      },
     },
+    { id: 'highway_major_subtle', type: 'line', paint: { 'line-color': 'hsla(0,0%,85%,0.69)' } },
     { id: 'railway_dashline', type: 'line', paint: { 'line-color': '#fafafa' } },
     { id: 'railway', type: 'line', paint: { 'line-color': '#dddddd' } },
     { id: 'boundary_2', type: 'line', paint: { 'line-color': 'hsl(0,0%,70%)' } },

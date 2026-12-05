@@ -1,4 +1,4 @@
-import { mix, Palette } from '@/shared/theme';
+import { mix, Palette, withAlpha } from '@/shared/theme';
 
 /** One layer of a MapLibre style document: only the fields the theming reads are typed. */
 export interface MapStyleLayer {
@@ -157,12 +157,46 @@ const PAINT_PREFIX_BY_TYPE: Record<string, string> = {
   symbol: 'text-',
 };
 
+const TRANSLUCENT_COLOR = /^(?:rgba|hsla)\(.*,\s*([\d.]+)\s*\)$/i;
+
+const alphaOf = (color: string): number => {
+  const match = TRANSLUCENT_COLOR.exec(color.trim());
+  return match ? Number(match[1]) : 1;
+};
+
+/** Index of the first output of a zoom expression, whose outputs then come every other item. */
+const FIRST_OUTPUT_INDEX: Record<string, number> = { interpolate: 4, step: 2 };
+
+/**
+ * Puts a theme color in place of an original paint color, keeping its transparency and, for a
+ * zoom `interpolate` / `step` expression, its stops (so roads still fade in at low zoom).
+ * @param original the color value of the base style.
+ * @param color the theme color, as `#RRGGBB`.
+ * @returns the new paint value.
+ */
+const recolorValue = (original: unknown, color: string): unknown => {
+  if (typeof original === 'string') {
+    const alpha = alphaOf(original);
+    return alpha < 1 ? withAlpha(color, alpha) : color;
+  }
+  const firstOutput =
+    Array.isArray(original) && typeof original[0] === 'string'
+      ? FIRST_OUTPUT_INDEX[original[0]]
+      : undefined;
+  if (!Array.isArray(original) || firstOutput === undefined) return color;
+  return original.map((item, index) =>
+    index >= firstOutput && (index - firstOutput) % 2 === 0 ? recolorValue(item, color) : item,
+  );
+};
+
 const recolorLayer = (layer: MapStyleLayer, colors: MapThemeColors): MapStyleLayer => {
   const rule = LAYER_COLOR_RULES.find((candidate) => candidate.matches(layer));
   const prefix = PAINT_PREFIX_BY_TYPE[layer.type];
   if (!rule || !prefix) return layer;
   const overrides = Object.fromEntries(
-    Object.entries(rule.paint(colors)).filter(([property]) => property.startsWith(prefix)),
+    Object.entries(rule.paint(colors))
+      .filter(([property]) => property.startsWith(prefix))
+      .map(([property, color]) => [property, recolorValue(layer.paint?.[property], color)]),
   );
   return { ...layer, paint: { ...layer.paint, ...overrides } };
 };

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Platform } from 'react-native';
 import { act, render } from '@testing-library/react-native';
+import { useThemeStore } from '@/shared/theme';
 import { MapViewComponent } from '../components/MapViewComponent';
 import { PlaceItem } from '../types/carte';
 
@@ -105,5 +106,26 @@ describe('MapViewComponent — fallback web', () => {
 
     expect(srcDoc()).toBe(before);
     expect(String(frameWindow.postMessage.mock.calls.at(-1)?.[0])).toContain('Chez Toulouse');
+  });
+
+  test('garde la vue de l’utilisateur quand la carte est redessinée (thème changé)', () => {
+    const { UNSAFE_root, frameWindow, send } = mountWithFrame(jest.fn());
+    const srcDoc = () =>
+      String(UNSAFE_root.findAll((node) => node.type === 'iframe')[0].props.srcDoc);
+    send(
+      frameWindow,
+      JSON.stringify({
+        type: 'REGION_CHANGE',
+        latitude: 43.6,
+        longitude: 1.44,
+        zoomLevel: 13,
+        radiusM: 3500,
+      }),
+    );
+
+    act(() => useThemeStore.getState().setTheme('candy'));
+
+    expect(srcDoc()).toContain('.setView([43.6, 1.44], 13)');
+    act(() => useThemeStore.getState().setTheme('night'));
   });
 });

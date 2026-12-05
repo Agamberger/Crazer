@@ -6,9 +6,11 @@ import {
   leafletMapColors,
   buildLeafletUpdateMessage,
   LeafletMapState,
+  LeafletReportedView,
   MapVisibleArea,
   parseLeafletRegion,
   parseLeafletSelection,
+  withReportedView,
 } from '../utils/leafletMap';
 import { parseLeafletPois, tilePoisToPlaces } from '../utils/tilePois';
 import { MapStyleSource } from '../utils/themedMapStyle';
@@ -45,11 +47,17 @@ export const LeafletWebFrame: React.FC<LeafletWebFrameProps> = ({
   onRegionRef.current = onRegionChange;
   const onTilePlacesRef = useRef(onTilePlaces);
   onTilePlacesRef.current = onTilePlaces;
+  const reportedViewRef = useRef<LeafletReportedView | null>(null);
 
   // L'état initial est lu au moment du (re)chargement ; ensuite tout passe par postMessage.
   const { colors } = useTheme();
   const html = useMemo(
-    () => buildLeafletHtml(mapStyle, stateRef.current, leafletMapColors(colors)),
+    () =>
+      buildLeafletHtml(
+        mapStyle,
+        withReportedView(stateRef.current, reportedViewRef.current),
+        leafletMapColors(colors),
+      ),
     [mapStyle, colors],
   );
 
@@ -75,6 +83,7 @@ export const LeafletWebFrame: React.FC<LeafletWebFrameProps> = ({
       }
       const area = parseLeafletRegion(event.data);
       if (area) {
+        reportedViewRef.current = { region: area, centerVersion: stateRef.current.centerVersion };
         onRegionRef.current?.(area);
         return;
       }

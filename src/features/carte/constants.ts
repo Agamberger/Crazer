@@ -33,6 +33,12 @@ export const MAP_STYLE_URLS: Record<BasemapStyleName, string> = {
 /** OpenFreeMap style recolored by the `theme` map style: plain, with few colors to replace. */
 export const THEMED_MAP_BASE_STYLE: BasemapStyleName = 'positron';
 
+/** How long the download of a basemap style may take before it is given up (ms). */
+export const MAP_STYLE_TIMEOUT_MS = 10_000;
+
+/** Delay before trying again a basemap style download that failed (ms). */
+export const MAP_STYLE_RETRY_MS = 15_000;
+
 /** Map style the app opens with: the colors of the app theme. */
 export const DEFAULT_MAP_STYLE_MODE: MapStyleMode = 'theme';
 

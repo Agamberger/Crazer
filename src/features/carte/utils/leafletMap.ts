@@ -45,6 +45,33 @@ export interface MapVisibleArea extends MapRegion {
   radiusM: number;
 }
 
+/** View last reported by a Leaflet map, and the `centerVersion` it was reported under. */
+export interface LeafletReportedView {
+  region: MapRegion;
+  centerVersion: number;
+}
+
+/**
+ * State to rebuild a Leaflet map with, so a new style or theme keeps the user's view.
+ * @param state the current map state.
+ * @param view the view the map last reported, if any.
+ * @returns the state centred on that view, unless a newer recentring was requested since.
+ */
+export const withReportedView = (
+  state: LeafletMapState,
+  view: LeafletReportedView | null,
+): LeafletMapState =>
+  view && view.centerVersion === state.centerVersion
+    ? {
+        ...state,
+        center: {
+          latitude: view.region.latitude,
+          longitude: view.region.longitude,
+          zoomLevel: view.region.zoomLevel,
+        },
+      }
+    : state;
+
 /** Zoom from which place names are written under the pins (the selected place always shows it). */
 export const MARKER_LABEL_MIN_ZOOM = 15;
 /**

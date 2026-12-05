@@ -1,4 +1,4 @@
-import { contrastRatio, PALETTES, THEME_NAMES } from '@/shared/theme';
+import { contrastRatio, PALETTES, THEME_NAMES, withAlpha } from '@/shared/theme';
 import {
   isMapStyleDocument,
   mapThemeColors,
@@ -53,10 +53,24 @@ describe('themeMapStyle', () => {
     });
     expect(layer(themed, 'highway_minor').paint?.['line-color']).toBe(colors.road);
     expect(layer(themed, 'highway_major_casing').paint?.['line-color']).toBe(colors.roadCasing);
-    expect(layer(themed, 'highway_motorway_inner').paint?.['line-color']).toBe(colors.roadMajor);
     expect(layer(themed, 'railway').paint?.['line-color']).toBe(colors.railway);
     expect(layer(themed, 'railway_dashline').paint?.['line-color']).toBe(colors.land);
     expect(layer(themed, 'boundary_2').paint?.['line-color']).toBe(colors.boundary);
+  });
+
+  it('keeps the zoom fade and the transparency of the base colors', () => {
+    expect(layer(themed, 'highway_motorway_inner').paint?.['line-color']).toEqual([
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      5.8,
+      withAlpha(colors.roadMajor, 0.53),
+      6,
+      colors.roadMajor,
+    ]);
+    expect(layer(themed, 'highway_major_subtle').paint?.['line-color']).toBe(
+      withAlpha(colors.roadMajor, 0.69),
+    );
   });
 
   it('colors labels with the text colors over a halo of the background', () => {

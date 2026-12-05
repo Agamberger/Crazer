@@ -10,9 +10,11 @@ import {
   leafletMapColors,
   buildLeafletUpdateScript,
   LeafletMapState,
+  LeafletReportedView,
   MapVisibleArea,
   parseLeafletRegion,
   parseLeafletSelection,
+  withReportedView,
 } from '../utils/leafletMap';
 import { isMapLibreAvailable } from '../utils/mapLibreModule';
 import { parseLeafletPois, tilePoisToPlaces } from '../utils/tilePois';
@@ -73,6 +75,7 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
   );
   const leafletStateRef = React.useRef(leafletState);
   leafletStateRef.current = leafletState;
+  const reportedViewRef = React.useRef<LeafletReportedView | null>(null);
 
   // Fallback Leaflet + OpenFreeMap vector tiles (Expo Go via WebView, web via iframe).
   // The HTML is only rebuilt when the map style or the app theme changes: otherwise each new
@@ -80,7 +83,11 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
   // injectJavaScript.
   const leafletHtmlSource = React.useMemo(
     () => ({
-      html: buildLeafletHtml(mapStyle, leafletStateRef.current, leafletMapColors(colors)),
+      html: buildLeafletHtml(
+        mapStyle,
+        withReportedView(leafletStateRef.current, reportedViewRef.current),
+        leafletMapColors(colors),
+      ),
     }),
     [mapStyle, colors],
   );
@@ -106,6 +113,7 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
     }
     const area = parseLeafletRegion(event.nativeEvent.data);
     if (area) {
+      reportedViewRef.current = { region: area, centerVersion: leafletState.centerVersion };
       handleRegionChange(area);
       return;
     }

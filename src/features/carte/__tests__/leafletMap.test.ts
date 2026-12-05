@@ -4,6 +4,7 @@ import {
   LeafletMapState,
   parseLeafletSelection,
   serializeForScript,
+  withReportedView,
 } from '../utils/leafletMap';
 import { MAP_STYLE_URLS } from '../constants';
 import { PlaceItem } from '../types/carte';
@@ -91,5 +92,23 @@ describe('parseLeafletSelection', () => {
     expect(parseLeafletSelection(JSON.stringify({ type: 'AUTRE', id: 'x' }))).toBeNull();
     expect(parseLeafletSelection(JSON.stringify({ type: 'SELECT_PLACE', id: 42 }))).toBeNull();
     expect(parseLeafletSelection({ type: 'SELECT_PLACE', id: 'objet' })).toBeNull();
+  });
+});
+
+describe('withReportedView', () => {
+  const view = { region: { latitude: 43.6, longitude: 1.44, zoomLevel: 13 }, centerVersion: 0 };
+
+  test('rebuilds the map where the user left it', () => {
+    const rebuilt = withReportedView({ ...state, centerVersion: 0 }, view);
+    expect(rebuilt.center).toEqual(view.region);
+  });
+
+  test('keeps a recentring asked after that view', () => {
+    const recentred = { ...state, centerVersion: 1 };
+    expect(withReportedView(recentred, view)).toBe(recentred);
+  });
+
+  test('keeps the state when the map has not reported a view yet', () => {
+    expect(withReportedView(state, null)).toBe(state);
   });
 });
