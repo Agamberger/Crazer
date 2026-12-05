@@ -1,6 +1,6 @@
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { AppModal, AppText, InlineAlert, Loader } from '@/shared/components';
+import { AppText, InlineAlert, Loader } from '@/shared/components';
 import { spacing } from '@/shared/constants/theme';
 import { useGooglePlaceDetails } from '../hooks/useGooglePlaces';
 import { GooglePlacesError, googlePlaceToPlaceItem } from '../services/googlePlaces';
@@ -10,6 +10,7 @@ import { PlaceContactChips } from './PlaceContactChips';
 import { PlaceDetailActions } from './PlaceDetailActions';
 import { PlaceCommunityHours } from './PlaceCommunityHours';
 import { PlaceCommunityPhotos } from './PlaceCommunityPhotos';
+import { PlaceSheetFrame } from './PlaceSheetFrame';
 
 export interface GooglePlaceSheetProps {
   /** Google place to show; the sheet is hidden while `null`. */
@@ -84,16 +85,9 @@ export const GooglePlaceSheet: React.FC<GooglePlaceSheetProps> = ({
   };
 
   return (
-    <AppModal
-      visible={googlePlaceId !== null}
-      onClose={onClose}
-      variant="slideOver"
-      title="Fiche du lieu"
-      closeAccessibilityLabel="Revenir à la carte"
-      testID="google-place-sheet"
-    >
+    <PlaceSheetFrame visible={googlePlaceId !== null} onClose={onClose} testID="google-place-sheet">
       <ScrollView contentContainerStyle={styles.content}>{renderBody()}</ScrollView>
-    </AppModal>
+    </PlaceSheetFrame>
   );
 };
 

@@ -1,21 +1,21 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, Animated } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
   MapViewComponent,
   MapHeaderSearch,
-  PlaceDetailCard,
   AddPlaceToOutingModal,
   TargetOutingBanner,
   useMapStore,
   usePlaces,
   PlaceItem,
   ensurePlaceExists,
-  GooglePlaceMapTeaser,
   GooglePlaceSheet,
+  PlacePeekCard,
+  PlaceSheet,
   toMapPinPlace,
-  useGooglePlaceSheet,
+  usePlaceSheet,
   useOsmPlaceDetails,
   useFilteredPlaces,
 } from '@/features/carte';
@@ -44,8 +44,6 @@ export default function CarteScreen() {
   const { requestLocation, loadNearby, loadVisibleArea, showTilePlaces } = usePlaces();
   const isInitialized = React.useRef(false);
 
-  const expandAnim = useRef(new Animated.Value(0)).current;
-
   useEffect(() => {
     if (isInitialized.current) return;
     isInitialized.current = true;
@@ -63,7 +61,7 @@ export default function CarteScreen() {
 
   const filteredPlaces = useFilteredPlaces();
   const selectedPlace = places.find((p) => p.id === selectedPlaceId) || null;
-  const googleSheet = useGooglePlaceSheet(selectedPlace);
+  const placeSheet = usePlaceSheet(selectedPlace);
   useOsmPlaceDetails(selectedPlace);
   const mapPins = filteredPlaces.map(toMapPinPlace);
   const targetOuting = targetOutingId ? outings.find((o) => o.id === targetOutingId) || null : null;
@@ -93,6 +91,12 @@ export default function CarteScreen() {
     setIsAddModalVisible(true);
   };
 
+  /** The sheet closes first, so the outing picker is not hidden under it. */
+  const handleAddFromSheet = (place: PlaceItem) => {
+    placeSheet.close();
+    void handleAddToOuting(place);
+  };
+
   const handleActivityProposed = () => {
     const outingId = targetOutingId;
     setProposalPlace(null);
@@ -118,11 +122,6 @@ export default function CarteScreen() {
     toast.info(`Calcul de l'itinéraire vers ${place.address}...`, { title: 'Itinéraire' });
   };
 
-  const headerTranslateY = expandAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -35],
-  });
-
   return (
     <View style={styles.container}>
       {/* Map View spanning 100% full screen edge-to-edge */}
@@ -134,14 +133,8 @@ export default function CarteScreen() {
       />
 
       {/* Header Search & Category Filter Overlay positioned taking safe area into account */}
-      <Animated.View
-        style={[
-          styles.headerOverlay,
-          {
-            top: insets.top + spacing.xs,
-            transform: [{ translateY: headerTranslateY }],
-          },
-        ]}
+      <View
+        style={[styles.headerOverlay, { top: insets.top + spacing.xs }]}
         pointerEvents="box-none"
       >
         <MapHeaderSearch />
@@ -154,40 +147,32 @@ export default function CarteScreen() {
             onClear={() => setTargetOutingId(null)}
           />
         )}
-      </Animated.View>
+      </View>
 
-      {/* Detail Card Overlay at Bottom */}
-      {selectedPlace?.googlePlaceId ? (
+      {selectedPlace ? (
         <View style={styles.bottomCardOverlay}>
-          <GooglePlaceMapTeaser
-            onOpen={googleSheet.open}
+          <PlacePeekCard
+            place={selectedPlace}
+            onOpen={placeSheet.open}
             onClose={() => setSelectedPlaceId(null)}
           />
         </View>
       ) : null}
 
-      {selectedPlace && !selectedPlace.googlePlaceId && (
-        <View style={styles.bottomCardOverlay}>
-          <PlaceDetailCard
-            place={selectedPlace}
-            onClose={() => setSelectedPlaceId(null)}
-            onAddToOuting={handleAddToOuting}
-            onGetDirections={handleGetDirections}
-            expandAnim={expandAnim}
-            hasTargetOuting={!!targetOutingId}
-            targetOutingTitle={targetOuting?.title}
-          />
-        </View>
-      )}
-
       <GooglePlaceSheet
-        googlePlaceId={googleSheet.sheetPlaceId}
+        googlePlaceId={placeSheet.isOpen ? (selectedPlace?.googlePlaceId ?? null) : null}
         placeItemId={selectedPlace?.id}
-        onClose={googleSheet.close}
-        onAddToOuting={(place) => {
-          googleSheet.close();
-          void handleAddToOuting(place);
-        }}
+        onClose={placeSheet.close}
+        onAddToOuting={handleAddFromSheet}
+        onGetDirections={handleGetDirections}
+        isTargetMode={!!targetOutingId}
+        targetKind={targetKind}
+      />
+
+      <PlaceSheet
+        place={placeSheet.isOpen && !selectedPlace?.googlePlaceId ? selectedPlace : null}
+        onClose={placeSheet.close}
+        onAddToOuting={handleAddFromSheet}
         onGetDirections={handleGetDirections}
         isTargetMode={!!targetOutingId}
         targetKind={targetKind}
