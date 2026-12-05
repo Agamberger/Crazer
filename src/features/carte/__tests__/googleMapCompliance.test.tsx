@@ -1,12 +1,10 @@
 import React from 'react';
 import { Linking } from 'react-native';
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { GoogleAttribution } from '../components/GoogleAttribution';
-import { GooglePlaceMapTeaser } from '../components/GooglePlaceMapTeaser';
 import { buildPlannedStepValues } from '../components/PlannedStepForm';
 import { PlacePhotoGallery } from '../components/PlacePhotoGallery';
 import { PlacePredictionsDropdown } from '../components/PlacePredictionsDropdown';
-import { useGooglePlaceSheet } from '../hooks/useGooglePlaceSheet';
 import { GOOGLE_PIN_LABEL, toMapPinPlace } from '../utils/mapPins';
 import { PlaceItem } from '../types/carte';
 
@@ -49,41 +47,6 @@ describe('toMapPinPlace', () => {
       rating: 0,
       reviewsCount: 0,
     });
-  });
-});
-
-describe('useGooglePlaceSheet', () => {
-  it('opens for a selected Google place, closes and reopens', () => {
-    const { result, rerender } = renderHook(
-      ({ place }: { place: PlaceItem | null }) => useGooglePlaceSheet(place),
-      { initialProps: { place: null as PlaceItem | null } },
-    );
-    expect(result.current.sheetPlaceId).toBeNull();
-
-    rerender({ place: googlePlace });
-    expect(result.current.sheetPlaceId).toBe('ChIJ1');
-
-    act(() => result.current.close());
-    expect(result.current.sheetPlaceId).toBeNull();
-    act(() => result.current.open());
-    expect(result.current.sheetPlaceId).toBe('ChIJ1');
-
-    rerender({ place: crazerPlace });
-    expect(result.current.sheetPlaceId).toBeNull();
-  });
-});
-
-describe('GooglePlaceMapTeaser', () => {
-  it('shows no Google content and opens the sheet', () => {
-    const onOpen = jest.fn();
-    const onClose = jest.fn();
-    render(<GooglePlaceMapTeaser onOpen={onOpen} onClose={onClose} />);
-
-    expect(screen.getByText('📍 Lieu choisi')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('google-place-teaser-open'));
-    fireEvent.press(screen.getByTestId('google-place-teaser-close'));
-    expect(onOpen).toHaveBeenCalled();
-    expect(onClose).toHaveBeenCalled();
   });
 });
 

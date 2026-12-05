@@ -1,4 +1,5 @@
 import React from 'react';
+import { isInsideModal } from '@/shared/testing/isInsideModal';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { GooglePlaceSheet } from '../components/GooglePlaceSheet';
 import * as repository from '../services/googlePlaces/googlePlacesRepository';
@@ -75,6 +76,12 @@ describe('GooglePlaceSheet', () => {
 
     await waitFor(() => expect(screen.getByTestId('google-place-error')).toBeTruthy());
     expect(screen.getByText(/momentanément indisponibles/)).toBeTruthy();
+  });
+
+  it('is drawn in the map screen, not in a modal, so the tab bar stays visible', () => {
+    renderSheet();
+    expect(isInsideModal(screen.getByTestId('google-place-sheet'))).toBe(false);
+    expect(screen.getByLabelText('Revenir à la carte')).toBeTruthy();
   });
 
   it('is hidden and calls nothing without a place', () => {

@@ -36,7 +36,7 @@ Content added by Crazer users to any place — Crazer, OpenStreetMap or a Google
 - `services/photoUploadService.ts` — `uploadPlacePhoto(placeId, prepared)`: photo id chosen by the app (`createUuidV4`), both files uploaded to `<place_id>/<photo_id>(_thumb).jpg`, then `registerPhoto`; uploaded files are removed again on failure. A Storage RLS refusal (daily quota) becomes `quota_reached`.
 - `hooks/usePlacePhotos.ts` — photos of a place with signed URLs (thumbnail + full size) and the **uploader's name** (`fetchUploaderNames` → `get_profiles`, « Membre Crazer » when unknown or unreachable), shown as « © Name » under each thumbnail and in the viewer, like the Google photo credits, `addPhoto` (saves the place first through `resolvePlaceId` when it is not saved yet), `reportPhoto`, `deletePhoto`, French `error`.
 - `components/PlacePhotosSection.tsx` — **one merged photo strip**, no source heading: a discreet « + » tile (`AddPhotoTile`: camera / library sheet on a phone, file picker on the web), the community photos (tap: viewer), then the other source's photos (`otherPhotos`: Google Maps or stored images), each with its small « © author » credit (`PhotoThumbnail`); errors under the strip; `PlacePhotoViewer` (full-screen photo, « Signaler » with a reason for others' photos, « Supprimer ma photo » for one's own).
-- Used by `carte` through `PlaceCommunityPhotos` (finds the `places` row of a Google place, saves the place with `ensurePlaceExists` on the first upload): in the same strip as the Google photos in `GooglePlaceSheet` (which no longer has a separate Google gallery), and in the expanded `PlaceDetailCard` of Crazer places (with the stored images).
+- Used by `carte` through `PlaceCommunityPhotos` (finds the `places` row of a Google place, saves the place with `ensurePlaceExists` on the first upload): in the same strip as the Google photos in `GooglePlaceSheet` (which no longer has a separate Google gallery), and in the full-screen `PlaceSheet` of Crazer / OSM places (with the stored images).
 
 ## Opening hours and merged sources (increment 2.3)
 
@@ -50,7 +50,7 @@ Design rule: **subtle**. One card, no source tag on every line.
   - « Proposer des horaires » / « Corriger les horaires » (ghost link) opens `OpeningHoursEditor`.
 - `components/OpeningHoursEditor.tsx` — week grid: each day open / closed (`Toggle`), one or two ranges (`TimeRangeField` with `allowOvernight`). Starts from the confirmed community hours, otherwise empty: **never pre-filled with Google's hours**.
 - `utils/openingPeriods.ts` — `isOpenAt(periods, date)`, `toWeekDay(date)` (0 = Monday).
-- In `carte`: `PlaceCommunityHours` (via `useSavedPlaceId`) replaces the hours block of `GooglePlaceSheet` and of the expanded `PlaceDetailCard`. The sheet's footer reads « Google Maps · Crazer » (`GoogleAttribution withCrazer`): the only source line of the card.
+- In `carte`: `PlaceCommunityHours` (via `useSavedPlaceId`) replaces the hours block of `GooglePlaceSheet` and of `PlaceSheet`. The sheet's footer reads « Google Maps · Crazer » (`GoogleAttribution withCrazer`): the only source line of the card.
 
 ## Tests
 
