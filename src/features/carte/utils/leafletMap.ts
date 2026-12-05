@@ -1,3 +1,4 @@
+import { DEFAULT_THEME_NAME, THEMES, ThemeColors, withAlpha } from '@/shared/theme';
 import { MAP_ATTRIBUTION_HTML, MAP_STYLE_URLS } from '../constants';
 import { MapRegion, MapStyleMode, PlaceItem } from '../types/carte';
 import {
@@ -92,8 +93,45 @@ const stateArgs = (state: LeafletMapState): string =>
 export const buildLeafletUpdateScript = (state: LeafletMapState): string =>
   `if (typeof updateMapState === 'function') { updateMapState(${stateArgs(state)}); } true;`;
 
+/** Theme colors the Leaflet document needs (it is a separate web page, so it gets plain values). */
+export interface LeafletMapColors {
+  background: string;
+  pin: string;
+  pinBorder: string;
+  pinSelected: string;
+  pinSelectedBorder: string;
+  userDot: string;
+  userHalo: string;
+  label: string;
+  labelHalo: string;
+  attributionBackground: string;
+  attributionText: string;
+}
+
+/** Map colors of a theme: pins follow the accent, the user's position the second accent. */
+export const leafletMapColors = (colors: ThemeColors): LeafletMapColors => ({
+  background: colors.background,
+  pin: colors.surface,
+  pinBorder: colors.primary,
+  pinSelected: colors.primary,
+  pinSelectedBorder: colors.white,
+  userDot: colors.secondary,
+  userHalo: withAlpha(colors.secondary, 0.3),
+  // Labels sit on map tiles, not on the app background: white with a dark halo reads on all of them.
+  label: colors.white,
+  labelHalo: colors.black,
+  attributionBackground: withAlpha(colors.black, 0.6),
+  attributionText: withAlpha(colors.white, 0.8),
+});
+
+const DEFAULT_MAP_COLORS = leafletMapColors(THEMES[DEFAULT_THEME_NAME].colors);
+
 /** Document HTML complet de la carte Leaflet. */
-export const buildLeafletHtml = (mode: MapStyleMode, state: LeafletMapState): string => {
+export const buildLeafletHtml = (
+  mode: MapStyleMode,
+  state: LeafletMapState,
+  colors: LeafletMapColors = DEFAULT_MAP_COLORS,
+): string => {
   const { center } = state;
   const basemapOptions = {
     style: MAP_STYLE_URLS[mode],
@@ -112,9 +150,9 @@ export const buildLeafletHtml = (mode: MapStyleMode, state: LeafletMapState): st
         <script src="${LEAFLET_MAP_ASSETS.mapLibreJs}"></script>
         <script src="${LEAFLET_MAP_ASSETS.mapLibreLeafletJs}"></script>
         <style>
-          body, html, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #121214; }
-          .leaflet-control-attribution { font-size: 9px !important; background: rgba(0,0,0,0.6) !important; color: #aaa !important; }
-          .leaflet-control-attribution a { color: #ddd !important; }
+          body, html, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: ${colors.background}; }
+          .leaflet-control-attribution { font-size: 9px !important; background: ${colors.attributionBackground} !important; color: ${colors.attributionText} !important; }
+          .leaflet-control-attribution a { color: ${colors.label} !important; }
           .place-pin { transition: opacity ${MARKER_FADE_MS}ms ease; animation: pin-fade-in ${MARKER_FADE_MS}ms ease; }
           .place-pin.pin-static { animation: none; }
           .place-pin.pin-leaving, #map:not(.show-pins) .place-pin:not(.selected-pin) { opacity: 0; pointer-events: none; }
@@ -127,16 +165,16 @@ export const buildLeafletHtml = (mode: MapStyleMode, state: LeafletMapState): st
             width: 26px;
             height: 26px;
             border-radius: 13px;
-            background-color: #1E2028;
-            border: 1.5px solid #FF6B35;
+            background-color: ${colors.pin};
+            border: 1.5px solid ${colors.pinBorder};
             box-sizing: border-box;
             font-size: 13px;
             box-shadow: 0 2px 5px rgba(0,0,0,0.4);
             transition: transform 0.2s ease;
           }
           .custom-marker.selected {
-            background-color: #FF6B35;
-            border-color: #FFFFFF;
+            background-color: ${colors.pinSelected};
+            border-color: ${colors.pinSelectedBorder};
             transform: scale(1.3);
             z-index: 9999 !important;
           }
@@ -151,8 +189,8 @@ export const buildLeafletHtml = (mode: MapStyleMode, state: LeafletMapState): st
             text-overflow: ellipsis;
             white-space: nowrap;
             font: 600 10px/1.2 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            color: #FFFFFF;
-            text-shadow: 0 0 3px #000, 0 0 2px #000, 0 1px 2px #000;
+            color: ${colors.label};
+            text-shadow: 0 0 3px ${colors.labelHalo}, 0 0 2px ${colors.labelHalo}, 0 1px 2px ${colors.labelHalo};
             pointer-events: none;
           }
           .show-labels .marker-label, .marker-label.selected { display: block; }
@@ -163,9 +201,9 @@ export const buildLeafletHtml = (mode: MapStyleMode, state: LeafletMapState): st
             width: 14px;
             height: 14px;
             border-radius: 7px;
-            background-color: #3B82F6;
-            border: 2px solid #FFFFFF;
-            box-shadow: 0 0 0 5px rgba(59, 130, 246, 0.3), 0 2px 5px rgba(0,0,0,0.3);
+            background-color: ${colors.userDot};
+            border: 2px solid ${colors.pinSelectedBorder};
+            box-shadow: 0 0 0 5px ${colors.userHalo}, 0 2px 5px rgba(0,0,0,0.3);
           }
         </style>
       </head>

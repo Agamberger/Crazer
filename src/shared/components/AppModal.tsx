@@ -10,7 +10,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, radii, spacing } from '@/shared/constants/theme';
+import { makeStyles, radii, spacing } from '@/shared/theme';
 import { AppModalHeader } from './AppModalHeader';
 import { SlideOverModal } from './SlideOverModal';
 import { IconName } from './types';
@@ -55,6 +55,8 @@ export const AppModal: React.FC<AppModalProps> = ({
   contentStyle,
   testID = 'app-modal',
 }) => {
+  const styles = useStyles();
+
   const insets = useSafeAreaInsets();
   const isSheet = variant === 'sheet';
   const isSlideOver = variant === 'slideOver';
@@ -146,7 +148,7 @@ export const AppModal: React.FC<AppModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   content: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
@@ -198,4 +200,4 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radii.xl,
     maxHeight: '90%',
   },
-});
+}));

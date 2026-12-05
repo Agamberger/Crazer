@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 
 export interface PlannedOutingFormActionsProps {
   onCancel: () => void;

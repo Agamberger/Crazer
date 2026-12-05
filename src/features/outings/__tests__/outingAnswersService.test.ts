@@ -36,9 +36,20 @@ const builder = (result: QueryResult): QueryBuilder => {
 };
 
 const ROW = {
-  id: 'a1', outing_id: 'o1', user_id: 'alice', activity_type: null,
-  place_wish: 'Bastille', preferred_time: null, eat_before: null, day_preferences: [],
-  period_start: null, period_end: null, budget: null, wishes: [], created_at: '', updated_at: '',
+  id: 'a1',
+  outing_id: 'o1',
+  user_id: 'alice',
+  activity_type: null,
+  place_wish: 'Bastille',
+  preferred_time: null,
+  eat_before: null,
+  day_preferences: [],
+  period_start: null,
+  period_end: null,
+  budget: null,
+  wishes: [],
+  created_at: '',
+  updated_at: '',
 };
 
 describe('outingAnswersService', () => {
@@ -58,7 +69,10 @@ describe('outingAnswersService', () => {
   it('fetchAttendingUserIds renvoie les participants venant ou peut-être', async () => {
     const chain = builder({ data: [{ user_id: 'alice' }, { user_id: 'bob' }], error: null });
     from.mockReturnValue(chain);
-    await expect(outingAnswersService.fetchAttendingUserIds('o1')).resolves.toEqual(['alice', 'bob']);
+    await expect(outingAnswersService.fetchAttendingUserIds('o1')).resolves.toEqual([
+      'alice',
+      'bob',
+    ]);
     expect(chain.in).toHaveBeenCalledWith('status', ['accepted', 'maybe']);
   });
 
@@ -95,6 +109,8 @@ describe('outingAnswersService', () => {
     from
       .mockReturnValueOnce(builder({ data: [], error: null }))
       .mockReturnValueOnce(builder({ data: null, error: { message: 'denied', code: '42501' } }));
-    await expect(outingAnswersService.saveMyAnswers('o1', 'alice', EMPTY_ANSWERS)).rejects.toThrow('denied');
+    await expect(outingAnswersService.saveMyAnswers('o1', 'alice', EMPTY_ANSWERS)).rejects.toThrow(
+      'denied',
+    );
   });
 });

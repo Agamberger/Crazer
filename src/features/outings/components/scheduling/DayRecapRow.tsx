@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Avatar, Button, Card, formatTimeLabel } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { DayRecap } from '../../types/scheduling';
 import { formatDayLabel } from '../../utils/availabilityUtils';
 
@@ -35,7 +35,12 @@ export const DayRecapRow: React.FC<DayRecapRowProps> = ({ recap, onChooseDay }) 
         accessibilityLabel={`Disponibles : ${availableMembers.map((m) => m.displayName).join(', ') || 'personne'}`}
       >
         {availableMembers.map((member) => (
-          <Avatar key={member.userId} name={member.displayName} imageUrl={member.avatarUrl} size="xs" />
+          <Avatar
+            key={member.userId}
+            name={member.displayName}
+            imageUrl={member.avatarUrl}
+            size="xs"
+          />
         ))}
         <AppText variant="caption" color="secondary">
           {availableMembers.length} dispo{availableMembers.length > 1 ? 's' : ''}

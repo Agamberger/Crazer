@@ -56,7 +56,10 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
       // Écouter les changements d'état Supabase Auth
       authService.onAuthStateChange((event, newSession) => {
-        if (event === AUTH_EVENTS.SIGNED_OUT || (!newSession && event !== AUTH_EVENTS.INITIAL_SESSION)) {
+        if (
+          event === AUTH_EVENTS.SIGNED_OUT ||
+          (!newSession && event !== AUTH_EVENTS.INITIAL_SESSION)
+        ) {
           resetUserScopedStores();
           set({ session: null, user: null });
         } else if (newSession?.user) {

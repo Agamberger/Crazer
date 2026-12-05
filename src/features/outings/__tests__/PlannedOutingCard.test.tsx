@@ -22,7 +22,7 @@ describe('PlannedOutingCard Component', () => {
 
   it('renders title, step badge, description, notes, and French status', () => {
     const { getByText, getByTestId } = render(
-      <PlannedOutingCard plannedOuting={mockPlannedOuting} stepIndex={0} />
+      <PlannedOutingCard plannedOuting={mockPlannedOuting} stepIndex={0} />,
     );
 
     expect(getByText('Apéro au Rooftop')).toBeTruthy();
@@ -34,9 +34,7 @@ describe('PlannedOutingCard Component', () => {
   });
 
   it('formats duration properly in hours and minutes', () => {
-    const { getByText } = render(
-      <PlannedOutingCard plannedOuting={mockPlannedOuting} />
-    );
+    const { getByText } = render(<PlannedOutingCard plannedOuting={mockPlannedOuting} />);
 
     expect(getByText('⏱️ 1h30')).toBeTruthy();
   });
@@ -49,9 +47,7 @@ describe('PlannedOutingCard Component', () => {
       duration_min: null,
     };
 
-    const { queryByText, getByText } = render(
-      <PlannedOutingCard plannedOuting={simplePlanned} />
-    );
+    const { queryByText, getByText } = render(<PlannedOutingCard plannedOuting={simplePlanned} />);
 
     expect(getByText('Apéro au Rooftop')).toBeTruthy();
     expect(queryByText('💬')).toBeNull();
@@ -60,7 +56,7 @@ describe('PlannedOutingCard Component', () => {
   it('triggers onPress callback when card is pressed', () => {
     const handlePress = jest.fn();
     const { getByTestId } = render(
-      <PlannedOutingCard plannedOuting={mockPlannedOuting} onPress={handlePress} />
+      <PlannedOutingCard plannedOuting={mockPlannedOuting} onPress={handlePress} />,
     );
 
     fireEvent.press(getByTestId('planned-outing-card-po-1'));

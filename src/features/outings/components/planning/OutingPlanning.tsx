@@ -9,7 +9,7 @@ import {
   Screen,
   SectionHeader,
 } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { TRAVEL_TIME_OPTIONS } from '../../constants';
 import { useOutingPlanning } from '../../hooks/useOutingPlanning';
 import { PlanningStepView } from '../../types/planning';

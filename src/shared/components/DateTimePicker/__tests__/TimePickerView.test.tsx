@@ -11,7 +11,7 @@ describe('TimePickerView Component', () => {
         selectedDate={mockDate}
         onSelectHour={jest.fn()}
         onSelectMinute={jest.fn()}
-      />
+      />,
     );
 
     expect(getByText('Heures')).toBeTruthy();
@@ -27,7 +27,7 @@ describe('TimePickerView Component', () => {
         selectedDate={mockDate}
         onSelectHour={handleSelectHour}
         onSelectMinute={handleSelectMinute}
-      />
+      />,
     );
 
     fireEvent.press(getByTestId('hour-20'));

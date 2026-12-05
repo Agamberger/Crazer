@@ -3,14 +3,13 @@ import React, { forwardRef } from 'react';
 import {
   ActivityIndicator,
   StyleProp,
-  StyleSheet,
   TextInput,
   TextInputProps,
   TouchableOpacity,
   View,
   ViewStyle,
 } from 'react-native';
-import { colors, iconSizes, radii, spacing, typography } from '@/shared/constants/theme';
+import { iconSizes, makeStyles, radii, spacing, typography, useTheme } from '@/shared/theme';
 
 export interface SearchBarProps extends Omit<TextInputProps, 'value' | 'onChangeText'> {
   value: string;
@@ -38,6 +37,9 @@ export const SearchBar = forwardRef<React.ComponentRef<typeof TextInput>, Search
     },
     ref,
   ) => {
+    const styles = useStyles();
+    const { colors } = useTheme();
+
     const handleClear = () => {
       onChangeText('');
       onClear?.();
@@ -56,7 +58,7 @@ export const SearchBar = forwardRef<React.ComponentRef<typeof TextInput>, Search
           onChangeText={onChangeText}
           placeholder={placeholder}
           placeholderTextColor={colors.textMuted}
-          selectionColor={colors.primary}
+          selectionColor={colors.primaryText}
           returnKeyType="search"
           autoCapitalize="none"
           autoCorrect={false}
@@ -66,7 +68,7 @@ export const SearchBar = forwardRef<React.ComponentRef<typeof TextInput>, Search
           {...props}
         />
         {loading ? (
-          <ActivityIndicator size="small" color={colors.primary} testID="search-bar-loader" />
+          <ActivityIndicator size="small" color={colors.primaryText} testID="search-bar-loader" />
         ) : value.length > 0 ? (
           <TouchableOpacity
             onPress={handleClear}
@@ -85,7 +87,7 @@ export const SearchBar = forwardRef<React.ComponentRef<typeof TextInput>, Search
 
 SearchBar.displayName = 'SearchBar';
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   container: {
     alignItems: 'center',
     backgroundColor: colors.surfaceLight,
@@ -100,7 +102,8 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     fontSize: typography.fontSizes.md,
+    ...typography.weight.regular,
     marginHorizontal: spacing.sm,
     paddingVertical: spacing.sm,
   },
-});
+}));

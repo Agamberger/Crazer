@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Avatar } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { PARTICIPANT_STATUS_CONFIG } from '@/shared/types';
 import { OutingMember } from '../../types/scheduling';
 

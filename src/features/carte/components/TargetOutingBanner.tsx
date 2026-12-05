@@ -1,7 +1,7 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText, IconButton } from '@/shared/components';
-import { colors, radii, spacing } from '@/shared/constants/theme';
+import { makeStyles, radii, spacing, useTheme } from '@/shared/theme';
 import { OutingTargetKind } from '../types/carte';
 
 export interface TargetOutingBannerProps {
@@ -18,28 +18,32 @@ export const TargetOutingBanner: React.FC<TargetOutingBannerProps> = ({
   outingTitle,
   kind = 'step',
   onClear,
-}) => (
-  <View style={styles.targetBanner} testID="target-outing-banner">
-    <View style={styles.targetBannerContent}>
-      <AppText variant="caption" color="accent" weight="bold">
-        {kind === 'activity' ? '💡 Proposer une activité pour' : '🎯 Ajout à la sortie'}
-      </AppText>
-      <AppText variant="bodySmall" weight="semibold" numberOfLines={1}>
-        {outingTitle}
-      </AppText>
+}) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <View style={styles.targetBanner} testID="target-outing-banner">
+      <View style={styles.targetBannerContent}>
+        <AppText variant="caption" color="accent" weight="bold">
+          {kind === 'activity' ? '💡 Proposer une activité pour' : '🎯 Ajout à la sortie'}
+        </AppText>
+        <AppText variant="bodySmall" weight="semibold" numberOfLines={1}>
+          {outingTitle}
+        </AppText>
+      </View>
+      <IconButton
+        icon="close"
+        size="sm"
+        color={colors.textPrimary}
+        onPress={onClear}
+        accessibilityLabel="Quitter le mode ajout"
+        testID="btn-clear-target-outing"
+      />
     </View>
-    <IconButton
-      icon="close"
-      size="sm"
-      color={colors.textPrimary}
-      onPress={onClear}
-      accessibilityLabel="Quitter le mode ajout"
-      testID="btn-clear-target-outing"
-    />
-  </View>
-);
+  );
+};
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   targetBanner: {
     alignItems: 'center',
     backgroundColor: colors.surface,
@@ -62,4 +66,4 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: spacing.sm,
   },
-});
+}));

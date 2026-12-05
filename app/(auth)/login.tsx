@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '@/shared/components';
 import { SignInForm } from '@/features/auth';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 
 export default function LoginScreen() {
   const router = useRouter();

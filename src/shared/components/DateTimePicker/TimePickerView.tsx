@@ -1,6 +1,6 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { colors, spacing, typography } from '../../constants/theme';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { makeStyles, spacing, typography } from '@/shared/theme';
 import { HOURS_LIST, MINUTES_LIST } from './constants';
 
 export interface TimePickerViewProps {
@@ -14,6 +14,8 @@ export const TimePickerView: React.FC<TimePickerViewProps> = ({
   onSelectHour,
   onSelectMinute,
 }) => {
+  const styles = useStyles();
+
   const currentHour = selectedDate.getHours();
   const currentMinute = selectedDate.getMinutes();
 
@@ -41,12 +43,7 @@ export const TimePickerView: React.FC<TimePickerViewProps> = ({
                   testID={`hour-${h}`}
                   activeOpacity={0.7}
                 >
-                  <Text
-                    style={[
-                      styles.timeItemText,
-                      isSelected && styles.timeItemTextSelected,
-                    ]}
-                  >
+                  <Text style={[styles.timeItemText, isSelected && styles.timeItemTextSelected]}>
                     {String(h).padStart(2, '0')} h
                   </Text>
                 </TouchableOpacity>
@@ -69,12 +66,7 @@ export const TimePickerView: React.FC<TimePickerViewProps> = ({
                   testID={`minute-${m}`}
                   activeOpacity={0.7}
                 >
-                  <Text
-                    style={[
-                      styles.timeItemText,
-                      isSelected && styles.timeItemTextSelected,
-                    ]}
-                  >
+                  <Text style={[styles.timeItemText, isSelected && styles.timeItemTextSelected]}>
                     {String(m).padStart(2, '0')} min
                   </Text>
                 </TouchableOpacity>
@@ -87,14 +79,14 @@ export const TimePickerView: React.FC<TimePickerViewProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   timeColumn: {
     flex: 1,
   },
   timeColumnTitle: {
     color: colors.textSecondary,
     fontSize: typography.fontSizes.xs,
-    fontWeight: typography.fontWeights.semibold,
+    ...typography.weight.semibold,
     marginBottom: spacing.xs,
     textAlign: 'center',
   },
@@ -116,21 +108,21 @@ const styles = StyleSheet.create({
   },
   timeItemSelected: {
     backgroundColor: colors.primary,
-    borderColor: colors.primaryDark,
+    borderColor: colors.primary,
   },
   timeItemText: {
     color: colors.textSecondary,
     fontSize: typography.fontSizes.sm,
-    fontWeight: typography.fontWeights.medium,
+    ...typography.weight.medium,
   },
   timeItemTextSelected: {
-    color: colors.white,
-    fontWeight: typography.fontWeights.bold,
+    color: colors.onPrimary,
+    ...typography.weight.bold,
   },
   timePreview: {
-    color: colors.primary,
+    color: colors.primaryText,
     fontSize: typography.fontSizes.xxl,
-    fontWeight: typography.fontWeights.bold,
+    ...typography.weight.bold,
     textAlign: 'center',
   },
   timePreviewContainer: {
@@ -144,4 +136,4 @@ const styles = StyleSheet.create({
   timeScroll: {
     maxHeight: 180,
   },
-});
+}));

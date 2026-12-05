@@ -1,7 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { StyleProp, StyleSheet, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
-import { colors, iconSizes, opacity, radii, spacing, typography } from '@/shared/constants/theme';
+import { StyleProp, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
+import {
+  iconSizes,
+  makeStyles,
+  MIN_TOUCH_TARGET,
+  opacity,
+  radii,
+  spacing,
+  typography,
+  useTheme,
+} from '@/shared/theme';
 import { IconName } from './types';
 
 export interface ChipProps {
@@ -34,7 +43,10 @@ export const Chip: React.FC<ChipProps> = ({
   accessibilityLabel,
   testID,
 }) => {
-  const fg = selected ? colors.textPrimary : colors.textSecondary;
+  const styles = useStyles();
+  const { colors } = useTheme();
+
+  const fg = selected ? colors.onPrimary : colors.textPrimary;
   const content = (
     <>
       {icon ? <Ionicons name={icon} size={iconSizes.sm} color={fg} style={styles.icon} /> : null}
@@ -82,17 +94,15 @@ export const Chip: React.FC<ChipProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   chip: {
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: colors.surfaceLight,
-    borderColor: colors.border,
+    backgroundColor: colors.surface,
     borderRadius: radii.full,
-    borderWidth: 1,
     flexDirection: 'row',
-    paddingHorizontal: spacing.md - 4,
-    paddingVertical: spacing.xs + 2,
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: spacing.md,
   },
   disabled: {
     opacity: opacity.disabled,
@@ -102,13 +112,12 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: typography.fontSizes.sm,
-    fontWeight: typography.fontWeights.medium,
+    ...typography.weight.semibold,
   },
   remove: {
     marginLeft: spacing.xs,
   },
   selected: {
     backgroundColor: colors.primary,
-    borderColor: colors.primary,
   },
-});
+}));

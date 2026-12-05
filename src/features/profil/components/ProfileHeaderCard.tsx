@@ -1,7 +1,7 @@
 import React from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { TouchableOpacity, View } from 'react-native';
 import { AppText, Avatar, Button, Card } from '@/shared/components';
-import { colors, opacity, radii, spacing } from '@/shared/constants/theme';
+import { makeStyles, opacity, radii, spacing } from '@/shared/theme';
 
 export interface ProfileHeaderCardProps {
   displayName: string;
@@ -19,14 +19,17 @@ interface StatProps {
   label: string;
 }
 
-const Stat: React.FC<StatProps> = ({ value, label }) => (
-  <>
-    <AppText weight="bold">{value}</AppText>
-    <AppText variant="caption" color="secondary" weight="medium" style={styles.statLabel}>
-      {label}
-    </AppText>
-  </>
-);
+const Stat: React.FC<StatProps> = ({ value, label }) => {
+  const styles = useStyles();
+  return (
+    <>
+      <AppText weight="bold">{value}</AppText>
+      <AppText variant="caption" color="secondary" weight="medium" style={styles.statLabel}>
+        {label}
+      </AppText>
+    </>
+  );
+};
 
 export const ProfileHeaderCard: React.FC<ProfileHeaderCardProps> = ({
   displayName,
@@ -38,6 +41,8 @@ export const ProfileHeaderCard: React.FC<ProfileHeaderCardProps> = ({
   totalBadgesCount,
   onOpenFriendsSearch,
 }) => {
+  const styles = useStyles();
+
   const friendsLabel = `${friendsCount > 1 ? 'Amis' : 'Ami'}${
     pendingRequestsCount > 0 ? ` (${pendingRequestsCount} 📩)` : ''
   }`;
@@ -97,7 +102,7 @@ export const ProfileHeaderCard: React.FC<ProfileHeaderCardProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   avatar: {
     borderColor: colors.primary,
     borderWidth: 2.5,
@@ -139,4 +144,4 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: spacing.sm,
   },
-});
+}));

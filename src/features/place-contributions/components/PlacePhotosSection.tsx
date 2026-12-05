@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { InlineAlert } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { useAuth } from '@/features/auth';
 import { DisplayedPlacePhoto, usePlacePhotos } from '../hooks/usePlacePhotos';
 import { AddPhotoTile } from './AddPhotoTile';

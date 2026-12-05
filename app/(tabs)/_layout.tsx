@@ -1,19 +1,37 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '@/shared/constants/theme';
+import { radii, spacing, typography, useTheme } from '@/shared/theme';
 
 export default function TabLayout() {
+  const { colors } = useTheme();
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
+        sceneStyle: { backgroundColor: colors.background },
+        // Prototype tab bar: on the page background, the active tab is a rounded surface pill.
         tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
+          backgroundColor: colors.background,
+          borderTopWidth: 0,
+          elevation: 0,
+          height: 76,
+          paddingHorizontal: spacing.lg - spacing.sm,
+          paddingTop: spacing.sm,
         },
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
+        tabBarItemStyle: {
+          borderRadius: radii.md + 2,
+          marginHorizontal: 3,
+          overflow: 'hidden',
+        },
+        tabBarLabelStyle: {
+          fontSize: typography.fontSizes.xs,
+          ...typography.weight.semibold,
+        },
+        tabBarActiveTintColor: colors.textPrimary,
+        tabBarActiveBackgroundColor: colors.surface,
+        tabBarInactiveTintColor: colors.textSecondary,
       }}
     >
       <Tabs.Screen
@@ -30,7 +48,11 @@ export default function TabLayout() {
         options={{
           title: 'Sorties',
           tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons name={focused ? 'calendar' : 'calendar-outline'} size={size} color={String(color)} />
+            <Ionicons
+              name={focused ? 'calendar' : 'calendar-outline'}
+              size={size}
+              color={String(color)}
+            />
           ),
         }}
       />
@@ -48,7 +70,11 @@ export default function TabLayout() {
         options={{
           title: 'Profil',
           tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons name={focused ? 'person' : 'person-outline'} size={size} color={String(color)} />
+            <Ionicons
+              name={focused ? 'person' : 'person-outline'}
+              size={size}
+              color={String(color)}
+            />
           ),
         }}
       />

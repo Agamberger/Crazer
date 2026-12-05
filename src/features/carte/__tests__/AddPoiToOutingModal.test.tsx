@@ -107,8 +107,9 @@ describe('AddPoiToOutingModal', () => {
       <AddPoiToOutingModal
         visible={true}
         poi={null}
-        onClose={mockOnClose} onCreateNewOuting={mockOnCreateNewOuting}
-      />
+        onClose={mockOnClose}
+        onCreateNewOuting={mockOnCreateNewOuting}
+      />,
     );
     expect(queryByTestId('modal-add-poi-to-outing')).toBeNull();
   });
@@ -118,8 +119,9 @@ describe('AddPoiToOutingModal', () => {
       <AddPoiToOutingModal
         visible={true}
         poi={mockPoi}
-        onClose={mockOnClose} onCreateNewOuting={mockOnCreateNewOuting}
-      />
+        onClose={mockOnClose}
+        onCreateNewOuting={mockOnCreateNewOuting}
+      />,
     );
 
     expect(getByTestId('step-select-outing')).toBeTruthy();
@@ -129,7 +131,7 @@ describe('AddPoiToOutingModal', () => {
     expect(queryByText('Sortie annulée')).toBeNull();
   });
 
-  test('affiche l\'état vide si aucune sortie active n\'existe', () => {
+  test("affiche l'état vide si aucune sortie active n'existe", () => {
     useOutingsStore.setState({
       outings: [mockDoneOuting, mockCancelledOuting],
     });
@@ -138,21 +140,23 @@ describe('AddPoiToOutingModal', () => {
       <AddPoiToOutingModal
         visible={true}
         poi={mockPoi}
-        onClose={mockOnClose} onCreateNewOuting={mockOnCreateNewOuting}
-      />
+        onClose={mockOnClose}
+        onCreateNewOuting={mockOnCreateNewOuting}
+      />,
     );
 
     expect(getByTestId('empty-outings-state')).toBeTruthy();
     expect(getByText('Aucune sortie active')).toBeTruthy();
   });
 
-  test('sélectionner une sortie ouvre l\'étape de planification préremplie', async () => {
+  test("sélectionner une sortie ouvre l'étape de planification préremplie", async () => {
     const { getByTestId, getByText } = render(
       <AddPoiToOutingModal
         visible={true}
         poi={mockPoi}
-        onClose={mockOnClose} onCreateNewOuting={mockOnCreateNewOuting}
-      />
+        onClose={mockOnClose}
+        onCreateNewOuting={mockOnCreateNewOuting}
+      />,
     );
 
     fireEvent.press(getByTestId(`btn-select-outing-${mockActiveOuting.id}`));
@@ -172,8 +176,9 @@ describe('AddPoiToOutingModal', () => {
       <AddPoiToOutingModal
         visible={true}
         poi={mockPoi}
-        onClose={mockOnClose} onCreateNewOuting={mockOnCreateNewOuting}
-      />
+        onClose={mockOnClose}
+        onCreateNewOuting={mockOnCreateNewOuting}
+      />,
     );
 
     fireEvent.press(getByTestId(`btn-select-outing-${mockActiveOuting.id}`));
@@ -185,13 +190,14 @@ describe('AddPoiToOutingModal', () => {
     expect(getByTestId('step-select-outing')).toBeTruthy();
   });
 
-  test('affiche une erreur si le nom de l\'étape est vide lors de la soumission', async () => {
+  test("affiche une erreur si le nom de l'étape est vide lors de la soumission", async () => {
     const { getByTestId, getByText } = render(
       <AddPoiToOutingModal
         visible={true}
         poi={mockPoi}
-        onClose={mockOnClose} onCreateNewOuting={mockOnCreateNewOuting}
-      />
+        onClose={mockOnClose}
+        onCreateNewOuting={mockOnCreateNewOuting}
+      />,
     );
 
     fireEvent.press(getByTestId(`btn-select-outing-${mockActiveOuting.id}`));
@@ -205,7 +211,7 @@ describe('AddPoiToOutingModal', () => {
     expect(getByText("Le nom de l'étape est obligatoire.")).toBeTruthy();
   });
 
-  test('enregistre le lieu et crée l\'étape planifiée avec succès', async () => {
+  test("enregistre le lieu et crée l'étape planifiée avec succès", async () => {
     (ensurePlaceExists as jest.Mock).mockResolvedValueOnce('created-place-uuid-123');
 
     const createdPlanned: PlannedOutingRow = {
@@ -232,9 +238,10 @@ describe('AddPoiToOutingModal', () => {
       <AddPoiToOutingModal
         visible={true}
         poi={mockPoi}
-        onClose={mockOnClose} onCreateNewOuting={mockOnCreateNewOuting}
+        onClose={mockOnClose}
+        onCreateNewOuting={mockOnCreateNewOuting}
         onSuccess={mockOnSuccess}
-      />
+      />,
     );
 
     fireEvent.press(getByTestId(`btn-select-outing-${mockActiveOuting.id}`));
@@ -256,14 +263,14 @@ describe('AddPoiToOutingModal', () => {
           title: 'Café de Flore Modifié',
           duration_min: 90,
           status: 'confirmed',
-        })
+        }),
       );
       expect(useToastStore.getState().queue).toContainEqual(
         expect.objectContaining({
           tone: 'success',
           title: 'Étape ajoutée !',
           message: expect.stringContaining('Café de Flore'),
-        })
+        }),
       );
       expect(mockOnSuccess).toHaveBeenCalledWith(mockActiveOuting, createdPlanned);
       expect(mockOnClose).toHaveBeenCalled();

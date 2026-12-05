@@ -46,7 +46,9 @@ describe('availabilityUtils', () => {
 
   it('normalise une heure Postgres et construit une date de début', () => {
     expect(normalizeTime('18:30:00')).toBe('18:30');
-    expect(buildStartDate('2026-11-10', '18:30')).toBe(new Date(2026, 10, 10, 18, 30).toISOString());
+    expect(buildStartDate('2026-11-10', '18:30')).toBe(
+      new Date(2026, 10, 10, 18, 30).toISOString(),
+    );
   });
 
   describe('intersectTimeRanges', () => {
@@ -126,7 +128,9 @@ describe('availabilityUtils', () => {
   });
 
   it('compte les réponses en attente', () => {
-    expect(countPendingResponses([member('a', 'invited'), member('b'), member('c', 'invited')])).toBe(2);
+    expect(
+      countPendingResponses([member('a', 'invited'), member('b'), member('c', 'invited')]),
+    ).toBe(2);
   });
 
   it('valide les créneaux saisis', () => {
@@ -137,7 +141,10 @@ describe('availabilityUtils', () => {
   });
 
   it('prépare le payload trié et synchronise les créneaux avec les jours', () => {
-    const slots = { '2026-11-11': { start: '12:00', end: '13:00' }, '2026-11-10': DEFAULT_TIME_RANGE };
+    const slots = {
+      '2026-11-11': { start: '12:00', end: '13:00' },
+      '2026-11-10': DEFAULT_TIME_RANGE,
+    };
     expect(slotsToPayload(['2026-11-11', '2026-11-10'], slots)).toEqual([
       { day: '2026-11-10', ...DEFAULT_TIME_RANGE },
       { day: '2026-11-11', start: '12:00', end: '13:00' },

@@ -1,7 +1,7 @@
 import React from 'react';
-import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, ScrollView, View } from 'react-native';
 import { AppText } from '@/shared/components';
-import { colors, radii, spacing } from '@/shared/constants/theme';
+import { makeStyles, radii, spacing } from '@/shared/theme';
 
 export interface PlacePhotoGalleryProps {
   photos: string[];
@@ -19,6 +19,8 @@ export const PlacePhotoGallery: React.FC<PlacePhotoGalleryProps> = ({
   isExpanded,
   credits,
 }) => {
+  const styles = useStyles();
+
   if (photos.length === 0) return null;
 
   return (
@@ -57,7 +59,7 @@ export const PlacePhotoGallery: React.FC<PlacePhotoGalleryProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   credit: {
     marginTop: 2,
     maxWidth: 96,
@@ -84,4 +86,4 @@ const styles = StyleSheet.create({
   photosExpanded: {
     marginBottom: spacing.md,
   },
-});
+}));

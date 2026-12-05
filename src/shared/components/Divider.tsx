@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { colors, spacing, typography } from '@/shared/constants/theme';
+import { makeStyles, spacing, typography } from '@/shared/theme';
 
 export interface DividerProps {
   /** Texte centré optionnel (ex : « ou »). */
@@ -11,6 +11,8 @@ export interface DividerProps {
 }
 
 export const Divider: React.FC<DividerProps> = ({ label, spacingSize = 'md', style }) => {
+  const styles = useStyles();
+
   const margin = { marginVertical: spacing[spacingSize] };
 
   if (!label) {
@@ -26,13 +28,14 @@ export const Divider: React.FC<DividerProps> = ({ label, spacingSize = 'md', sty
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   flex: {
     flex: 1,
   },
   label: {
     color: colors.textMuted,
     fontSize: typography.fontSizes.xs,
+    ...typography.weight.regular,
     marginHorizontal: spacing.sm,
   },
   line: {
@@ -43,4 +46,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
   },
-});
+}));

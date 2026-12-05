@@ -10,7 +10,7 @@ import {
   MultiDateCalendar,
   SectionHeader,
 } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
 import { useWhenPanel } from '../../hooks/useWhenPanel';
 import { DayRecap, OutingScheduling } from '../../types/scheduling';

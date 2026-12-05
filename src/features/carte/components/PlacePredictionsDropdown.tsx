@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText, ListItem } from '@/shared/components';
-import { colors, radii, spacing } from '@/shared/constants/theme';
+import { makeStyles, radii, spacing } from '@/shared/theme';
 import { GooglePlacePrediction } from '../services/googlePlaces';
 import { GoogleAttribution } from './GoogleAttribution';
 
@@ -15,6 +15,8 @@ export const PlacePredictionsDropdown: React.FC<PlacePredictionsDropdownProps> =
   predictions,
   onSelectPrediction,
 }) => {
+  const styles = useStyles();
+
   if (predictions.length === 0) return null;
 
   return (
@@ -47,7 +49,7 @@ export const PlacePredictionsDropdown: React.FC<PlacePredictionsDropdownProps> =
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   attribution: {
     borderTopColor: colors.border,
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -79,4 +81,4 @@ const styles = StyleSheet.create({
   dropdownScroll: {
     maxHeight: 220,
   },
-});
+}));

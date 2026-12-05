@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { AppModal, AppText, Button, ChipGroup, ChipOption } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { DisplayedPlacePhoto } from '../hooks/usePlacePhotos';
 import { PhotoReportReason } from '../types/contributions';
 

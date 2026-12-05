@@ -147,12 +147,18 @@ describe('planningUtils — gaps and start', () => {
   });
 
   it('waits for the group when only one person is available early', () => {
-    const slots = [slot('alice', '10:00', '23:00'), slot('bob', '18:00', '23:00'), slot('charlie', '18:00', '22:00')];
+    const slots = [
+      slot('alice', '10:00', '23:00'),
+      slot('bob', '18:00', '23:00'),
+      slot('charlie', '18:00', '22:00'),
+    ];
     expect(suggestStartTime(DAY, slots, MEMBERS)).toBe('18:00');
   });
 
   it('ignores members who do not attend and falls back without slots', () => {
-    expect(suggestStartTime(DAY, [slot('dan', '09:00', '10:00')], MEMBERS)).toBe(DEFAULT_PLANNING_START);
+    expect(suggestStartTime(DAY, [slot('dan', '09:00', '10:00')], MEMBERS)).toBe(
+      DEFAULT_PLANNING_START,
+    );
     expect(suggestStartTime(OTHER_DAY, AVAILABILITIES, MEMBERS)).toBe(DEFAULT_PLANNING_START);
   });
 });

@@ -1,31 +1,35 @@
 import React from 'react';
 import { StyleSheet, Text, TextProps, TextStyle } from 'react-native';
-import { colors, typography } from '@/shared/constants/theme';
+import { FontWeightName, ThemeColors, typography, useTheme } from '@/shared/theme';
 
 export type AppTextVariant = 'h1' | 'h2' | 'h3' | 'body' | 'bodySmall' | 'caption' | 'label';
 export type AppTextColor =
   'primary' | 'secondary' | 'muted' | 'accent' | 'success' | 'warning' | 'error';
-export type AppTextWeight = keyof typeof typography.fontWeights;
+export type AppTextWeight = FontWeightName;
 
 export interface AppTextProps extends TextProps {
   variant?: AppTextVariant;
   color?: AppTextColor;
+  /** Body weight. Headings always use the display font, so it is ignored on h1–h3. */
   weight?: AppTextWeight;
   align?: 'left' | 'center' | 'right';
   children: React.ReactNode;
 }
 
-const COLOR_MAP: Record<AppTextColor, string> = {
-  primary: colors.textPrimary,
-  secondary: colors.textSecondary,
-  muted: colors.textMuted,
-  accent: colors.primary,
-  success: colors.success,
-  warning: colors.warning,
-  error: colors.error,
-};
+const HEADING_VARIANTS: ReadonlySet<AppTextVariant> = new Set(['h1', 'h2', 'h3']);
 
-/** Texte typographié selon le thème Crazer. À utiliser à la place de `Text`. */
+const textColor = (colors: ThemeColors, color: AppTextColor): string =>
+  ({
+    primary: colors.textPrimary,
+    secondary: colors.textSecondary,
+    muted: colors.textMuted,
+    accent: colors.primaryText,
+    success: colors.success,
+    warning: colors.warning,
+    error: colors.error,
+  })[color];
+
+/** Text styled with the Crazer theme. Use it instead of `Text`. */
 export const AppText: React.FC<AppTextProps> = ({
   variant = 'body',
   color = 'primary',
@@ -34,50 +38,60 @@ export const AppText: React.FC<AppTextProps> = ({
   style,
   children,
   ...props
-}) => (
-  <Text
-    style={[
-      VARIANT_STYLES[variant],
-      { color: COLOR_MAP[color] },
-      weight ? { fontWeight: typography.fontWeights[weight] } : null,
-      align ? { textAlign: align } : null,
-      style,
-    ]}
-    accessibilityRole={variant.startsWith('h') ? 'header' : undefined}
-    {...props}
-  >
-    {children}
-  </Text>
-);
+}) => {
+  const { colors } = useTheme();
+  const isHeading = HEADING_VARIANTS.has(variant);
+
+  return (
+    <Text
+      style={[
+        VARIANT_STYLES[variant],
+        { color: textColor(colors, color) },
+        weight && !isHeading ? typography.weight[weight] : null,
+        align ? { textAlign: align } : null,
+        style,
+      ]}
+      accessibilityRole={isHeading ? 'header' : undefined}
+      {...props}
+    >
+      {children}
+    </Text>
+  );
+};
 
 const styles = StyleSheet.create({
   body: {
     fontSize: typography.fontSizes.md,
-    fontWeight: typography.fontWeights.regular,
+    lineHeight: 21,
+    ...typography.weight.regular,
   },
   bodySmall: {
     fontSize: typography.fontSizes.sm,
-    fontWeight: typography.fontWeights.regular,
+    lineHeight: 19,
+    ...typography.weight.regular,
   },
   caption: {
     fontSize: typography.fontSizes.xs,
-    fontWeight: typography.fontWeights.regular,
+    ...typography.weight.regular,
   },
   h1: {
-    fontSize: typography.fontSizes.xxl,
-    fontWeight: typography.fontWeights.bold,
+    fontSize: typography.fontSizes.xxl + 2,
+    lineHeight: 33,
+    ...typography.heading,
   },
   h2: {
     fontSize: typography.fontSizes.xl,
-    fontWeight: typography.fontWeights.bold,
+    lineHeight: 26,
+    ...typography.heading,
   },
   h3: {
     fontSize: typography.fontSizes.lg,
-    fontWeight: typography.fontWeights.semibold,
+    lineHeight: 22,
+    ...typography.heading,
   },
   label: {
     fontSize: typography.fontSizes.xs,
-    fontWeight: typography.fontWeights.medium,
+    ...typography.weight.semibold,
   },
 });
 

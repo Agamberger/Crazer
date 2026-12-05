@@ -1,8 +1,8 @@
 import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useStepBaseDate } from '@/features/outings/hooks/useStepBaseDate';
 import { AppText, Button, Loader } from '@/shared/components';
-import { colors, radii, spacing } from '@/shared/constants/theme';
+import { makeStyles, radii, spacing } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
 import { PlaceItem } from '../types/carte';
 import { buildPlannedStepValues, PlannedStepForm, PlannedStepValues } from './PlannedStepForm';
@@ -26,6 +26,8 @@ export const PlannedStepEditStep: React.FC<PlannedStepEditStepProps> = ({
   isSubmitting,
   error,
 }) => {
+  const styles = useStyles();
+
   const baseDate = useStepBaseDate(outing);
 
   return (
@@ -71,7 +73,7 @@ export const PlannedStepEditStep: React.FC<PlannedStepEditStepProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   parentOuting: {
     alignItems: 'center',
     backgroundColor: colors.surfaceLight,
@@ -92,4 +94,4 @@ const styles = StyleSheet.create({
   step: {
     flex: 1,
   },
-});
+}));

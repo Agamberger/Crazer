@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { Avatar, Button, ButtonVariant, ListItem } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { UserSearchResult } from '../types';
 import { getUserDisplayName } from '../utils/userDisplay';
 

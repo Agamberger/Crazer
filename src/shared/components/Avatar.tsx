@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Image, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { colors, typography } from '@/shared/constants/theme';
+import { Image, StyleProp, Text, View, ViewStyle } from 'react-native';
+import { makeStyles, typography } from '@/shared/theme';
 
 export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
@@ -42,6 +42,8 @@ export const Avatar: React.FC<AvatarProps> = ({
   style,
   testID,
 }) => {
+  const styles = useStyles();
+
   // On mémorise l'URL qui a échoué (et non un simple booléen) pour réessayer
   // automatiquement lorsqu'une nouvelle URL est fournie.
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -82,18 +84,18 @@ export const Avatar: React.FC<AvatarProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   container: {
     alignItems: 'center',
-    backgroundColor: colors.primaryDark,
+    backgroundColor: colors.primary,
     justifyContent: 'center',
   },
   image: {
     position: 'absolute',
   },
   initials: {
-    color: colors.textPrimary,
-    fontWeight: typography.fontWeights.bold,
+    color: colors.onPrimary,
+    ...typography.weight.bold,
   },
   onlineDot: {
     backgroundColor: colors.success,
@@ -103,4 +105,4 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 0,
   },
-});
+}));

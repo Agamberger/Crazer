@@ -1,7 +1,7 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText, Badge, IconButton } from '@/shared/components';
-import { colors, spacing } from '@/shared/constants/theme';
+import { makeStyles, spacing, useTheme } from '@/shared/theme';
 import { getPlaceCategoryLabel } from '../constants';
 import { PlaceItem } from '../types/carte';
 
@@ -17,12 +17,15 @@ export const PlaceDetailHeader: React.FC<PlaceDetailHeaderProps> = ({
   isSaved,
   onToggleSaved,
 }) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+
   const catInfo = getPlaceCategoryLabel(place.category);
 
   return (
     <View style={styles.header}>
       <View style={styles.row}>
-        <Badge label={catInfo.name} style={{ backgroundColor: catInfo.badgeColor }} />
+        <Badge label={catInfo.name} tone={catInfo.badgeTone} />
         {place.priceRange ? (
           <AppText variant="caption" color="muted" weight="semibold">
             {place.priceRange}
@@ -49,16 +52,18 @@ export interface PlaceOpenBadgeProps {
 }
 
 /** « 🟢 Ouvert » / « 🔴 Fermé » badge of a place. */
-export const PlaceOpenBadge: React.FC<PlaceOpenBadgeProps> = ({ isOpenNow }) =>
-  isOpenNow === undefined ? null : (
+export const PlaceOpenBadge: React.FC<PlaceOpenBadgeProps> = ({ isOpenNow }) => {
+  const styles = useStyles();
+  return isOpenNow === undefined ? null : (
     <Badge
       label={isOpenNow ? '🟢 Ouvert' : '🔴 Fermé'}
       tone="neutral"
       style={isOpenNow ? styles.openBadge : styles.closedBadge}
     />
   );
+};
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   closedBadge: {
     backgroundColor: colors.errorBackground,
   },
@@ -77,4 +82,4 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.xs,
   },
-});
+}));

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Modal, StyleSheet, View } from 'react-native';
+import { Modal, View } from 'react-native';
 import { Button } from '../Button';
-import { colors, spacing } from '../../constants/theme';
+import { makeStyles, spacing } from '@/shared/theme';
 import { CalendarPickerView } from './CalendarPickerView';
 import { PickerModeTabs } from './PickerModeTabs';
 import { TimePickerView } from './TimePickerView';
@@ -24,6 +24,8 @@ export const ThemedDateTimePicker: React.FC<ThemedDateTimePickerProps> = ({
   onConfirm,
   onCancel,
 }) => {
+  const styles = useStyles();
+
   const [currentMode, setCurrentMode] = useState<'date' | 'time'>(mode);
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date(value));
   const [viewYear, setViewYear] = useState<number>(() => value.getFullYear());
@@ -140,7 +142,7 @@ export const ThemedDateTimePicker: React.FC<ThemedDateTimePickerProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   actionBtn: {
     flex: 1,
   },
@@ -165,4 +167,4 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     width: '100%',
   },
-});
+}));

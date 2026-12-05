@@ -23,7 +23,7 @@ import {
   useVisibleOutings,
 } from '@/features/outings';
 import { useFriends } from '@/features/profil';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
 
 export default function HomeScreen() {
@@ -96,7 +96,12 @@ export default function HomeScreen() {
   ];
 
   return (
-    <Screen scrollable edges={['top', 'left', 'right']} contentStyle={styles.container} testID="home-screen">
+    <Screen
+      scrollable
+      edges={['top', 'left', 'right']}
+      contentStyle={styles.container}
+      testID="home-screen"
+    >
       <HomeHeader
         greeting={getGreeting()}
         firstName={getFirstName(user?.fullName, user?.email)}

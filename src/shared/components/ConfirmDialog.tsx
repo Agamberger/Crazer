@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
-import { colors, typography } from '@/shared/constants/theme';
+import { Text } from 'react-native';
+import { makeStyles, typography } from '@/shared/theme';
 import { AppModal } from './AppModal';
 import { Button } from './Button';
 
@@ -30,42 +30,46 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onConfirm,
   onCancel,
   testID = 'confirm-dialog',
-}) => (
-  <AppModal
-    visible={visible}
-    onClose={onCancel}
-    title={title}
-    dismissOnBackdrop={!loading}
-    testID={testID}
-    footer={
-      <>
-        <Button
-          title={cancelLabel}
-          variant="ghost"
-          size="sm"
-          onPress={onCancel}
-          disabled={loading}
-          testID={`${testID}-cancel`}
-        />
-        <Button
-          title={confirmLabel}
-          variant={destructive ? 'danger' : 'primary'}
-          size="sm"
-          onPress={onConfirm}
-          loading={loading}
-          testID={`${testID}-confirm`}
-        />
-      </>
-    }
-  >
-    {message ? <Text style={styles.message}>{message}</Text> : null}
-  </AppModal>
-);
+}) => {
+  const styles = useStyles();
+  return (
+    <AppModal
+      visible={visible}
+      onClose={onCancel}
+      title={title}
+      dismissOnBackdrop={!loading}
+      testID={testID}
+      footer={
+        <>
+          <Button
+            title={cancelLabel}
+            variant="ghost"
+            size="sm"
+            onPress={onCancel}
+            disabled={loading}
+            testID={`${testID}-cancel`}
+          />
+          <Button
+            title={confirmLabel}
+            variant={destructive ? 'danger' : 'primary'}
+            size="sm"
+            onPress={onConfirm}
+            loading={loading}
+            testID={`${testID}-confirm`}
+          />
+        </>
+      }
+    >
+      {message ? <Text style={styles.message}>{message}</Text> : null}
+    </AppModal>
+  );
+};
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   message: {
     color: colors.textSecondary,
     fontSize: typography.fontSizes.md,
+    ...typography.weight.regular,
     lineHeight: 22,
   },
-});
+}));

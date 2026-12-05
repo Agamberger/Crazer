@@ -39,11 +39,15 @@ describe('MapViewComponent — fallback web', () => {
       removeEventListener: () => undefined,
     });
     const utils = render(
-      <MapViewComponent places={[place]} onSelectPlace={jest.fn()} onRegionChange={onRegionChange} />,
+      <MapViewComponent
+        places={[place]}
+        onSelectPlace={jest.fn()}
+        onRegionChange={onRegionChange}
+      />,
       {
         createNodeMock: (element) =>
           element.type === 'iframe' ? { contentWindow: frameWindow } : null,
-      }
+      },
     );
     const send = (source: unknown, data: unknown) => act(() => messageHandler({ source, data }));
     return { ...utils, frameWindow, send };
@@ -51,7 +55,7 @@ describe('MapViewComponent — fallback web', () => {
 
   test('affiche la carte Leaflet dans une iframe, sans WebView ni MapLibre', () => {
     const { UNSAFE_root, queryByTestId } = render(
-      <MapViewComponent places={[place]} onSelectPlace={jest.fn()} />
+      <MapViewComponent places={[place]} onSelectPlace={jest.fn()} />,
     );
 
     const iframes = UNSAFE_root.findAll((node) => node.type === 'iframe');
@@ -64,7 +68,13 @@ describe('MapViewComponent — fallback web', () => {
   test('transmet la zone visible envoyée par la carte, et seulement par elle', () => {
     const onRegionChange = jest.fn();
     const { frameWindow, send } = mountWithFrame(onRegionChange);
-    const region = { type: 'REGION_CHANGE', latitude: 43.6, longitude: 1.44, zoomLevel: 13, radiusM: 3500 };
+    const region = {
+      type: 'REGION_CHANGE',
+      latitude: 43.6,
+      longitude: 1.44,
+      zoomLevel: 13,
+      radiusM: 3500,
+    };
 
     send({}, JSON.stringify(region));
     expect(onRegionChange).not.toHaveBeenCalled();
@@ -85,9 +95,12 @@ describe('MapViewComponent — fallback web', () => {
 
     rerender(
       <MapViewComponent
-        places={[place, { ...place, id: 'place-2', title: 'Chez Toulouse', latitude: 43.6, longitude: 1.44 }]}
+        places={[
+          place,
+          { ...place, id: 'place-2', title: 'Chez Toulouse', latitude: 43.6, longitude: 1.44 },
+        ]}
         onSelectPlace={jest.fn()}
-      />
+      />,
     );
 
     expect(srcDoc()).toBe(before);

@@ -28,7 +28,7 @@ describe('useOutingsStore', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (resolveStepBaseDate as jest.Mock).mockImplementation(
-      async (o: OutingRow) => new Date(o.start_date ?? Date.now())
+      async (o: OutingRow) => new Date(o.start_date ?? Date.now()),
     );
     useOutingsStore.setState({
       outings: [],
@@ -69,7 +69,7 @@ describe('useOutingsStore', () => {
 
   it('fetchOutings sets error state on failure', async () => {
     (outingService.fetchMyOutings as jest.Mock).mockRejectedValue(
-      new Error('Erreur de chargement')
+      new Error('Erreur de chargement'),
     );
 
     await useOutingsStore.getState().fetchOutings();
@@ -101,7 +101,7 @@ describe('useOutingsStore', () => {
         title: 'Nouvelle sortie',
         created_by: 'user-1',
         status: 'draft',
-      })
+      }),
     );
     expect(useOutingsStore.getState().outings[0]).toEqual(newOutingRow);
     expect(useOutingsStore.getState().isLoading).toBe(false);
@@ -132,9 +132,7 @@ describe('useOutingsStore', () => {
   });
 
   it('fetchOutingById handles error gracefully', async () => {
-    (outingService.getOutingById as jest.Mock).mockRejectedValue(
-      new Error('Sortie introuvable')
-    );
+    (outingService.getOutingById as jest.Mock).mockRejectedValue(new Error('Sortie introuvable'));
 
     const result = await useOutingsStore.getState().fetchOutingById('out-inexistant');
 
@@ -182,9 +180,7 @@ describe('useOutingsStore', () => {
   });
 
   it('updateOuting handles error gracefully', async () => {
-    (outingService.updateOuting as jest.Mock).mockRejectedValue(
-      new Error('Erreur de mise à jour')
-    );
+    (outingService.updateOuting as jest.Mock).mockRejectedValue(new Error('Erreur de mise à jour'));
 
     const result = await useOutingsStore.getState().updateOuting('out-789', { title: 'X' });
 
@@ -221,9 +217,7 @@ describe('useOutingsStore', () => {
   });
 
   it('deleteOuting handles error gracefully', async () => {
-    (outingService.deleteOuting as jest.Mock).mockRejectedValue(
-      new Error('Erreur suppression')
-    );
+    (outingService.deleteOuting as jest.Mock).mockRejectedValue(new Error('Erreur suppression'));
 
     const success = await useOutingsStore.getState().deleteOuting('out-999');
 
@@ -276,7 +270,7 @@ describe('useOutingsStore', () => {
 
     it('fetchPlannedOutings handles error gracefully and sets error state', async () => {
       (outingService.fetchPlannedOutings as jest.Mock).mockRejectedValue(
-        new Error('Réseau indisponible')
+        new Error('Réseau indisponible'),
       );
 
       const result = await useOutingsStore.getState().fetchPlannedOutings('out-1');
@@ -292,7 +286,7 @@ describe('useOutingsStore', () => {
         () =>
           new Promise((resolve) => {
             resolveFirstCall = resolve;
-          })
+          }),
       );
 
       useOutingsStore.setState({ selectedOutingId: 'out-1', plannedOutings: [] });
@@ -355,7 +349,9 @@ describe('useOutingsStore', () => {
 
       (outingService.createPlannedOuting as jest.Mock).mockResolvedValue(createdStep);
 
-      const result = await useOutingsStore.getState().createPlannedOuting('out-1', { userId: 'user-1' });
+      const result = await useOutingsStore
+        .getState()
+        .createPlannedOuting('out-1', { userId: 'user-1' });
 
       expect(outingService.createPlannedOuting).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -365,7 +361,7 @@ describe('useOutingsStore', () => {
           scheduled_for: '2026-08-30T18:00:00.000Z',
           duration_min: 60,
           status: 'pending',
-        })
+        }),
       );
       expect(result).toEqual(createdStep);
       expect(useOutingsStore.getState().plannedOutings).toEqual([createdStep]);
@@ -392,7 +388,7 @@ describe('useOutingsStore', () => {
         await useOutingsStore.getState().createPlannedOuting('out-1', { userId: 'user-1' });
 
         expect(outingService.createPlannedOuting).toHaveBeenCalledWith(
-          expect.objectContaining({ scheduled_for: '2026-11-14T18:00:00.000Z' })
+          expect.objectContaining({ scheduled_for: '2026-11-14T18:00:00.000Z' }),
         );
       }
     });
@@ -500,14 +496,16 @@ describe('useOutingsStore', () => {
 
       (outingService.createPlannedOuting as jest.Mock).mockResolvedValue(createdStep2);
 
-      const result = await useOutingsStore.getState().createPlannedOuting('out-1', { userId: 'user-1' });
+      const result = await useOutingsStore
+        .getState()
+        .createPlannedOuting('out-1', { userId: 'user-1' });
 
       expect(outingService.createPlannedOuting).toHaveBeenCalledWith(
         expect.objectContaining({
           outing_id: 'out-1',
           title: 'Étape 2',
           scheduled_for: '2026-08-30T19:00:00.000Z',
-        })
+        }),
       );
       expect(result).toEqual(createdStep2);
       expect(useOutingsStore.getState().plannedOutings).toHaveLength(2);

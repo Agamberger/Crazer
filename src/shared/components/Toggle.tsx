@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleProp, StyleSheet, Switch, Text, View, ViewStyle } from 'react-native';
-import { colors, opacity, spacing, typography } from '@/shared/constants/theme';
+import { StyleProp, Switch, Text, View, ViewStyle } from 'react-native';
+import { makeStyles, opacity, spacing, typography, useTheme } from '@/shared/theme';
 
 export interface ToggleProps {
   value: boolean;
@@ -21,31 +21,36 @@ export const Toggle: React.FC<ToggleProps> = ({
   disabled = false,
   style,
   testID,
-}) => (
-  <View style={[styles.row, disabled && styles.disabled, style]}>
-    {label || description ? (
-      <View style={styles.texts}>
-        {label ? <Text style={styles.label}>{label}</Text> : null}
-        {description ? <Text style={styles.description}>{description}</Text> : null}
-      </View>
-    ) : null}
-    <Switch
-      value={value}
-      onValueChange={onValueChange}
-      disabled={disabled}
-      trackColor={{ false: colors.surfaceLight, true: colors.primary }}
-      thumbColor={colors.white}
-      ios_backgroundColor={colors.surfaceLight}
-      accessibilityLabel={label}
-      testID={testID}
-    />
-  </View>
-);
+}) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.row, disabled && styles.disabled, style]}>
+      {label || description ? (
+        <View style={styles.texts}>
+          {label ? <Text style={styles.label}>{label}</Text> : null}
+          {description ? <Text style={styles.description}>{description}</Text> : null}
+        </View>
+      ) : null}
+      <Switch
+        value={value}
+        onValueChange={onValueChange}
+        disabled={disabled}
+        trackColor={{ false: colors.surfaceLight, true: colors.primary }}
+        thumbColor={colors.white}
+        ios_backgroundColor={colors.surfaceLight}
+        accessibilityLabel={label}
+        testID={testID}
+      />
+    </View>
+  );
+};
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   description: {
     color: colors.textSecondary,
     fontSize: typography.fontSizes.xs,
+    ...typography.weight.regular,
     marginTop: 2,
   },
   disabled: {
@@ -54,6 +59,7 @@ const styles = StyleSheet.create({
   label: {
     color: colors.textPrimary,
     fontSize: typography.fontSizes.md,
+    ...typography.weight.regular,
   },
   row: {
     alignItems: 'center',
@@ -65,4 +71,4 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: spacing.md,
   },
-});
+}));

@@ -1,7 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { StyleProp, StyleSheet, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
-import { colors, iconSizes, opacity, radii, spacing, typography } from '@/shared/constants/theme';
+import { StyleProp, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
+import {
+  iconSizes,
+  makeStyles,
+  opacity,
+  radii,
+  spacing,
+  typography,
+  useTheme,
+} from '@/shared/theme';
 
 export interface CheckboxProps {
   checked: boolean;
@@ -21,32 +29,36 @@ export const Checkbox: React.FC<CheckboxProps> = ({
   disabled = false,
   style,
   testID,
-}) => (
-  <TouchableOpacity
-    style={[styles.row, disabled && styles.disabled, style]}
-    onPress={() => onChange(!checked)}
-    disabled={disabled}
-    activeOpacity={opacity.pressed}
-    accessibilityRole="checkbox"
-    accessibilityState={{ checked, disabled }}
-    accessibilityLabel={label}
-    testID={testID}
-  >
-    <View style={[styles.box, checked && styles.boxChecked]}>
-      {checked ? (
-        <Ionicons name="checkmark" size={iconSizes.sm} color={colors.textPrimary} />
-      ) : null}
-    </View>
-    {label || description ? (
-      <View style={styles.texts}>
-        {label ? <Text style={styles.label}>{label}</Text> : null}
-        {description ? <Text style={styles.description}>{description}</Text> : null}
+}) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <TouchableOpacity
+      style={[styles.row, disabled && styles.disabled, style]}
+      onPress={() => onChange(!checked)}
+      disabled={disabled}
+      activeOpacity={opacity.pressed}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked, disabled }}
+      accessibilityLabel={label}
+      testID={testID}
+    >
+      <View style={[styles.box, checked && styles.boxChecked]}>
+        {checked ? (
+          <Ionicons name="checkmark" size={iconSizes.sm} color={colors.onPrimary} />
+        ) : null}
       </View>
-    ) : null}
-  </TouchableOpacity>
-);
+      {label || description ? (
+        <View style={styles.texts}>
+          {label ? <Text style={styles.label}>{label}</Text> : null}
+          {description ? <Text style={styles.description}>{description}</Text> : null}
+        </View>
+      ) : null}
+    </TouchableOpacity>
+  );
+};
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   box: {
     alignItems: 'center',
     borderColor: colors.textMuted,
@@ -63,6 +75,7 @@ const styles = StyleSheet.create({
   description: {
     color: colors.textSecondary,
     fontSize: typography.fontSizes.xs,
+    ...typography.weight.regular,
     marginTop: 2,
   },
   disabled: {
@@ -71,6 +84,7 @@ const styles = StyleSheet.create({
   label: {
     color: colors.textPrimary,
     fontSize: typography.fontSizes.md,
+    ...typography.weight.regular,
   },
   row: {
     alignItems: 'center',
@@ -81,4 +95,4 @@ const styles = StyleSheet.create({
     flex: 1,
     marginLeft: spacing.sm,
   },
-});
+}));

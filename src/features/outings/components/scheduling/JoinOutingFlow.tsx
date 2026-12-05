@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Button, EmptyState, Loader, Screen } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { JOIN_STAGES, useJoinOutingFlow } from '../../hooks/useJoinOutingFlow';
 import { AvailabilityStep } from './AvailabilityStep';
 import { MembersList } from './MembersList';
@@ -58,7 +58,13 @@ export const JoinOutingFlow: React.FC<JoinOutingFlowProps> = ({
       </View>
     ) : (
       <Button
-        title={flow.stage === 'members' ? 'Voir le récap' : flow.stage === 'availability' ? 'Envoyer mes dispos' : 'Suivant'}
+        title={
+          flow.stage === 'members'
+            ? 'Voir le récap'
+            : flow.stage === 'availability'
+              ? 'Envoyer mes dispos'
+              : 'Suivant'
+        }
         fullWidth
         disabled={!flow.canContinue}
         loading={flow.isSubmitting}
@@ -84,9 +90,7 @@ export const JoinOutingFlow: React.FC<JoinOutingFlowProps> = ({
     >
       {flow.stage === 'invite' ? (
         <>
-          <AppText color="secondary">
-            Invité par {flow.organizerName ?? 'un ami'}
-          </AppText>
+          <AppText color="secondary">Invité par {flow.organizerName ?? 'un ami'}</AppText>
           <AppText variant="h2">{flow.outing.title}</AppText>
           <AppText>Rejoindre ?</AppText>
         </>

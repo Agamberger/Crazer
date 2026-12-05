@@ -9,7 +9,10 @@ export const authService = {
   /**
    * Connexion par email et mot de passe.
    */
-  async signInWithEmail({ email, password }: SignInCredentials): Promise<{ session: Session; user: AuthUser }> {
+  async signInWithEmail({
+    email,
+    password,
+  }: SignInCredentials): Promise<{ session: Session; user: AuthUser }> {
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
@@ -36,7 +39,11 @@ export const authService = {
   /**
    * Création de compte directe par email et mot de passe (sans confirmation par email).
    */
-  async signUpWithEmail({ email, password, fullName }: SignUpCredentials): Promise<{ session: Session | null; user: AuthUser | null }> {
+  async signUpWithEmail({
+    email,
+    password,
+    fullName,
+  }: SignUpCredentials): Promise<{ session: Session | null; user: AuthUser | null }> {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,

@@ -19,7 +19,7 @@ describe('TabLayout Navbar Icons', () => {
   test("affiche l'accueil en premier, sans onglet Activités", () => {
     const { UNSAFE_root, queryByTestId } = render(<TabLayout />);
     const names = UNSAFE_root.findAll((node) => String(node.type) === 'Tabs.Screen').map(
-      (node) => node.props.name
+      (node) => node.props.name,
     );
 
     expect(names).toEqual(['index', 'sorties', 'carte', 'profil']);
@@ -29,5 +29,5 @@ describe('TabLayout Navbar Icons', () => {
 });
 
 const getTitle = (root: ReturnType<typeof render>['UNSAFE_root'], name: string): string =>
-  root.findAll((node) => String(node.type) === 'Tabs.Screen' && node.props.name === name)[0].props.options
-    .title;
+  root.findAll((node) => String(node.type) === 'Tabs.Screen' && node.props.name === name)[0].props
+    .options.title;

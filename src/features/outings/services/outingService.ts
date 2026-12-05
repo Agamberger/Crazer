@@ -29,11 +29,7 @@ export const outingService = {
    * Fetches a specific outing by its unique ID.
    */
   getOutingById: async (id: string): Promise<OutingRow> => {
-    const { data, error } = await supabase
-      .from('outings')
-      .select('*')
-      .eq('id', id)
-      .single();
+    const { data, error } = await supabase.from('outings').select('*').eq('id', id).single();
 
     if (error) {
       throw new Error(error.message);
@@ -46,11 +42,7 @@ export const outingService = {
    * Creates a new outing record in Supabase.
    */
   createOuting: async (payload: OutingInsert): Promise<OutingRow> => {
-    const { data, error } = await supabase
-      .from('outings')
-      .insert(payload)
-      .select()
-      .single();
+    const { data, error } = await supabase.from('outings').insert(payload).select().single();
 
     if (error) {
       throw new Error(error.message);
@@ -140,7 +132,7 @@ export const outingService = {
    */
   updatePlannedOuting: async (
     id: string,
-    updates: PlannedOutingUpdate
+    updates: PlannedOutingUpdate,
   ): Promise<PlannedOutingRow> => {
     const { data, error } = await supabase
       .from('planned_outings')
@@ -160,10 +152,7 @@ export const outingService = {
    * Deletes a planned outing by ID.
    */
   deletePlannedOuting: async (id: string): Promise<void> => {
-    const { error } = await supabase
-      .from('planned_outings')
-      .delete()
-      .eq('id', id);
+    const { error } = await supabase.from('planned_outings').delete().eq('id', id);
 
     if (error) {
       throw new Error(error.message);

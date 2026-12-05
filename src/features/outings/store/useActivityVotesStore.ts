@@ -82,7 +82,10 @@ export const useActivityVotesStore = create<ActivityVotesState>((set, get) => {
         }));
         return loaded;
       } catch (err: unknown) {
-        setLive({ error: errorMessage(err, 'Erreur lors du chargement des activités'), isLoading: false });
+        setLive({
+          error: errorMessage(err, 'Erreur lors du chargement des activités'),
+          isLoading: false,
+        });
         return null;
       }
     },

@@ -88,7 +88,7 @@ export const AddPlaceToOutingModal: React.FC<AddPlaceToOutingModalProps> = ({
       await onCreateNewOuting(place);
       handleClose();
     } catch {
-      setCreateError("Impossible de préparer la nouvelle sortie. Réessaie dans un instant.");
+      setCreateError('Impossible de préparer la nouvelle sortie. Réessaie dans un instant.');
     } finally {
       setIsCreatingOuting(false);
     }

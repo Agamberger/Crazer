@@ -19,7 +19,7 @@ describe('Nouveaux composants UI de Profil', () => {
           unlockedBadgesCount={1}
           totalBadgesCount={3}
           onOpenFriendsSearch={onOpenFriendsSearchMock}
-        />
+        />,
       );
 
       expect(getByText('Alexandre Martin')).toBeTruthy();

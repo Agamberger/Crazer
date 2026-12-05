@@ -1,12 +1,13 @@
 import React from 'react';
-import { Platform, View, StyleSheet } from 'react-native';
+import { Platform, View } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { colors } from '@/shared/constants/theme';
+import { makeStyles, useTheme } from '@/shared/theme';
 import { PlaceItem } from '../types/carte';
 import { MAP_STYLE_URLS } from '../constants';
 import { useMapStore } from '../store/useMapStore';
 import {
   buildLeafletHtml,
+  leafletMapColors,
   buildLeafletUpdateScript,
   LeafletMapState,
   MapVisibleArea,
@@ -40,6 +41,9 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
   onTilePlaces,
   onZoomChange,
 }) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+
   const handleRegionChange = (area: MapVisibleArea) => {
     onZoomChange?.(area.zoomLevel);
     onRegionChange?.(area);
@@ -71,11 +75,14 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
   leafletStateRef.current = leafletState;
 
   // Fallback Leaflet + OpenFreeMap vector tiles (Expo Go via WebView, web via iframe).
-  // Le HTML n'est reconstruit que si le style change : sinon chaque nouveau lieu rechargeait
-  // toute la carte et annulait le déplacement de l'utilisateur. Le reste passe par injectJavaScript.
+  // The HTML is only rebuilt when the map style or the app theme changes: otherwise each new
+  // place reloaded the whole map and cancelled the user's panning. The rest goes through
+  // injectJavaScript.
   const leafletHtmlSource = React.useMemo(
-    () => ({ html: buildLeafletHtml(mapStyleMode, leafletStateRef.current) }),
-    [mapStyleMode],
+    () => ({
+      html: buildLeafletHtml(mapStyleMode, leafletStateRef.current, leafletMapColors(colors)),
+    }),
+    [mapStyleMode, colors],
   );
 
   const selectPlaceById = (id: string) => {
@@ -156,7 +163,7 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   container: {
     backgroundColor: colors.background,
     flex: 1,
@@ -165,4 +172,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     flex: 1,
   },
-});
+}));

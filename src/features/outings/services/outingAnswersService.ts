@@ -34,7 +34,11 @@ export const outingAnswersService = {
    * (An `upsert` would try to rewrite `outing_id` / `user_id`, which are not updatable.)
    * A concurrent save that inserted first (unique violation) is resolved by updating again.
    */
-  saveMyAnswers: async (outingId: string, userId: string, answers: OutingAnswers): Promise<void> => {
+  saveMyAnswers: async (
+    outingId: string,
+    userId: string,
+    answers: OutingAnswers,
+  ): Promise<void> => {
     const columns = answersToColumns(answers);
     const updateExisting = async (): Promise<number> => {
       const { data, error } = await supabase

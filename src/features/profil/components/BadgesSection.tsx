@@ -1,51 +1,54 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText, Badge as StatusBadge, Card, SectionHeader } from '@/shared/components';
-import { colors, opacity, radii, spacing } from '@/shared/constants/theme';
+import { makeStyles, opacity, radii, spacing } from '@/shared/theme';
 import { Badge } from '@/shared/types';
 
 export interface BadgesSectionProps {
   badges: Badge[];
 }
 
-export const BadgesSection: React.FC<BadgesSectionProps> = ({ badges }) => (
-  <View style={styles.container} testID="badges-section">
-    <SectionHeader title="🏆 Badges & Accomplissements" style={styles.header} />
-    {badges.map((badge) => {
-      const isUnlocked = Boolean(badge.unlockedAt);
-      return (
-        <Card
-          key={badge.id}
-          style={[styles.badgeCard, !isUnlocked && styles.lockedCard]}
-          testID={`badge-card-${badge.id}`}
-        >
-          <View style={[styles.iconContainer, isUnlocked && styles.unlockedIconContainer]}>
-            <AppText>{isUnlocked ? '🏆' : '🔒'}</AppText>
-          </View>
-          <View style={styles.badgeInfo}>
-            <AppText
-              variant="bodySmall"
-              weight="bold"
-              color={isUnlocked ? 'primary' : 'secondary'}
-              style={styles.badgeTitle}
-            >
-              {badge.title}
-            </AppText>
-            <AppText variant="caption" color="secondary">
-              {badge.description}
-            </AppText>
-          </View>
-          <StatusBadge
-            label={isUnlocked ? 'Débloqué' : 'Verrouillé'}
-            tone={isUnlocked ? 'success' : 'neutral'}
-          />
-        </Card>
-      );
-    })}
-  </View>
-);
+export const BadgesSection: React.FC<BadgesSectionProps> = ({ badges }) => {
+  const styles = useStyles();
+  return (
+    <View style={styles.container} testID="badges-section">
+      <SectionHeader title="🏆 Badges & Accomplissements" style={styles.header} />
+      {badges.map((badge) => {
+        const isUnlocked = Boolean(badge.unlockedAt);
+        return (
+          <Card
+            key={badge.id}
+            style={[styles.badgeCard, !isUnlocked && styles.lockedCard]}
+            testID={`badge-card-${badge.id}`}
+          >
+            <View style={[styles.iconContainer, isUnlocked && styles.unlockedIconContainer]}>
+              <AppText>{isUnlocked ? '🏆' : '🔒'}</AppText>
+            </View>
+            <View style={styles.badgeInfo}>
+              <AppText
+                variant="bodySmall"
+                weight="bold"
+                color={isUnlocked ? 'primary' : 'secondary'}
+                style={styles.badgeTitle}
+              >
+                {badge.title}
+              </AppText>
+              <AppText variant="caption" color="secondary">
+                {badge.description}
+              </AppText>
+            </View>
+            <StatusBadge
+              label={isUnlocked ? 'Débloqué' : 'Verrouillé'}
+              tone={isUnlocked ? 'success' : 'neutral'}
+            />
+          </Card>
+        );
+      })}
+    </View>
+  );
+};
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   badgeCard: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -78,6 +81,6 @@ const styles = StyleSheet.create({
     opacity: opacity.disabled + 0.2,
   },
   unlockedIconContainer: {
-    backgroundColor: colors.primaryDark,
+    backgroundColor: colors.primary,
   },
-});
+}));

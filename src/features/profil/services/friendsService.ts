@@ -35,7 +35,9 @@ export const friendsService = {
     const { data: friendshipsData, error: friendshipsError } = await supabase
       .from('friendships')
       .select('id, user_id, friend_id, status')
-      .or(`and(user_id.eq.${currentUserId},friend_id.in.(${foundUserIds.join(',')})),and(friend_id.eq.${currentUserId},user_id.in.(${foundUserIds.join(',')}))`);
+      .or(
+        `and(user_id.eq.${currentUserId},friend_id.in.(${foundUserIds.join(',')})),and(friend_id.eq.${currentUserId},user_id.in.(${foundUserIds.join(',')}))`,
+      );
 
     if (friendshipsError) {
       throw new Error(`Erreur lors de la récupération des amitiés : ${friendshipsError.message}`);
@@ -181,8 +183,8 @@ export const friendsService = {
           f.status === 'accepted'
             ? 'accepted'
             : f.user_id === currentUserId
-            ? 'pending_sent'
-            : 'pending_received',
+              ? 'pending_sent'
+              : 'pending_received',
         friendshipId: f.id,
       };
 

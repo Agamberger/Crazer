@@ -1,8 +1,5 @@
 import { renderHook } from '@testing-library/react-native';
-import {
-  PLACES_SESSION_TTL_MS,
-  usePlacesSessionToken,
-} from '../hooks/usePlacesSessionToken';
+import { PLACES_SESSION_TTL_MS, usePlacesSessionToken } from '../hooks/usePlacesSessionToken';
 import * as googlePlacesService from '../services/googlePlacesService';
 
 jest.mock('../services/googlePlacesService');

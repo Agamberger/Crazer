@@ -7,7 +7,7 @@ import {
   TimeRange,
   TimeRangeField,
 } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { DEFAULT_TIME_RANGE } from '../../utils/availabilityUtils';
 
 export interface MyAvailabilityCardProps {
@@ -20,7 +20,11 @@ export interface MyAvailabilityCardProps {
 const CARD_STYLE = { gap: spacing.sm } as const;
 
 /** Late arrival / early departure: the user adjusts their own slot of the day. */
-export const MyAvailabilityCard: React.FC<MyAvailabilityCardProps> = ({ slot, isSaving, onSave }) => {
+export const MyAvailabilityCard: React.FC<MyAvailabilityCardProps> = ({
+  slot,
+  isSaving,
+  onSave,
+}) => {
   const savedStart = slot?.start ?? DEFAULT_TIME_RANGE.start;
   const savedEnd = slot?.end ?? DEFAULT_TIME_RANGE.end;
   const [range, setRange] = useState<TimeRange>({ start: savedStart, end: savedEnd });

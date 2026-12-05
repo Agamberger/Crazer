@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { colors, radii, spacing, typography } from '@/shared/constants/theme';
+import { StyleProp, Text, View, ViewStyle } from 'react-native';
+import { makeStyles, radii, spacing, typography, useTheme } from '@/shared/theme';
 import { Button } from './Button';
 import { IconName } from './types';
 
@@ -24,26 +24,30 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   onAction,
   style,
   testID = 'empty-state',
-}) => (
-  <View style={[styles.container, style]} testID={testID}>
-    <View style={styles.iconCircle}>
-      <Ionicons name={icon} size={32} color={colors.primary} />
+}) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.container, style]} testID={testID}>
+      <View style={styles.iconCircle}>
+        <Ionicons name={icon} size={32} color={colors.primaryText} />
+      </View>
+      <Text style={styles.title}>{title}</Text>
+      {description ? <Text style={styles.description}>{description}</Text> : null}
+      {actionLabel && onAction ? (
+        <Button
+          title={actionLabel}
+          onPress={onAction}
+          size="sm"
+          style={styles.action}
+          testID={`${testID}-action`}
+        />
+      ) : null}
     </View>
-    <Text style={styles.title}>{title}</Text>
-    {description ? <Text style={styles.description}>{description}</Text> : null}
-    {actionLabel && onAction ? (
-      <Button
-        title={actionLabel}
-        onPress={onAction}
-        size="sm"
-        style={styles.action}
-        testID={`${testID}-action`}
-      />
-    ) : null}
-  </View>
-);
+  );
+};
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   action: {
     marginTop: spacing.md,
   },
@@ -55,6 +59,7 @@ const styles = StyleSheet.create({
   description: {
     color: colors.textSecondary,
     fontSize: typography.fontSizes.sm,
+    ...typography.weight.regular,
     marginTop: spacing.xs,
     textAlign: 'center',
   },
@@ -70,7 +75,7 @@ const styles = StyleSheet.create({
   title: {
     color: colors.textPrimary,
     fontSize: typography.fontSizes.lg,
-    fontWeight: typography.fontWeights.semibold,
+    ...typography.heading,
     textAlign: 'center',
   },
-});
+}));

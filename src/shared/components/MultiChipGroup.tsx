@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { colors, spacing, typography } from '@/shared/constants/theme';
+import { StyleProp, Text, View, ViewStyle } from 'react-native';
+import { makeStyles, spacing, typography } from '@/shared/theme';
 import { Chip } from './Chip';
 import { ChipOption } from './ChipGroup';
 
@@ -37,6 +37,8 @@ export function MultiChipGroup<T extends string | number>({
   style,
   testID,
 }: MultiChipGroupProps<T>) {
+  const styles = useStyles();
+
   return (
     <View style={[styles.container, style]}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
@@ -58,7 +60,7 @@ export function MultiChipGroup<T extends string | number>({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -70,7 +72,7 @@ const styles = StyleSheet.create({
   label: {
     color: colors.textSecondary,
     fontSize: typography.fontSizes.xs,
-    fontWeight: typography.fontWeights.medium,
+    ...typography.weight.medium,
     marginBottom: spacing.xs,
   },
-});
+}));

@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText, Card, SectionHeader } from '@/shared/components';
 import { IconName } from '@/shared/components/types';
-import { colors, iconSizes, radii, spacing } from '@/shared/constants/theme';
+import { iconSizes, makeStyles, radii, spacing, useTheme } from '@/shared/theme';
 
 export interface QuickAction {
   id: string;
@@ -19,36 +19,40 @@ export interface QuickActionsProps {
 }
 
 /** Raccourcis de l'accueil (organiser une sortie, explorer la carte, trouver des amis…). */
-export const QuickActions: React.FC<QuickActionsProps> = ({ actions }) => (
-  <View testID="home-quick-actions">
-    <SectionHeader title="Raccourcis" />
-    {actions.map((action) => (
-      <Card
-        key={action.id}
-        onPress={action.onPress}
-        disabled={action.disabled}
-        style={styles.card}
-        accessibilityLabel={`${action.label}. ${action.description}`}
-        testID={`home-action-${action.id}`}
-      >
-        <View style={styles.row}>
-          <View style={styles.iconBox}>
-            <Ionicons name={action.icon} size={iconSizes.md} color={colors.primary} />
+export const QuickActions: React.FC<QuickActionsProps> = ({ actions }) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <View testID="home-quick-actions">
+      <SectionHeader title="Raccourcis" />
+      {actions.map((action) => (
+        <Card
+          key={action.id}
+          onPress={action.onPress}
+          disabled={action.disabled}
+          style={styles.card}
+          accessibilityLabel={`${action.label}. ${action.description}`}
+          testID={`home-action-${action.id}`}
+        >
+          <View style={styles.row}>
+            <View style={styles.iconBox}>
+              <Ionicons name={action.icon} size={iconSizes.md} color={colors.primaryText} />
+            </View>
+            <View style={styles.texts}>
+              <AppText weight="semibold">{action.label}</AppText>
+              <AppText variant="caption" color="secondary">
+                {action.description}
+              </AppText>
+            </View>
+            <Ionicons name="chevron-forward" size={iconSizes.md} color={colors.textMuted} />
           </View>
-          <View style={styles.texts}>
-            <AppText weight="semibold">{action.label}</AppText>
-            <AppText variant="caption" color="secondary">
-              {action.description}
-            </AppText>
-          </View>
-          <Ionicons name="chevron-forward" size={iconSizes.md} color={colors.textMuted} />
-        </View>
-      </Card>
-    ))}
-  </View>
-);
+        </Card>
+      ))}
+    </View>
+  );
+};
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   card: {
     marginBottom: spacing.sm,
   },
@@ -68,4 +72,4 @@ const styles = StyleSheet.create({
   texts: {
     flex: 1,
   },
-});
+}));

@@ -69,7 +69,11 @@ export const formatUpcomingDate = (value: string | null): string => {
   if (value === null) return UNDATED_OUTING_LABEL;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  const day = date.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+  const day = date.toLocaleDateString('fr-FR', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
   const time = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   return `${day} · ${time}`;
 };

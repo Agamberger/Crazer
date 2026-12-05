@@ -47,13 +47,17 @@ describe('rowToMemberAnswers', () => {
 describe('answersToColumns', () => {
   it('transforme un lieu vide en null et rogne le texte', () => {
     expect(answersToColumns({ ...EMPTY_ANSWERS, placeWish: '   ' }).place_wish).toBeNull();
-    expect(answersToColumns({ ...EMPTY_ANSWERS, placeWish: ' Bastille ' }).place_wish).toBe('Bastille');
+    expect(answersToColumns({ ...EMPTY_ANSWERS, placeWish: ' Bastille ' }).place_wish).toBe(
+      'Bastille',
+    );
   });
 
   it('reprend chaque réponse dans sa colonne', () => {
-    expect(
-      answersToColumns({ ...EMPTY_ANSWERS, budget: 'high', wishes: ['city'] }),
-    ).toMatchObject({ budget: 'high', wishes: ['city'], eat_before: null });
+    expect(answersToColumns({ ...EMPTY_ANSWERS, budget: 'high', wishes: ['city'] })).toMatchObject({
+      budget: 'high',
+      wishes: ['city'],
+      eat_before: null,
+    });
   });
 });
 
@@ -70,7 +74,9 @@ describe('period helpers', () => {
   });
 
   it('ne liste qu’une fois un séjour d’un seul jour', () => {
-    expect(daysFromPeriod({ periodStart: '2026-12-01', periodEnd: '2026-12-01' })).toEqual(['2026-12-01']);
+    expect(daysFromPeriod({ periodStart: '2026-12-01', periodEnd: '2026-12-01' })).toEqual([
+      '2026-12-01',
+    ]);
     expect(daysFromPeriod({ periodStart: null, periodEnd: null })).toEqual([]);
   });
 });
@@ -82,13 +88,19 @@ describe('validateAnswers', () => {
 
   it('exige une préférence pour une journée', () => {
     expect(validateAnswers('one_day', EMPTY_ANSWERS)).not.toBeNull();
-    expect(validateAnswers('one_day', { ...EMPTY_ANSWERS, dayPreferences: ['outdoor'] })).toBeNull();
+    expect(
+      validateAnswers('one_day', { ...EMPTY_ANSWERS, dayPreferences: ['outdoor'] }),
+    ).toBeNull();
   });
 
   it('exige une période pour des vacances', () => {
     expect(validateAnswers('holidays', EMPTY_ANSWERS)).not.toBeNull();
     expect(
-      validateAnswers('holidays', { ...EMPTY_ANSWERS, periodStart: '2026-12-01', periodEnd: '2026-12-08' }),
+      validateAnswers('holidays', {
+        ...EMPTY_ANSWERS,
+        periodStart: '2026-12-01',
+        periodEnd: '2026-12-08',
+      }),
     ).toBeNull();
   });
 });
@@ -112,7 +124,11 @@ describe('hasAnswersFor', () => {
     expect(hasAnswersFor('precise', { ...EMPTY_ANSWERS, eatBefore: false })).toBe(true);
     expect(hasAnswersFor('one_day', { ...EMPTY_ANSWERS, dayPreferences: ['indoor'] })).toBe(true);
     expect(
-      hasAnswersFor('holidays', { ...EMPTY_ANSWERS, periodStart: '2026-12-01', periodEnd: '2026-12-05' }),
+      hasAnswersFor('holidays', {
+        ...EMPTY_ANSWERS,
+        periodStart: '2026-12-01',
+        periodEnd: '2026-12-05',
+      }),
     ).toBe(true);
   });
 });

@@ -24,9 +24,7 @@ export interface StepAttendance {
 
 /** What happens between two consecutive steps. */
 export type PlanningGap =
-  | { kind: 'travel'; minutes: number }
-  | { kind: 'overlap'; minutes: number }
-  | { kind: 'none' };
+  { kind: 'travel'; minutes: number } | { kind: 'overlap'; minutes: number } | { kind: 'none' };
 
 /** A step of the day with its computed times, attendance and the gap before it. */
 export interface PlanningStepView {

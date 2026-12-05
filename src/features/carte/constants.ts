@@ -1,19 +1,20 @@
-import { colors } from '@/shared/constants/theme';
+import type { BadgeTone } from '@/shared/components/Badge';
 import { MapStyleMode } from './types/carte';
 
 export interface PlaceCategoryLabel {
   name: string;
-  badgeColor: string;
+  /** Badge tone: the theme decides the actual colors. */
+  badgeTone: BadgeTone;
 }
 
-/** Libellé et couleur de badge par catégorie de lieu (fiche lieu, ajout à une sortie). */
+/** Label and badge tone of each place category (place sheet, adding to an outing). */
 export const PLACE_CATEGORY_LABELS: Record<string, PlaceCategoryLabel> = {
-  resto: { name: 'Restaurant', badgeColor: colors.secondary },
-  bar: { name: 'Bar & Lounge', badgeColor: colors.accent },
-  activite: { name: 'Activité', badgeColor: colors.primary },
-  nature: { name: 'Outdoor', badgeColor: colors.success },
-  culture: { name: 'Culture', badgeColor: colors.warning },
-  all: { name: 'Lieu', badgeColor: colors.primary },
+  resto: { name: 'Restaurant', badgeTone: 'secondary' },
+  bar: { name: 'Bar & Lounge', badgeTone: 'info' },
+  activite: { name: 'Activité', badgeTone: 'primary' },
+  nature: { name: 'Outdoor', badgeTone: 'success' },
+  culture: { name: 'Culture', badgeTone: 'warning' },
+  all: { name: 'Lieu', badgeTone: 'primary' },
 };
 
 export const getPlaceCategoryLabel = (category: string): PlaceCategoryLabel =>

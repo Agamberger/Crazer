@@ -39,7 +39,10 @@ export const useOutingAnswersStore = create<OutingAnswersState>((set) => ({
       }));
       return answers;
     } catch (err: unknown) {
-      setLive({ error: errorMessage(err, 'Erreur lors du chargement des réponses'), isLoading: false });
+      setLive({
+        error: errorMessage(err, 'Erreur lors du chargement des réponses'),
+        isLoading: false,
+      });
       return null;
     }
   },
@@ -60,7 +63,10 @@ export const useOutingAnswersStore = create<OutingAnswersState>((set) => ({
         isSaving: false,
       }));
     } catch (err: unknown) {
-      setLive({ error: errorMessage(err, 'Erreur lors de l’enregistrement des réponses'), isSaving: false });
+      setLive({
+        error: errorMessage(err, 'Erreur lors de l’enregistrement des réponses'),
+        isSaving: false,
+      });
       throw err;
     }
   },

@@ -82,7 +82,7 @@ describe('Déconnexion : données du compte précédent effacées', () => {
     expectUserDataCleared();
   });
 
-  it("un SIGNED_OUT reçu de Supabase (session expirée, autre onglet) vide aussi les stores", async () => {
+  it('un SIGNED_OUT reçu de Supabase (session expirée, autre onglet) vide aussi les stores', async () => {
     let listener: ((event: AuthChangeEvent, session: Session | null) => void) | undefined;
     (authService.getCurrentSession as jest.Mock).mockResolvedValue({ session: null, user: null });
     (authService.onAuthStateChange as jest.Mock).mockImplementation((cb) => {
@@ -139,7 +139,7 @@ describe('Déconnexion : données du compte précédent effacées', () => {
     friendsSpy.mockRestore();
   });
 
-  it("ne vide rien si la déconnexion échoue", async () => {
+  it('ne vide rien si la déconnexion échoue', async () => {
     (authService.signOut as jest.Mock).mockRejectedValue(new Error('offline'));
     fillUserData();
 

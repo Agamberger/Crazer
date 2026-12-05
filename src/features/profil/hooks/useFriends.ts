@@ -26,28 +26,28 @@ export function useFriends() {
     (query: string) => {
       return searchUsersStore(query, currentUserId);
     },
-    [searchUsersStore, currentUserId]
+    [searchUsersStore, currentUserId],
   );
 
   const sendFriendRequest = useCallback(
     (targetUserId: string) => {
       return sendFriendRequestStore(currentUserId, targetUserId);
     },
-    [sendFriendRequestStore, currentUserId]
+    [sendFriendRequestStore, currentUserId],
   );
 
   const acceptFriendRequest = useCallback(
     (friendshipId: string) => {
       return acceptFriendRequestStore(friendshipId, currentUserId);
     },
-    [acceptFriendRequestStore, currentUserId]
+    [acceptFriendRequestStore, currentUserId],
   );
 
   const removeFriendship = useCallback(
     (friendshipId: string, targetUserId: string) => {
       return removeFriendshipStore(friendshipId, targetUserId);
     },
-    [removeFriendshipStore]
+    [removeFriendshipStore],
   );
 
   const fetchFriendsList = useCallback(() => {

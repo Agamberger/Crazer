@@ -1,7 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { StyleProp, StyleSheet, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
-import { colors, iconSizes, opacity, radii, spacing, typography } from '@/shared/constants/theme';
+import { StyleProp, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
+import {
+  iconSizes,
+  makeStyles,
+  opacity,
+  radii,
+  spacing,
+  typography,
+  useTheme,
+} from '@/shared/theme';
 import { IconName } from './types';
 
 export interface ListItemProps {
@@ -43,6 +51,9 @@ const ListItemComponent: React.FC<ListItemProps> = ({
   accessibilityLabel,
   testID,
 }) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+
   const interactive = Boolean(onPress || onLongPress);
   const chevron = showChevron ?? (interactive && !right);
   const titleColor = destructive ? colors.error : colors.textPrimary;
@@ -54,7 +65,7 @@ const ListItemComponent: React.FC<ListItemProps> = ({
         <Ionicons
           name={icon}
           size={iconSizes.md}
-          color={destructive ? colors.error : colors.primary}
+          color={destructive ? colors.error : colors.primaryText}
         />
       </View>
     ) : null);
@@ -121,7 +132,7 @@ const ListItemComponent: React.FC<ListItemProps> = ({
 export const ListItem = React.memo(ListItemComponent);
 ListItem.displayName = 'ListItem';
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   bordered: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
@@ -162,6 +173,7 @@ const styles = StyleSheet.create({
   subtitle: {
     color: colors.textSecondary,
     fontSize: typography.fontSizes.xs,
+    ...typography.weight.regular,
     marginTop: 2,
   },
   texts: {
@@ -169,6 +181,6 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: typography.fontSizes.md,
-    fontWeight: typography.fontWeights.medium,
+    ...typography.weight.medium,
   },
-});
+}));

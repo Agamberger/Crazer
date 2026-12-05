@@ -1,7 +1,7 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText, SearchBar } from '@/shared/components';
-import { colors, spacing, typography } from '@/shared/constants/theme';
+import { makeStyles, spacing, typography } from '@/shared/theme';
 import { PlaceCategoryFilter, PlaceItem } from '../types/carte';
 import { useMapStore } from '../store/useMapStore';
 import { usePlaceAutocomplete } from '../hooks/usePlaceAutocomplete';
@@ -19,6 +19,8 @@ export const MapHeaderSearch: React.FC<MapHeaderSearchProps> = ({
   onSelectPlace,
   onSelectGooglePlace,
 }) => {
+  const styles = useStyles();
+
   const selectedCategory = useMapStore((state) => state.selectedCategory);
   const setSelectedCategory = useMapStore((state) => state.setSelectedCategory);
   const setSelectedPlaceId = useMapStore((state) => state.setSelectedPlaceId);
@@ -124,7 +126,7 @@ export const MapHeaderSearch: React.FC<MapHeaderSearchProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   container: {
     width: '100%',
     zIndex: 10,
@@ -146,5 +148,6 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     fontSize: typography.fontSizes.sm,
+    ...typography.weight.regular,
   },
-});
+}));

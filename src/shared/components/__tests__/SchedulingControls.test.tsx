@@ -56,7 +56,11 @@ describe('MultiChipGroup', () => {
 describe('TimeRangeField', () => {
   it('affiche les heures formatées', () => {
     const { getByText } = render(
-      <TimeRangeField label="Lundi" value={{ start: '12:00', end: '21:30' }} onChange={jest.fn()} />,
+      <TimeRangeField
+        label="Lundi"
+        value={{ start: '12:00', end: '21:30' }}
+        onChange={jest.fn()}
+      />,
     );
     expect(getByText('Lundi')).toBeTruthy();
     expect(getByText('12h')).toBeTruthy();
@@ -65,7 +69,11 @@ describe('TimeRangeField', () => {
 
   it('signale un créneau invalide', () => {
     const { getByTestId } = render(
-      <TimeRangeField value={{ start: '22:00', end: '19:00' }} onChange={jest.fn()} testID="slot" />,
+      <TimeRangeField
+        value={{ start: '22:00', end: '19:00' }}
+        onChange={jest.fn()}
+        testID="slot"
+      />,
     );
     expect(getByTestId('slot-error')).toBeTruthy();
   });
@@ -142,7 +150,9 @@ describe('MultiDateCalendar', () => {
     expect(getByTestId('day-cell-10').props.accessibilityState).toMatchObject({ disabled: false });
     fireEvent.press(getByTestId('day-cell-9'));
     expect(onChange).not.toHaveBeenCalled();
-    expect(getByTestId('btn-prev-month').props.accessibilityState).toMatchObject({ disabled: true });
+    expect(getByTestId('btn-prev-month').props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
   });
 
   it('permet de choisir des jours dans les mois suivants, au-delà de l’année', () => {

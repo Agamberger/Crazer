@@ -3,13 +3,7 @@ import { DayKey } from './scheduling';
 
 /** Preferences asked for a `one_day` outing (stored in `outing_answers.day_preferences`). */
 export type DayPreference =
-  | 'morning'
-  | 'afternoon'
-  | 'evening'
-  | 'outdoor'
-  | 'indoor'
-  | 'active'
-  | 'relaxed';
+  'morning' | 'afternoon' | 'evening' | 'outdoor' | 'indoor' | 'active' | 'relaxed';
 
 /** Wishes asked for a `holidays` outing (stored in `outing_answers.wishes`). */
 export type HolidayWish = 'beach' | 'mountain' | 'city' | 'culture' | 'party' | 'relax';

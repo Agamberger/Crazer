@@ -33,7 +33,9 @@ src/features/auth/
 ## ⚡ Architecture & Composants
 
 ### 1. Service (`authService.ts`)
+
 Interagit directement avec l'instance `@supabase/supabase-js` :
+
 - `signInWithEmail({ email, password })` : Connexion par identifiants.
 - `signUpWithEmail({ email, password, fullName })` : Inscription d'un utilisateur.
 - `signOut()` : Déconnexion de la session.
@@ -41,9 +43,11 @@ Interagit directement avec l'instance `@supabase/supabase-js` :
 - `onAuthStateChange(callback)` : Abonnement temps réel aux changements de session Supabase.
 
 ### 2. Store Zustand (`useAuthStore.ts`)
+
 À la déconnexion (`logout()` ou événement `SIGNED_OUT` reçu de Supabase, par ex. session expirée), le store appelle `resetUserScopedStores()` (`@/shared/store`) : les stores enregistrés via `registerUserScopedStore` (sorties, amis, carte) reviennent à leur état initial, pour que le compte suivant ne voie jamais les données du précédent. **Tout nouveau store contenant des données d'utilisateur doit s'y enregistrer.** La remise à zéro invalide aussi les requêtes encore en cours : dans une action asynchrone, utiliser `const setLive = bindSetToSession(set)` (ou `captureUserSession()` hors d'un store) pour que les réponses arrivées après la déconnexion soient ignorées au lieu de réinjecter les données de l'ancien compte.
 
 Gère l'état global réactif de l'utilisateur et de la session :
+
 - `user: AuthUser | null`
 - `session: Session | null`
 - `isLoading: boolean`
@@ -51,12 +55,15 @@ Gère l'état global réactif de l'utilisateur et de la session :
 - `error: string | null`
 
 ### 3. Hook Custom (`useAuth.ts`)
+
 Expose de manière propre les sélecteurs Zustand et les actions aux composants React Native :
+
 ```typescript
 const { user, isAuthenticated, login, register, logout, isLoading, error } = useAuth();
 ```
 
 ### 4. Formulaires UI (`SignInForm` & `SignUpForm`)
+
 - Validation côté client (format d'email, longueur minimale du mot de passe, confirmation).
 - Gestion des états de chargement et des messages d'erreur.
 - Respect strict du thème graphique de Crazer et des règles d'accessibilité (`accessibilityLabel`, `testID`).
@@ -78,6 +85,7 @@ CREATE TRIGGER on_auth_user_created
 ## 🧪 Tests Automatisés
 
 Pour exécuter les tests spécifiques à la feature Auth :
+
 ```bash
 npm test -- src/features/auth
 ```

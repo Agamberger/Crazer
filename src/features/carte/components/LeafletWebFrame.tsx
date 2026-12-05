@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useTheme } from '@/shared/theme';
 import { MapStyleMode, PlaceItem } from '../types/carte';
 import {
   buildLeafletHtml,
+  leafletMapColors,
   buildLeafletUpdateMessage,
   LeafletMapState,
   MapVisibleArea,
@@ -44,7 +46,11 @@ export const LeafletWebFrame: React.FC<LeafletWebFrameProps> = ({
   onTilePlacesRef.current = onTilePlaces;
 
   // L'état initial est lu au moment du (re)chargement ; ensuite tout passe par postMessage.
-  const html = useMemo(() => buildLeafletHtml(mapStyleMode, stateRef.current), [mapStyleMode]);
+  const { colors } = useTheme();
+  const html = useMemo(
+    () => buildLeafletHtml(mapStyleMode, stateRef.current, leafletMapColors(colors)),
+    [mapStyleMode, colors],
+  );
 
   const pushState = useCallback(() => {
     frameRef.current?.contentWindow?.postMessage(buildLeafletUpdateMessage(stateRef.current), '*');

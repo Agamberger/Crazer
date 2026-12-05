@@ -1,7 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
-import { StyleProp, StyleSheet, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
-import { colors, iconSizes, opacity, radii, spacing, typography } from '@/shared/constants/theme';
+import { StyleProp, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
+import {
+  iconSizes,
+  makeStyles,
+  opacity,
+  radii,
+  spacing,
+  typography,
+  useTheme,
+} from '@/shared/theme';
 import { ThemedDateTimePicker } from './DateTimePicker';
 
 /** A time range expressed as `HH:mm` strings (e.g. `{ start: '18:00', end: '23:00' }`). */
@@ -57,6 +65,9 @@ export const TimeRangeField: React.FC<TimeRangeFieldProps> = ({
   style,
   testID = 'time-range',
 }) => {
+  const styles = useStyles();
+  const { colors } = useTheme();
+
   const [openBound, setOpenBound] = useState<Bound | null>(null);
   const pickerValue = useMemo(
     () => timeStringToDate(openBound ? value[openBound] : value.start),
@@ -115,7 +126,7 @@ export const TimeRangeField: React.FC<TimeRangeFieldProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   button: {
     alignItems: 'center',
     backgroundColor: colors.surfaceLight,
@@ -134,11 +145,12 @@ const styles = StyleSheet.create({
   buttonTitle: {
     color: colors.textSecondary,
     fontSize: typography.fontSizes.xs,
+    ...typography.weight.regular,
   },
   buttonValue: {
     color: colors.textPrimary,
     fontSize: typography.fontSizes.sm,
-    fontWeight: typography.fontWeights.semibold,
+    ...typography.weight.semibold,
   },
   container: {
     marginBottom: spacing.md,
@@ -149,16 +161,17 @@ const styles = StyleSheet.create({
   error: {
     color: colors.error,
     fontSize: typography.fontSizes.xs,
+    ...typography.weight.regular,
     marginTop: spacing.xs,
   },
   label: {
     color: colors.textSecondary,
     fontSize: typography.fontSizes.xs,
-    fontWeight: typography.fontWeights.medium,
+    ...typography.weight.medium,
     marginBottom: spacing.xs,
   },
   row: {
     flexDirection: 'row',
     gap: spacing.sm,
   },
-});
+}));

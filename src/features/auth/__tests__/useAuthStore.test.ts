@@ -55,7 +55,9 @@ describe('useAuthStore', () => {
   });
 
   it('doit capturer les erreurs de connexion', async () => {
-    (authService.signInWithEmail as jest.Mock).mockRejectedValue(new Error('Mot de passe incorrect'));
+    (authService.signInWithEmail as jest.Mock).mockRejectedValue(
+      new Error('Mot de passe incorrect'),
+    );
 
     await act(async () => {
       try {

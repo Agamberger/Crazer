@@ -20,7 +20,7 @@ describe('Bug Reproduction - CarteScreen Infinite Reload Loop', () => {
     });
   });
 
-  test('ne doit appeler la géolocalisation qu\'UNE SEULE fois au montage de CarteScreen', async () => {
+  test("ne doit appeler la géolocalisation qu'UNE SEULE fois au montage de CarteScreen", async () => {
     const { getByTestId } = render(<CarteScreen />);
 
     // Attendre que la géolocalisation et les requêtes initiales soient traitées

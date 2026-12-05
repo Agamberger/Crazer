@@ -21,13 +21,18 @@ describe('outingPlanningService', () => {
     expect(rpc).toHaveBeenCalledWith('apply_outing_planning', {
       p_outing_id: 'o1',
       p_steps: [{ id: 's1', scheduled_for: '2026-11-14T13:00:00.000Z', duration_min: 60 }],
-      p_placements: [{ activity_id: 'a1', scheduled_for: '2026-11-14T14:15:00.000Z', duration_min: 90 }],
+      p_placements: [
+        { activity_id: 'a1', scheduled_for: '2026-11-14T14:15:00.000Z', duration_min: 90 },
+      ],
     });
   });
 
   it('setMyAvailability calls the RPC with the slot of the day', async () => {
     rpc.mockResolvedValue({ data: null, error: null });
-    await outingPlanningService.setMyAvailability('o1', '2026-11-14', { start: '20:00', end: '23:00' });
+    await outingPlanningService.setMyAvailability('o1', '2026-11-14', {
+      start: '20:00',
+      end: '23:00',
+    });
     expect(rpc).toHaveBeenCalledWith('set_my_outing_availability', {
       p_outing_id: 'o1',
       p_day: '2026-11-14',

@@ -134,7 +134,10 @@ export const useOutingPlanning = (outingId: string | undefined): UseOutingPlanni
   const move = useCallback(
     async (stepId: string, direction: MoveDirection) => {
       if (!planning) return;
-      await apply(moveStep(planning, stepId, direction, travelMin), 'Impossible de déplacer l’étape.');
+      await apply(
+        moveStep(planning, stepId, direction, travelMin),
+        'Impossible de déplacer l’étape.',
+      );
     },
     [planning, travelMin, apply],
   );

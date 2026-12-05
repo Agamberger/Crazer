@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Button, Card } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { PlaceNameLabel } from '@/features/carte/components/PlaceNameLabel';
 import { ActivityVote } from '@/shared/types';
 import { ActivityResult } from '../../types/activities';

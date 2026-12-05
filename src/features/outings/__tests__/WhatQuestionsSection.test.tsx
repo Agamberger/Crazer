@@ -65,7 +65,9 @@ describe('WhatQuestionsSection — choix du type', () => {
 
     fireEvent.press(await findByTestId('outing-type-holidays'));
 
-    await waitFor(() => expect(outings.updateOuting).toHaveBeenCalledWith('o1', { outing_type: 'holidays' }));
+    await waitFor(() =>
+      expect(outings.updateOuting).toHaveBeenCalledWith('o1', { outing_type: 'holidays' }),
+    );
     expect(await findByTestId('what-type-label')).toBeTruthy();
   });
 
@@ -81,7 +83,9 @@ describe('WhatQuestionsSection — choix du type', () => {
     const { findByTestId } = renderQuestions();
     fireEvent.press(await findByTestId('outing-type-precise'));
     await waitFor(() =>
-      expect(useToastStore.getState().queue).toContainEqual(expect.objectContaining({ tone: 'error' })),
+      expect(useToastStore.getState().queue).toContainEqual(
+        expect.objectContaining({ tone: 'error' }),
+      ),
     );
   });
 
@@ -90,7 +94,9 @@ describe('WhatQuestionsSection — choix du type', () => {
     outings.updateOuting.mockResolvedValue({ ...OUTING, outing_type: null });
     const { findByTestId } = renderQuestions();
     fireEvent.press(await findByTestId('btn-what-change-type'));
-    await waitFor(() => expect(outings.updateOuting).toHaveBeenCalledWith('o1', { outing_type: null }));
+    await waitFor(() =>
+      expect(outings.updateOuting).toHaveBeenCalledWith('o1', { outing_type: null }),
+    );
     expect(await findByTestId('outing-type-precise')).toBeTruthy();
   });
 });
@@ -128,8 +134,16 @@ describe('WhatQuestionsSection — sortie précise', () => {
   it('préremplit avec les réponses déjà enregistrées et affiche la progression', async () => {
     answersService.fetchAnswers.mockResolvedValue([
       {
-        userId: 'alice', activityType: 'food', placeWish: '', preferredTime: null,
-        eatBefore: null, dayPreferences: [], periodStart: null, periodEnd: null, budget: null, wishes: [],
+        userId: 'alice',
+        activityType: 'food',
+        placeWish: '',
+        preferredTime: null,
+        eatBefore: null,
+        dayPreferences: [],
+        periodStart: null,
+        periodEnd: null,
+        budget: null,
+        wishes: [],
       },
     ]);
     const { findByTestId } = renderQuestions();
@@ -143,7 +157,9 @@ describe('WhatQuestionsSection — sortie précise', () => {
     const { findByTestId } = renderQuestions();
     fireEvent.press(await findByTestId('btn-what-save-answers'));
     await waitFor(() =>
-      expect(useToastStore.getState().queue).toContainEqual(expect.objectContaining({ tone: 'error' })),
+      expect(useToastStore.getState().queue).toContainEqual(
+        expect.objectContaining({ tone: 'error' }),
+      ),
     );
     expect(await findByTestId('what-answers-feedback')).toHaveTextContent(/Impossible/);
   });
@@ -170,8 +186,16 @@ describe('WhatQuestionsSection — robustesse', () => {
     answersService.fetchAttendingUserIds.mockResolvedValue(['alice']);
     answersService.fetchAnswers.mockResolvedValue(
       ['alice', 'declined-user'].map((userId) => ({
-        userId, activityType: 'food', placeWish: '', preferredTime: null,
-        eatBefore: null, dayPreferences: [], periodStart: null, periodEnd: null, budget: null, wishes: [],
+        userId,
+        activityType: 'food',
+        placeWish: '',
+        preferredTime: null,
+        eatBefore: null,
+        dayPreferences: [],
+        periodStart: null,
+        periodEnd: null,
+        budget: null,
+        wishes: [],
       })),
     );
     const { findByTestId } = renderQuestions();
@@ -181,8 +205,16 @@ describe('WhatQuestionsSection — robustesse', () => {
   it('ne compte pas un formulaire vide comme une réponse', async () => {
     answersService.fetchAnswers.mockResolvedValue([
       {
-        userId: 'alice', activityType: null, placeWish: '', preferredTime: null, eatBefore: null,
-        dayPreferences: [], periodStart: null, periodEnd: null, budget: null, wishes: [],
+        userId: 'alice',
+        activityType: null,
+        placeWish: '',
+        preferredTime: null,
+        eatBefore: null,
+        dayPreferences: [],
+        periodStart: null,
+        periodEnd: null,
+        budget: null,
+        wishes: [],
       },
     ]);
     const { findByTestId } = renderQuestions();
@@ -229,9 +261,18 @@ describe('WhatQuestionsSection — une journée et vacances', () => {
       jest.useFakeTimers({
         now: new Date(2026, 10, 1),
         doNotFake: [
-          'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate',
-          'clearImmediate', 'nextTick', 'queueMicrotask', 'requestAnimationFrame',
-          'cancelAnimationFrame', 'performance', 'hrtime',
+          'setTimeout',
+          'clearTimeout',
+          'setInterval',
+          'clearInterval',
+          'setImmediate',
+          'clearImmediate',
+          'nextTick',
+          'queueMicrotask',
+          'requestAnimationFrame',
+          'cancelAnimationFrame',
+          'performance',
+          'hrtime',
         ],
       });
     });

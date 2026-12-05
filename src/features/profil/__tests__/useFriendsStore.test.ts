@@ -98,7 +98,7 @@ describe('useFriendsStore', () => {
     expect(useFriendsStore.getState().isSearching).toBe(false);
     expect(useFriendsStore.getState().error).toBeNull();
   });
-  it("ignore une réponse de recherche arrivée après une recherche plus récente", async () => {
+  it('ignore une réponse de recherche arrivée après une recherche plus récente', async () => {
     const stale = [
       { id: 'u-old', email: null, fullName: 'Ancien', avatarUrl: null, friendshipStatus: 'none' },
     ];
@@ -107,7 +107,12 @@ describe('useFriendsStore', () => {
     ];
     let resolveStale: (value: typeof stale) => void = () => undefined;
     (friendsService.searchUsers as jest.Mock)
-      .mockImplementationOnce(() => new Promise((resolve) => { resolveStale = resolve; }))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveStale = resolve;
+          }),
+      )
       .mockResolvedValueOnce(fresh);
 
     const first = useFriendsStore.getState().searchUsers('an', 'user-1');

@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText, InlineAlert, Loader } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { useGooglePlaceDetails } from '../hooks/useGooglePlaces';
 import { GooglePlacesError, googlePlaceToPlaceItem } from '../services/googlePlaces';
 import { OutingTargetKind, PlaceItem } from '../types/carte';

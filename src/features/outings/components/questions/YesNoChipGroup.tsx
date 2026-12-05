@@ -19,7 +19,12 @@ const toYesNo = (value: boolean | null): YesNo | null => {
 };
 
 /** « Oui / Non » question whose answer can be cleared by pressing it again. */
-export const YesNoChipGroup: React.FC<YesNoChipGroupProps> = ({ label, value, onChange, testID }) => (
+export const YesNoChipGroup: React.FC<YesNoChipGroupProps> = ({
+  label,
+  value,
+  onChange,
+  testID,
+}) => (
   <ChipGroup<YesNo>
     label={label}
     options={YES_NO_OPTIONS}

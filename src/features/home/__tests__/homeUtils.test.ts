@@ -32,8 +32,8 @@ describe('getNextOuting', () => {
           makeOuting({ id: 'done', status: 'done', start_date: '2026-09-10T18:00:00Z' }),
           makeOuting({ id: 'cancel', status: 'cancelled', start_date: '2026-09-11T18:00:00Z' }),
         ],
-        NOW
-      )
+        NOW,
+      ),
     ).toBeNull();
   });
 
@@ -45,7 +45,7 @@ describe('getNextOuting', () => {
         makeOuting({ id: 'soon', status: 'draft', start_date: '2026-09-06T18:00:00Z' }),
         makeOuting({ id: 'done-soon', status: 'done', start_date: '2026-09-05T13:00:00Z' }),
       ],
-      NOW
+      NOW,
     );
     expect(next?.id).toBe('soon');
   });
@@ -56,7 +56,7 @@ describe('getNextOuting', () => {
         makeOuting({ id: 'old-draft', status: 'draft', start_date: '2026-08-01T18:00:00Z' }),
         makeOuting({ id: 'ongoing', status: 'ongoing', start_date: '2026-07-01T18:00:00Z' }),
       ],
-      NOW
+      NOW,
     );
     expect(next?.id).toBe('ongoing');
   });
@@ -68,7 +68,7 @@ describe('getNextOuting', () => {
         makeOuting({ id: 'recent', start_date: '2026-08-20T18:00:00Z' }),
         makeOuting({ id: 'invalid-date', start_date: 'pas une date' }),
       ],
-      NOW
+      NOW,
     );
     expect(next?.id).toBe('recent');
   });
@@ -101,7 +101,7 @@ describe('sorties sans date', () => {
   test('getNextOuting préfère une sortie datée à venir à une sortie sans date', () => {
     const next = getNextOuting(
       [undated('u'), makeOuting({ id: 'd', start_date: '2026-09-10T18:00:00Z' })],
-      NOW
+      NOW,
     );
     expect(next?.id).toBe('d');
   });
@@ -109,7 +109,7 @@ describe('sorties sans date', () => {
   test('getNextOuting préfère une sortie passée datée à une sortie sans date', () => {
     const next = getNextOuting(
       [undated('u'), makeOuting({ id: 'past', start_date: '2026-09-01T18:00:00Z' })],
-      NOW
+      NOW,
     );
     expect(next?.id).toBe('past');
   });
@@ -127,7 +127,7 @@ describe('sorties sans date', () => {
         makeOuting({ id: 'soon', start_date: '2026-09-06T18:00:00Z' }),
         undated('cancelled', 'cancelled'),
       ],
-      NOW
+      NOW,
     );
     expect(result.map((o) => o.id)).toEqual(['soon', 'late', 'u1', 'u2']);
   });
@@ -152,14 +152,14 @@ describe('getUpcomingOutings', () => {
         at('done', '2026-09-07T18:00:00Z', 'done'),
         at('cancelled', '2026-09-08T18:00:00Z', 'cancelled'),
       ],
-      NOW
+      NOW,
     );
     expect(result.map((o) => o.id)).toEqual(['soon', 'late']);
   });
 
   test("exclut la sortie déjà mise en avant et limite le nombre d'éléments", () => {
     const outings = Array.from({ length: 8 }, (_, i) =>
-      at(`o${i}`, `2026-09-${String(10 + i).padStart(2, '0')}T18:00:00Z`)
+      at(`o${i}`, `2026-09-${String(10 + i).padStart(2, '0')}T18:00:00Z`),
     );
     expect(getUpcomingOutings(outings, NOW, 'o0').map((o) => o.id)).toEqual([
       'o1',

@@ -9,7 +9,7 @@ import {
   TimeRangeField,
   Toggle,
 } from '@/shared/components';
-import { spacing } from '@/shared/constants/theme';
+import { spacing } from '@/shared/theme';
 import { OpeningPeriod, WeekDay } from '../types/contributions';
 import { areValidOpeningPeriods } from '../utils/openingPeriods';
 

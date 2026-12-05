@@ -1,6 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { colors, spacing, typography } from '@/shared/constants/theme';
+import { View, Text, TouchableOpacity } from 'react-native';
+import { makeStyles, spacing, typography } from '@/shared/theme';
 import { MapStyleMode } from '../types/carte';
 import { useMapStore } from '../store/useMapStore';
 
@@ -11,6 +11,8 @@ const MAP_STYLES: { id: MapStyleMode; label: string; icon: string }[] = [
 ];
 
 export const StyleSelector: React.FC = () => {
+  const styles = useStyles();
+
   const mapStyleMode = useMapStore((state) => state.mapStyleMode);
   const setMapStyleMode = useMapStore((state) => state.setMapStyleMode);
 
@@ -28,12 +30,7 @@ export const StyleSelector: React.FC = () => {
             accessibilityState={{ selected: isSelected }}
           >
             <Text style={styles.icon}>{styleItem.icon}</Text>
-            <Text
-              style={[
-                styles.label,
-                isSelected && styles.labelSelected,
-              ]}
-            >
+            <Text style={[styles.label, isSelected && styles.labelSelected]}>
               {styleItem.label}
             </Text>
           </TouchableOpacity>
@@ -43,7 +40,7 @@ export const StyleSelector: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   container: {
     flexDirection: 'row',
     backgroundColor: colors.surface,
@@ -71,14 +68,15 @@ const styles = StyleSheet.create({
   },
   icon: {
     fontSize: typography.fontSizes.xs,
+    ...typography.weight.regular,
   },
   label: {
     color: colors.textMuted,
     fontSize: typography.fontSizes.xs,
-    fontWeight: typography.fontWeights.medium,
+    ...typography.weight.medium,
   },
   labelSelected: {
-    color: colors.textPrimary,
-    fontWeight: typography.fontWeights.bold,
+    color: colors.onPrimary,
+    ...typography.weight.bold,
   },
-});
+}));

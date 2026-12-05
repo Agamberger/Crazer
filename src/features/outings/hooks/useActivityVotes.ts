@@ -132,7 +132,10 @@ export const useActivityVotes = (outingId: string | undefined): UseActivityVotes
   const remove = useCallback(
     async (activityId: string) => {
       if (!outingId) return;
-      await attempt(() => store().deleteActivity(outingId, activityId), 'Impossible de supprimer cette activité.');
+      await attempt(
+        () => store().deleteActivity(outingId, activityId),
+        'Impossible de supprimer cette activité.',
+      );
     },
     [outingId, attempt, store],
   );
