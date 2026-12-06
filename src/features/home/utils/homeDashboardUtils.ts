@@ -29,12 +29,27 @@ export const formatClock = (date: Date): string => {
   return `${date.getHours()}h${minutes === 0 ? '' : String(minutes).padStart(2, '0')}`;
 };
 
-/** « Aujourd'hui », « Demain » or « Dans 3 jours » (calendar days, not 24 h blocks). */
+/** Calendar days from the day of `now` to the day of `time` (negative in the past). */
+const daysFrom = (time: number, now: Date): number =>
+  Math.round((startOfDay(new Date(time)) - startOfDay(now)) / DAY_MS);
+
+/** The date is on a day before the day of `now`. */
+export const isBeforeToday = (value: string | null, now: Date = new Date()): boolean => {
+  const time = toTime(value);
+  return time !== null && daysFrom(time, now) < 0;
+};
+
+/**
+ * « Il y a 3 jours », « Hier », « Aujourd'hui », « Demain » or « Dans 3 jours »
+ * (calendar days, not 24 h blocks).
+ */
 export const formatRelativeDay = (value: string, now: Date = new Date()): string => {
   const time = toTime(value);
   if (time === null) return '';
-  const days = Math.round((startOfDay(new Date(time)) - startOfDay(now)) / DAY_MS);
-  if (days <= 0) return "Aujourd'hui";
+  const days = daysFrom(time, now);
+  if (days < -1) return `Il y a ${-days} jours`;
+  if (days === -1) return 'Hier';
+  if (days === 0) return "Aujourd'hui";
   if (days === 1) return 'Demain';
   return `Dans ${days} jours`;
 };
@@ -139,16 +154,14 @@ export interface HomeAgendaEntry {
 /** Description or status shown under an outing title. */
 const outingSubtitle = (outing: OutingRow): string => {
   const time = toTime(outing.start_date);
-  const clock =
-    time === null
-      ? UNDATED_OUTING_LABEL
-      : new Date(time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const clock = time === null ? UNDATED_OUTING_LABEL : formatClock(new Date(time));
   return [clock, outing.description?.trim()].filter(Boolean).join(' · ');
 };
 
 /**
- * The « Sorties prévues » list: the pending invitations and the upcoming outings (the featured
- * one excluded), soonest first, those without a date last.
+ * The « Sorties prévues » list: the pending invitations (always all of them) and the upcoming
+ * outings (the featured one excluded) filling the remaining rows, soonest first, those without
+ * a date last.
  */
 export const getHomeAgenda = (
   outings: OutingRow[],
@@ -158,21 +171,26 @@ export const getHomeAgenda = (
   limit = 5,
 ): HomeAgendaEntry[] => {
   const nowTime = now.getTime();
-  const entries: HomeAgendaEntry[] = [
-    ...invitations.map((invitation) => ({
-      outing: invitation.outing,
-      invitation,
-      subtitle: `Invité par ${invitation.organizerName}`,
-    })),
-    ...outings
-      .filter((outing) => isActiveOuting(outing) && outing.id !== excludeId)
-      .filter((outing) => {
-        const time = toTime(outing.start_date);
-        return time === null || time >= nowTime;
-      })
-      .map((outing) => ({ outing, invitation: null, subtitle: outingSubtitle(outing) })),
-  ];
   const timeOf = (entry: HomeAgendaEntry): number =>
     toTime(entry.outing.start_date) ?? Number.POSITIVE_INFINITY;
-  return entries.sort((a, b) => timeOf(a) - timeOf(b)).slice(0, limit);
+  const bySoonest = (a: HomeAgendaEntry, b: HomeAgendaEntry): number => timeOf(a) - timeOf(b);
+
+  const invitationEntries: HomeAgendaEntry[] = invitations.map((invitation) => ({
+    outing: invitation.outing,
+    invitation,
+    subtitle: `Invité par ${invitation.organizerName}`,
+  }));
+  const invitedIds = new Set(invitations.map((invitation) => invitation.outing.id));
+  const outingEntries: HomeAgendaEntry[] = outings
+    .filter((outing) => isActiveOuting(outing) && outing.id !== excludeId)
+    .filter((outing) => !invitedIds.has(outing.id))
+    .filter((outing) => {
+      const time = toTime(outing.start_date);
+      return time === null || time >= nowTime;
+    })
+    .map((outing) => ({ outing, invitation: null, subtitle: outingSubtitle(outing) }))
+    .sort(bySoonest)
+    .slice(0, Math.max(0, limit - invitationEntries.length));
+
+  return [...invitationEntries, ...outingEntries].sort(bySoonest);
 };

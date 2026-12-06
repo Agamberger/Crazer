@@ -147,6 +147,20 @@ describe('HeroOutingCard', () => {
     expect(onPress).toHaveBeenCalled();
   });
 
+  it('passée : « PASSÉE » et jours écoulés, pas « PROCHAINE · Aujourd’hui »', () => {
+    const { getByTestId } = render(
+      <HeroOutingCard
+        outing={{ ...OUTING, start_date: new Date(2026, 9, 19, 18).toISOString() }}
+        members={[]}
+        now={NOW}
+        onPress={jest.fn()}
+        progress={progress({})}
+      />,
+    );
+    expect(getByTestId('home-hero-status')).toHaveTextContent('PASSÉE');
+    expect(getByTestId('home-hero-top-right')).toHaveTextContent('Il y a 3 jours');
+  });
+
   it('sans date : « Date à définir » et pas de ligne « Quand »', () => {
     const { getByTestId, queryByText } = render(
       <HeroOutingCard

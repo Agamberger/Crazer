@@ -5,7 +5,7 @@ import { OutingMember } from '@/features/outings/types/scheduling';
 import { makeStyles, opacity, radii, spacing, typography } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
 import { OutingProgress } from '../utils/homeDashboardUtils';
-import { formatClock, formatRelativeDay } from '../utils/homeDashboardUtils';
+import { formatClock, formatRelativeDay, isBeforeToday } from '../utils/homeDashboardUtils';
 import { AvatarStack } from './AvatarStack';
 
 export interface HeroOutingCardProps {
@@ -40,6 +40,9 @@ export const HeroOutingCard: React.FC<HeroOutingCardProps> = ({
 }) => {
   const styles = useStyles();
   const { isLive, step, stepIsCurrent, endsAt, stepNumber, stepCount } = progress;
+  const isPast = !isLive && isBeforeToday(outing.start_date, now);
+  const statusLabel = isLive ? 'EN COURS' : isPast ? 'PASSÉE' : 'PROCHAINE';
+  const statusA11y = isLive ? 'En cours' : isPast ? 'Sortie passée' : 'Prochaine sortie';
 
   const topRight = isLive
     ? stepCount > 0 && stepNumber > 0
@@ -66,14 +69,14 @@ export const HeroOutingCard: React.FC<HeroOutingCardProps> = ({
       onPress={onPress}
       activeOpacity={opacity.pressed}
       accessibilityRole="button"
-      accessibilityLabel={`${isLive ? 'En cours' : 'Prochaine sortie'} : ${outing.title}`}
+      accessibilityLabel={`${statusA11y} : ${outing.title}`}
       testID="home-hero"
     >
       <View style={styles.top}>
         <View style={styles.status}>
           {isLive ? <View style={styles.dot} /> : null}
           <Text style={styles.statusText} testID="home-hero-status">
-            {isLive ? 'EN COURS' : 'PROCHAINE'}
+            {statusLabel}
           </Text>
         </View>
         {topRight ? (
@@ -133,9 +136,9 @@ const useStyles = makeStyles(({ colors }) => ({
   dot: {
     backgroundColor: colors.onSecondary,
     borderRadius: radii.full,
-    height: 8,
+    height: spacing.sm,
     marginRight: spacing.sm - 2,
-    width: 8,
+    width: spacing.sm,
   },
   status: {
     alignItems: 'center',

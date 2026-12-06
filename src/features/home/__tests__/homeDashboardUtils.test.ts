@@ -49,6 +49,12 @@ describe('formats', () => {
     expect(formatRelativeDay(at(25), NOW)).toBe('Dans 3 jours');
   });
 
+  it('ne présente pas une date passée comme « Aujourd’hui »', () => {
+    const at = (day: number) => new Date(2026, 9, day, 9).toISOString();
+    expect(formatRelativeDay(at(21), NOW)).toBe('Hier');
+    expect(formatRelativeDay(at(19), NOW)).toBe('Il y a 3 jours');
+  });
+
   it('donne le jour et le numéro de la tuile de date', () => {
     expect(getDateTile(new Date(2026, 9, 25, 18).toISOString())).toEqual({
       weekday: 'DIM',
@@ -165,7 +171,7 @@ describe('getHomeAgenda', () => {
     ];
     const agenda = getHomeAgenda(outings, [invitation], NOW, 'featured');
     expect(agenda.map((entry) => entry.outing.id)).toEqual(['brunch', 'inv', 'undated']);
-    expect(agenda[0].subtitle).toBe('11:00 · Les Coloc');
+    expect(agenda[0].subtitle).toBe('11h · Les Coloc');
     expect(agenda[1].subtitle).toBe('Invité par Inès');
     expect(agenda[1].invitation).toBe(invitation);
     expect(agenda[2].subtitle).toBe('Date à définir');
@@ -176,5 +182,28 @@ describe('getHomeAgenda', () => {
       outing({ id: `o${i}`, start_date: new Date(2026, 9, 23 + i).toISOString() }),
     );
     expect(getHomeAgenda(outings, [], NOW)).toHaveLength(5);
+  });
+
+  it('garde toujours les invitations à répondre, même au-delà de la limite', () => {
+    const outings = Array.from({ length: 8 }, (_, i) =>
+      outing({ id: `o${i}`, start_date: new Date(2026, 9, 23 + i).toISOString() }),
+    );
+    const undatedInvitation: OutingInvitation = {
+      ...invitation,
+      outing: outing({ id: 'inv-undated', start_date: null }),
+    };
+    const ids = getHomeAgenda(outings, [invitation, undatedInvitation], NOW).map(
+      (entry) => entry.outing.id,
+    );
+    expect(ids).toHaveLength(5);
+    expect(ids).toContain('inv');
+    expect(ids).toContain('inv-undated');
+  });
+
+  it('ne liste pas deux fois une sortie qui est aussi une invitation', () => {
+    const outings = [outing({ id: 'inv', start_date: invitation.outing.start_date })];
+    const agenda = getHomeAgenda(outings, [invitation], NOW);
+    expect(agenda.map((entry) => entry.outing.id)).toEqual(['inv']);
+    expect(agenda[0].invitation).toBe(invitation);
   });
 });

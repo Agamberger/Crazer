@@ -121,7 +121,7 @@ const useStyles = makeStyles(({ colors }) => ({
   },
   tileWeekday: {
     color: colors.textSecondary,
-    fontSize: 10,
+    fontSize: typography.fontSizes.xs,
     ...typography.weight.semibold,
   },
   title: {
