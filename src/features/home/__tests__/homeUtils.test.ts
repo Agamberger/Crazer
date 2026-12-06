@@ -2,7 +2,6 @@ import { OutingRow } from '@/shared/types';
 import {
   formatUpcomingDate,
   getFirstName,
-  getGreeting,
   getNextOuting,
   getUpcomingOutings,
 } from '../utils/homeUtils';
@@ -71,15 +70,6 @@ describe('getNextOuting', () => {
       NOW,
     );
     expect(next?.id).toBe('recent');
-  });
-});
-
-describe('getGreeting', () => {
-  test('dit bonjour en journée et bonsoir le soir ou la nuit', () => {
-    expect(getGreeting(new Date(2026, 8, 5, 9))).toBe('Bonjour');
-    expect(getGreeting(new Date(2026, 8, 5, 17, 59))).toBe('Bonjour');
-    expect(getGreeting(new Date(2026, 8, 5, 18))).toBe('Bonsoir');
-    expect(getGreeting(new Date(2026, 8, 5, 2))).toBe('Bonsoir');
   });
 });
 
