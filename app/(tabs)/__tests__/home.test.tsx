@@ -1,10 +1,12 @@
 import React from 'react';
-import { fireEvent, render, within } from '@testing-library/react-native';
+import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { useRouter } from 'expo-router';
 import HomeScreen from '../index';
-import { useOutingSchedulingStore, useOutingsStore } from '@/features/outings';
+import { outingService, useOutingSchedulingStore, useOutingsStore } from '@/features/outings';
 import { useToastStore } from '@/shared/store/useToastStore';
 import { OutingRow } from '@/shared/types';
+
+jest.mock('@/shared/lib/supabase', () => ({ supabase: {} }));
 
 const mockPendingRequests: { id: string }[] = [];
 
@@ -50,6 +52,7 @@ describe('HomeScreen (Accueil)', () => {
     mockCreateOuting.mockReset();
     mockPendingRequests.length = 0;
     useToastStore.getState().clear();
+    jest.spyOn(outingService, 'fetchPlannedOutings').mockResolvedValue([]);
     useOutingsStore.setState({
       outings: [],
       selectedOutingId: null,
@@ -66,10 +69,11 @@ describe('HomeScreen (Accueil)', () => {
     });
   });
 
-  test("salue l'utilisateur par son prénom et charge les sorties", () => {
-    const { getByText } = render(<HomeScreen />);
+  test("salue l'utilisateur par son prénom, affiche la date et charge les sorties", () => {
+    const { getByText, getByTestId } = render(<HomeScreen />);
 
-    expect(getByText(/, Alice 👋$/)).toBeTruthy();
+    expect(getByText('Salut Alice')).toBeTruthy();
+    expect(getByTestId('home-date')).toBeTruthy();
     expect(mockFetchOutings).toHaveBeenCalled();
   });
 
@@ -81,47 +85,87 @@ describe('HomeScreen (Accueil)', () => {
         makeOuting({ id: 'done', title: 'Terminée', status: 'done', start_date: inDays(0.5) }),
       ],
     });
-    const { getByTestId, getByText, queryByText } = render(<HomeScreen />);
+    const { getByTestId, queryByText } = render(<HomeScreen />);
 
-    expect(getByText('Bowling')).toBeTruthy();
-    // The other upcoming outing moves to « À venir », the finished one is not listed.
-    expect(within(getByTestId('home-upcoming-outings')).getByText('Ciné')).toBeTruthy();
+    expect(getByTestId('home-hero-title')).toHaveTextContent('Bowling');
+    expect(getByTestId('home-hero-status')).toHaveTextContent('PROCHAINE');
+    // The other upcoming outing moves to « Sorties prévues », the finished one is not listed.
+    expect(within(getByTestId('home-agenda')).getByText('Ciné')).toBeTruthy();
     expect(queryByText('Terminée')).toBeNull();
 
-    fireEvent.press(getByTestId('home-next-outing-card'));
+    fireEvent.press(getByTestId('home-hero'));
 
     expect(router.push).toHaveBeenCalledWith({ pathname: '/outing/[id]', params: { id: 'next' } });
   });
 
-  test('« Voir tout » ouvre la liste des sorties', () => {
-    useOutingsStore.setState({ outings: [makeOuting({ id: 'next' })] });
+  test('met en avant la sortie en cours avec son étape du moment', async () => {
+    const now = Date.now();
+    useOutingsStore.setState({
+      outings: [
+        makeOuting({ id: 'live', title: 'Virée', status: 'ongoing', start_date: inDays(0) }),
+      ],
+    });
+    jest.spyOn(outingService, 'fetchPlannedOutings').mockResolvedValue(
+      [
+        { id: 's1', title: 'Apéro', at: now - 3 * 3_600_000 },
+        { id: 's2', title: 'Bowling', at: now - 600_000 },
+        { id: 's3', title: 'Resto', at: now + 3_600_000 },
+      ].map(
+        ({ id, title, at }) =>
+          ({
+            id,
+            title,
+            outing_id: 'live',
+            scheduled_for: new Date(at).toISOString(),
+            duration_min: 60,
+            status: 'pending',
+          }) as never,
+      ),
+    );
+    const { getByTestId } = render(<HomeScreen />);
+
+    expect(getByTestId('home-hero-status')).toHaveTextContent('EN COURS');
+    await waitFor(() =>
+      expect(getByTestId('home-hero-top-right')).toHaveTextContent('Étape 2 sur 3'),
+    );
+    expect(getByTestId('home-hero-detail')).toHaveTextContent(
+      /^Bowling · jusqu'à \d{1,2}h(\d{2})?$/,
+    );
+  });
+
+  test('« Tout voir » ouvre la liste des sorties', () => {
+    useOutingsStore.setState({
+      outings: [makeOuting({ id: 'next' }), makeOuting({ id: 'later', start_date: inDays(9) })],
+    });
     const { getByText } = render(<HomeScreen />);
 
-    fireEvent.press(getByText('Voir tout'));
+    fireEvent.press(getByText('Tout voir'));
 
     expect(router.push).toHaveBeenCalledWith('/(tabs)/sorties');
   });
 
   test("l'état vide ouvre l'écran de création de sortie", () => {
-    const { getByTestId } = render(<HomeScreen />);
+    const { getByTestId, queryByTestId } = render(<HomeScreen />);
 
-    const emptyState = getByTestId('home-next-outing-empty');
+    const emptyState = getByTestId('home-empty');
     fireEvent.press(within(emptyState).getByText('Organiser une sortie'));
 
     expect(router.push).toHaveBeenCalledWith('/outing/create');
     expect(mockCreateOuting).not.toHaveBeenCalled();
+    expect(queryByTestId('home-stats')).toBeNull();
   });
 
-  test("le raccourci « Organiser une sortie » ouvre l'écran de création sans créer de sortie", () => {
+  test('« + Organiser une sortie » ouvre la création sans créer de sortie', () => {
+    useOutingsStore.setState({ outings: [makeOuting({ id: 'next' })] });
     const { getByTestId } = render(<HomeScreen />);
 
-    fireEvent.press(getByTestId('home-action-create-outing'));
+    fireEvent.press(getByTestId('home-create-outing'));
 
     expect(router.push).toHaveBeenCalledWith('/outing/create');
     expect(mockCreateOuting).not.toHaveBeenCalled();
   });
 
-  test('charge les invitations et ouvre le parcours « Rejoindre »', () => {
+  test('charge les invitations et « Répondre » ouvre le parcours « Rejoindre »', () => {
     useOutingSchedulingStore.setState({
       invitations: [
         {
@@ -134,9 +178,10 @@ describe('HomeScreen (Accueil)', () => {
     const { getByTestId, getByText } = render(<HomeScreen />);
 
     expect(mockFetchInvitations).toHaveBeenCalledWith('user-1');
-    expect(getByText('✉️ Invité par Macéo')).toBeTruthy();
+    expect(getByText('Invité par Macéo')).toBeTruthy();
+    expect(getByTestId('home-agenda-reply-invited-outing')).toBeTruthy();
 
-    fireEvent.press(getByTestId('invitation-invited-outing'));
+    fireEvent.press(getByTestId('home-agenda-invited-outing'));
 
     expect(router.push).toHaveBeenCalledWith({
       pathname: '/outing/[id]/join',
@@ -144,7 +189,7 @@ describe('HomeScreen (Accueil)', () => {
     });
   });
 
-  test('liste les prochaines sorties dans « À venir » et ouvre celle choisie', () => {
+  test('ouvre la sortie choisie dans « Sorties prévues »', () => {
     useOutingsStore.setState({
       outings: [
         makeOuting({ id: 'next', title: 'Bowling', start_date: inDays(1) }),
@@ -153,54 +198,30 @@ describe('HomeScreen (Accueil)', () => {
     });
     const { getByTestId } = render(<HomeScreen />);
 
-    fireEvent.press(getByTestId('home-upcoming-later'));
+    fireEvent.press(getByTestId('home-agenda-later'));
 
     expect(router.push).toHaveBeenCalledWith({ pathname: '/outing/[id]', params: { id: 'later' } });
   });
 
-  test('« + Sortie » ouvre l’écran de création', () => {
-    useOutingsStore.setState({
-      outings: [
-        makeOuting({ id: 'next', start_date: inDays(1) }),
-        makeOuting({ id: 'later', start_date: inDays(10) }),
-      ],
-    });
-    const { getByText } = render(<HomeScreen />);
-
-    fireEvent.press(getByText('+ Sortie'));
-
-    expect(router.push).toHaveBeenCalledWith('/outing/create');
-  });
-
-  test('affiche les participants du prochain RDV et charge ses membres', () => {
+  test('affiche les participants de la sortie mise en avant et charge ses membres', () => {
     useOutingsStore.setState({ outings: [makeOuting({ id: 'next', title: 'Bowling' })] });
+    const member = (userId: string, displayName: string) => ({
+      userId,
+      displayName,
+      avatarUrl: null,
+      status: 'accepted' as const,
+      isOrganizer: userId === 'user-1',
+    });
     useOutingSchedulingStore.setState({
       schedulingByOutingId: {
         next: {
           days: [],
           availabilities: [],
           members: [
-            {
-              userId: 'user-1',
-              displayName: 'Alice',
-              avatarUrl: null,
-              status: 'accepted',
-              isOrganizer: true,
-            },
-            {
-              userId: 'bob',
-              displayName: 'Bob',
-              avatarUrl: null,
-              status: 'accepted',
-              isOrganizer: false,
-            },
-            {
-              userId: 'lili',
-              displayName: 'Lili',
-              avatarUrl: null,
-              status: 'invited',
-              isOrganizer: false,
-            },
+            member('user-1', 'Alice Dupont'),
+            member('bob', 'Bob Martin'),
+            member('lili', 'Lili Roy'),
+            member('max', 'Max Leroy'),
           ],
         },
       },
@@ -208,8 +229,9 @@ describe('HomeScreen (Accueil)', () => {
     const { getByTestId, getByText } = render(<HomeScreen />);
 
     expect(mockFetchScheduling).toHaveBeenCalledWith({ id: 'next', created_by: 'user-1' });
-    expect(getByTestId('home-next-outing-participants')).toBeTruthy();
-    expect(getByText('2 participants · 1 en attente')).toBeTruthy();
+    expect(getByTestId('home-hero-participants')).toBeTruthy();
+    expect(getByText('AD')).toBeTruthy();
+    expect(getByText('+2')).toBeTruthy();
   });
 
   test('masque les sorties dont on est seulement invité ou qu’on a refusées', () => {
@@ -221,23 +243,39 @@ describe('HomeScreen (Accueil)', () => {
       ],
     });
     useOutingSchedulingStore.setState({ nonAttendingOutingIds: ['invited', 'declined'] });
-    const { getByText, queryByText } = render(<HomeScreen />);
+    const { getByTestId, queryByText } = render(<HomeScreen />);
 
-    expect(getByText('Bowling')).toBeTruthy();
+    expect(getByTestId('home-hero-title')).toHaveTextContent('Bowling');
     expect(queryByText('Glouglou')).toBeNull();
     expect(queryByText('Refusée')).toBeNull();
   });
 
-  test('les raccourcis mènent à la carte et au profil, avec le nombre de demandes en attente', () => {
+  test('la cloche compte invitations et demandes d’ami, et mène à l’onglet Sorties', () => {
     mockPendingRequests.push({ id: 'r1' }, { id: 'r2' });
-    const { getByTestId, getByText } = render(<HomeScreen />);
+    useOutingSchedulingStore.setState({
+      invitations: [
+        {
+          outing: makeOuting({ id: 'inv', status: 'draft' }),
+          organizerName: 'Macéo',
+          invitedAt: '2026-11-01T10:00:00Z',
+        },
+      ],
+    });
+    const { getByTestId } = render(<HomeScreen />);
 
-    expect(getByText("2 demandes d'ami en attente")).toBeTruthy();
+    expect(getByTestId('home-notifications-count')).toHaveTextContent('3');
 
-    fireEvent.press(getByTestId('home-action-explore-map'));
-    expect(router.push).toHaveBeenCalledWith('/(tabs)/carte');
+    fireEvent.press(getByTestId('home-notifications'));
+    expect(router.push).toHaveBeenCalledWith('/(tabs)/sorties');
+  });
 
-    fireEvent.press(getByTestId('home-action-friends'));
-    expect(router.push).toHaveBeenCalledWith('/(tabs)/profil');
+  test('affiche les deux cartes de stats quand il y a des sorties', () => {
+    useOutingsStore.setState({
+      outings: [makeOuting({ id: 'a' }), makeOuting({ id: 'b', start_date: null })],
+    });
+    const { getByTestId } = render(<HomeScreen />);
+
+    expect(getByTestId('home-stat-month')).toBeTruthy();
+    expect(getByTestId('home-stat-unplanned-value')).toHaveTextContent('1 / 2 sorties');
   });
 });

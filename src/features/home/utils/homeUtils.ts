@@ -78,12 +78,6 @@ export const formatUpcomingDate = (value: string | null): string => {
   return `${day} · ${time}`;
 };
 
-/** « Bonjour » de 5 h à 18 h, « Bonsoir » sinon. */
-export const getGreeting = (date: Date = new Date()): string => {
-  const hour = date.getHours();
-  return hour >= 5 && hour < 18 ? 'Bonjour' : 'Bonsoir';
-};
-
 /** Prénom à afficher : premier mot du nom complet, sinon partie locale de l'email. */
 export const getFirstName = (fullName?: string | null, email?: string | null): string => {
   const first = fullName?.trim().split(/\s+/)[0];
