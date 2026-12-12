@@ -2,8 +2,11 @@ import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText } from '@/shared/components';
 import { spacing } from '@/shared/theme';
+import { TILE_PLACE_ID_PREFIX } from '../constants';
 import { useMapStore } from '../store/useMapStore';
 import { OutingTargetKind, PlaceItem } from '../types/carte';
+import { OsmAttribution } from './OsmAttribution';
+import { OsmPlaceFacts } from './OsmPlaceFacts';
 import { PlaceCommunityHours } from './PlaceCommunityHours';
 import { PlaceCommunityPhotos } from './PlaceCommunityPhotos';
 import { PlaceContactChips } from './PlaceContactChips';
@@ -23,7 +26,8 @@ export interface PlaceSheetProps {
 
 /**
  * Full-screen card of a Crazer or OpenStreetMap place: photos, category, rating, contact,
- * hours, description and the usual actions. Google places use `GooglePlaceSheet` instead.
+ * hours, OSM facts, description and the usual actions, with the OSM credit for OSM places.
+ * Google places use `GooglePlaceSheet` instead.
  */
 export const PlaceSheet: React.FC<PlaceSheetProps> = ({
   place,
@@ -61,6 +65,7 @@ const PlaceSheetBody: React.FC<PlaceSheetBodyProps> = ({
   const toggleSavedWaypoint = useMapStore((state) => state.toggleSavedWaypoint);
   const description = place.description?.trim();
   const showDescription = Boolean(description) && description !== place.address.trim();
+  const isOsmPlace = place.id.startsWith(TILE_PLACE_ID_PREFIX) || Boolean(place.osmDetails);
 
   return (
     <>
@@ -81,7 +86,12 @@ const PlaceSheetBody: React.FC<PlaceSheetBodyProps> = ({
           ⭐ {place.rating.toFixed(1)} ({place.reviewsCount} avis)
         </AppText>
       ) : null}
-      <PlaceContactChips phone={place.phone} website={place.website} />
+      <PlaceContactChips
+        phone={place.phone}
+        website={place.website}
+        socialLinks={place.osmDetails?.socialLinks}
+      />
+      {place.osmDetails ? <OsmPlaceFacts details={place.osmDetails} /> : null}
       <PlaceCommunityHours place={place} />
       {showDescription ? (
         <AppText variant="bodySmall" color="secondary">
@@ -96,6 +106,7 @@ const PlaceSheetBody: React.FC<PlaceSheetBodyProps> = ({
           onAddToOuting={() => onAddToOuting(place)}
         />
       </View>
+      {isOsmPlace ? <OsmAttribution /> : null}
     </>
   );
 };

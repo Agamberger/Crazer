@@ -7,6 +7,8 @@ export * from './components/MapViewComponent';
 export * from './components/MapHeaderSearch';
 export * from './components/PlaceNameLabel';
 export * from './components/GoogleAttribution';
+export * from './components/OsmAttribution';
+export type * from './types/osm';
 export * from './components/PlaceCommunityHours';
 export * from './components/PlaceCommunityPhotos';
 export * from './hooks/useSavedPlaceId';

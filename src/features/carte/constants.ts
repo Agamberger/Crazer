@@ -20,6 +20,12 @@ export const PLACE_CATEGORY_LABELS: Record<string, PlaceCategoryLabel> = {
 export const getPlaceCategoryLabel = (category: string): PlaceCategoryLabel =>
   PLACE_CATEGORY_LABELS[category] || PLACE_CATEGORY_LABELS.all;
 
+/** Id prefix of the places read from the map tiles (`osm-tile/<tile feature id>`). */
+export const TILE_PLACE_ID_PREFIX = 'osm-tile/';
+
+/** Age after which stored OpenStreetMap details are fetched again from Overpass (30 days). */
+export const OSM_DETAILS_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
 /** Base URL of the OpenFreeMap vector styles (free OSM tiles, no API key, provided as-is). */
 export const OPENFREEMAP_STYLES_BASE_URL = 'https://tiles.openfreemap.org/styles';
 

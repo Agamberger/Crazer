@@ -102,4 +102,36 @@ describe('PlaceSheet', () => {
     renderSheet({ place: null });
     expect(screen.queryByText('Bar Le Centenaire')).toBeNull();
   });
+
+  it('shows the OpenStreetMap facts, social links and credit of a tile place', () => {
+    renderSheet({
+      place: {
+        ...place,
+        id: 'osm-tile/18567387531',
+        phone: undefined,
+        website: undefined,
+        osmDetails: {
+          address: '30 Avenue Jules Julien, Toulouse',
+          openingHours: ['Sa 16:00-22:00'],
+          socialLinks: [{ network: 'instagram', url: 'https://www.instagram.com/x/' }],
+          cuisines: [],
+          products: ['beer', 'sodas'],
+          features: ['outdoor_seating', 'microbrewery'],
+        },
+      },
+    });
+
+    expect(screen.getByLabelText('Ouvrir la page Instagram du lieu')).toBeTruthy();
+    expect(screen.getByText('🛍️ Produits : bière, sodas')).toBeTruthy();
+    expect(screen.getByText('Terrasse')).toBeTruthy();
+    expect(screen.getByText('Microbrasserie')).toBeTruthy();
+    expect(screen.getByText('Données © OpenStreetMap contributors · via Overpass')).toBeTruthy();
+  });
+
+  it('gives no OpenStreetMap credit to a Crazer place', () => {
+    renderSheet({ place: { ...place, id: 'b1111111-1111-1111-1111-111111111111' } });
+
+    expect(screen.queryByTestId('osm-attribution')).toBeNull();
+    expect(screen.queryByTestId('osm-place-facts')).toBeNull();
+  });
 });

@@ -76,6 +76,30 @@ export type Database = {
           },
         ]
       }
+      osm_place_details: {
+        Row: {
+          city: string | null
+          fetched_at: string
+          osm_id: number
+          osm_type: string
+          tags: Json
+        }
+        Insert: {
+          city?: string | null
+          fetched_at?: string
+          osm_id: number
+          osm_type: string
+          tags?: Json
+        }
+        Update: {
+          city?: string | null
+          fetched_at?: string
+          osm_id?: number
+          osm_type?: string
+          tags?: Json
+        }
+        Relationships: []
+      }
       outing_activities: {
         Row: {
           chosen: boolean
@@ -1268,6 +1292,7 @@ export type Database = {
         Args: { p_earliest: string; p_outing_id: string }
         Returns: undefined
       }
+      osm_place_detail_tag_keys: { Args: never; Returns: string[] }
       place_outing_activity: {
         Args: {
           p_activity_id: string
@@ -2010,6 +2035,15 @@ export type Database = {
           table_name: string
         }
         Returns: string
+      }
+      upsert_osm_place_details: {
+        Args: {
+          p_city?: string
+          p_osm_id: number
+          p_osm_type: string
+          p_tags: Json
+        }
+        Returns: undefined
       }
       vote_place_hours: {
         Args: { p_is_correct: boolean; p_proposal_id: string }

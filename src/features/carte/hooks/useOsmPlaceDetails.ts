@@ -16,13 +16,14 @@ const applyDetails = (place: PlaceItem, details: OsmPlaceDetails): PlaceItem => 
   openingHours: details.openingHours ?? place.openingHours,
   phone: details.phone ?? place.phone,
   website: details.website ?? place.website,
-  description: details.description ?? place.description,
+  osmDetails: details,
 });
 
 /**
  * Completes the selected place read from the map tiles (name and kind only) with its
- * OpenStreetMap address, opening hours, phone and website: one small Overpass request when its
- * card opens, cached for the session, re-applied when the map reloads the place.
+ * OpenStreetMap details (address, hours, contact, social links, facts) when its card opens:
+ * read from Crazer's shared cache, else from Overpass (see `fetchOsmPlaceDetails`). The
+ * selected place keeps them when the map reloads the places.
  *
  * @param place - place selected on the map, or `null`
  * @returns the status of the details
@@ -31,7 +32,7 @@ export function useOsmPlaceDetails(place: PlaceItem | null): OsmDetailsStatus {
   const [status, setStatus] = useState<OsmDetailsStatus>('idle');
   const statusPlaceIdRef = useRef<string | null>(null);
   const tilePlaceId = place?.id.startsWith(TILE_PLACE_ID_PREFIX) ? place.id : null;
-  const needsDetails = tilePlaceId !== null && place?.address === UNKNOWN_OSM_ADDRESS;
+  const needsDetails = tilePlaceId !== null && place?.osmDetails === undefined;
   const title = place?.title ?? '';
   const latitude = place?.latitude ?? 0;
   const longitude = place?.longitude ?? 0;

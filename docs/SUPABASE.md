@@ -106,6 +106,14 @@ Pour revenir au projet distant : `npm run env:remote` puis relancer Expo avec `-
 - Règles : 10 photos / utilisateur / 24 h, 20 photos visibles / lieu, photo masquée au 3e signalement ; horaires confirmés à 2 « Oui » majoritaires, rejetés à 2 « Non » majoritaires.
 - **Jamais de contenu copié depuis Google** dans ces tables. Détails : `src/features/place-contributions/README.md`.
 
+### 2 quater. 🗺️ Données OpenStreetMap — stockage séparé (ODbL)
+- **Licence** : les données OSM sont sous **ODbL**. On peut les stocker et les afficher, à condition de créditer « © OpenStreetMap contributors » (lien vers https://www.openstreetmap.org/copyright) et de partager à l'identique toute base **dérivée** des données OSM.
+- **Choix** : les tags OSM vivent dans une table dédiée, **`osm_place_details`** (migration `20261205155932_osm_place_details`), sans clé étrangère vers les tables Crazer. Elle forme une base OSM distincte, que l'on peut partager sous ODbL au besoin, sans que les contributions Crazer (`places`, `place_photos`, `place_hours_proposals`, `place_reviews`) ne deviennent une base dérivée soumise au partage à l'identique. Ne jamais recopier ces tags dans les tables Crazer (ni l'inverse).
+- **Contenu** : seulement les tags affichés (liste `osm_place_detail_tag_keys()`, identique à `USEFUL_OSM_TAG_KEYS` côté app) ; ni SIRET, ni opérateur, ni dates de vérification.
+- **Cache partagé** : l'app lit d'abord la table, n'appelle Overpass que si la ligne manque ou a plus de 30 jours, puis l'enregistre via la RPC `upsert_osm_place_details` (utilisateur connecté, clés et valeurs validées, pas de réécriture d'une ligne de moins d'une heure). Cela réduit la charge sur les instances Overpass publiques.
+- **Limite connue** : l'écriture vient des clients ; un utilisateur malveillant pourrait enregistrer des tags faux (bornés aux clés autorisées) pour un élément, visibles jusqu'au rafraîchissement suivant (30 jours). Pour l'éviter, déplacer l'appel Overpass dans une Edge Function qui écrit seule.
+- **Affichage** : toute fiche d'un lieu OSM montre « Données © OpenStreetMap contributors · via Overpass » (`OsmAttribution`).
+
 ### 3. 🏷️ Synchronisation des Types TypeScript
 - Le fichier `src/shared/types/database.types.ts` est la source de vérité pour le typage du client Supabase (`supabase.from('outings')`).
 - À chaque ajout de table, colonne ou enum dans Supabase, vous **devez** exécuter :
