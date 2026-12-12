@@ -1,15 +1,6 @@
 import { errorKindFromResponse, GooglePlacesError } from './googlePlacesError';
-import {
-  parseAutocompleteResponse,
-  parsePlaceResponse,
-  readErrorStatus,
-} from './googlePlacesParsers';
-import {
-  GooglePlaceDetails,
-  GooglePlacePrediction,
-  GooglePlaceSummary,
-  GooglePlaceTier,
-} from './googlePlacesTypes';
+import { parsePlaceResponse, parseTextSearchIds, readErrorStatus } from './googlePlacesParsers';
+import { GooglePlaceDetails, GooglePlaceSummary, GooglePlaceTier } from './googlePlacesTypes';
 
 export const GOOGLE_PLACES_API_URL = 'https://places.googleapis.com/v1';
 
@@ -38,7 +29,6 @@ export const PLACE_FIELD_MASKS: Record<GooglePlaceTier, readonly string[]> = {
   ],
 };
 
-const AUTOCOMPLETE_REGION_CODES = ['fr'];
 const LANGUAGE_CODE = 'fr';
 export const PHOTO_MAX_WIDTH_PX = 800;
 
@@ -80,30 +70,44 @@ const sendRequest = async (url: string, init: RequestInit): Promise<unknown> => 
   return body;
 };
 
+/** Radius around a place in which Google is asked for the same place (m). */
+export const TEXT_SEARCH_RADIUS_M = 150;
+const TEXT_SEARCH_MAX_RESULTS = 1;
+
 /**
- * Autocomplete (New) restricted to France, in French.
+ * Text Search (New) of a place by name around its position, asking for place IDs only
+ * (`places.id`, the free « IDs Only » SKU).
  *
- * @param input - text typed by the user
- * @param sessionToken - token shared with the details request that ends the session
- * @returns the place predictions
+ * @param name - name of the place
+ * @param latitude - latitude of the place
+ * @param longitude - longitude of the place
+ * @returns the place ID of the best match (empty when Google found nothing)
  * @throws GooglePlacesError on any failure
  */
-export async function requestAutocomplete(
-  input: string,
-  sessionToken?: string,
-): Promise<GooglePlacePrediction[]> {
+export async function requestTextSearchIds(
+  name: string,
+  latitude: number,
+  longitude: number,
+): Promise<string[]> {
+  if (!name.trim()) throw new GooglePlacesError('invalid_request', 'empty name');
   const key = requireApiKey();
-  const body = await sendRequest(`${GOOGLE_PLACES_API_URL}/places:autocomplete`, {
+  const body = await sendRequest(`${GOOGLE_PLACES_API_URL}/places:searchText`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': key,
+      'X-Goog-FieldMask': 'places.id',
+    },
     body: JSON.stringify({
-      input,
-      includedRegionCodes: AUTOCOMPLETE_REGION_CODES,
+      textQuery: name,
       languageCode: LANGUAGE_CODE,
-      ...(sessionToken ? { sessionToken } : {}),
+      maxResultCount: TEXT_SEARCH_MAX_RESULTS,
+      locationBias: {
+        circle: { center: { latitude, longitude }, radius: TEXT_SEARCH_RADIUS_M },
+      },
     }),
   });
-  return parseAutocompleteResponse(body);
+  return parseTextSearchIds(body);
 }
 
 /**
@@ -111,34 +115,22 @@ export async function requestAutocomplete(
  *
  * @param placeId - Google place ID
  * @param tier - `summary` (lists) or `details` (place card)
- * @param sessionToken - token of the autocomplete session this request ends
  * @returns the summary or the details of the place
  * @throws GooglePlacesError on any failure (`not_found` when the ID no longer exists)
  */
-export async function requestPlace(
-  placeId: string,
-  tier: 'summary',
-  sessionToken?: string,
-): Promise<GooglePlaceSummary>;
-export async function requestPlace(
-  placeId: string,
-  tier: 'details',
-  sessionToken?: string,
-): Promise<GooglePlaceDetails>;
+export async function requestPlace(placeId: string, tier: 'summary'): Promise<GooglePlaceSummary>;
+export async function requestPlace(placeId: string, tier: 'details'): Promise<GooglePlaceDetails>;
 export async function requestPlace(
   placeId: string,
   tier: GooglePlaceTier,
-  sessionToken?: string,
 ): Promise<GooglePlaceSummary | GooglePlaceDetails>;
 export async function requestPlace(
   placeId: string,
   tier: GooglePlaceTier,
-  sessionToken?: string,
 ): Promise<GooglePlaceSummary | GooglePlaceDetails> {
   if (!placeId.trim()) throw new GooglePlacesError('invalid_request', 'empty place id');
   const key = requireApiKey();
   const params = new URLSearchParams({ languageCode: LANGUAGE_CODE });
-  if (sessionToken) params.set('sessionToken', sessionToken);
   const body = await sendRequest(
     `${GOOGLE_PLACES_API_URL}/places/${encodeURIComponent(placeId)}?${params.toString()}`,
     {

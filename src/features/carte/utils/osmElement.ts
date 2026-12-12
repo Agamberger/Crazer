@@ -50,3 +50,19 @@ export function toOsmElementRef(type: unknown, id: unknown): OsmElementRef | nul
  * @returns `node/1856738753`
  */
 export const osmElementKey = (element: OsmElementRef): string => `${element.type}/${element.id}`;
+
+const DIGIT_OF_ELEMENT_TYPE: Readonly<Record<OsmElementType, number>> = {
+  node: 1,
+  way: 2,
+  relation: 3,
+};
+
+/**
+ * Map id of the place of an OSM element, the one the vector tiles give it (OSM id × 10 plus
+ * 1, 2 or 3): the same place found by search or on the map has the same id.
+ *
+ * @param element - OSM element
+ * @returns the id (`osm-tile/18567387531` for node 1856738753)
+ */
+export const tilePlaceIdOfOsmElement = (element: OsmElementRef): string =>
+  `${TILE_PLACE_ID_PREFIX}${element.id}${DIGIT_OF_ELEMENT_TYPE[element.type]}`;

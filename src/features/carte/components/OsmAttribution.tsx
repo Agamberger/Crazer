@@ -8,13 +8,18 @@ export const OSM_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright';
 
 export interface OsmAttributionProps {
   testID?: string;
+  /** Service the data came through (« Overpass » for place details, « Photon » for search). */
+  via?: string;
 }
 
 /**
  * « © OpenStreetMap contributors » credit required by the ODbL wherever OSM data is shown,
- * with Overpass as the source; links to the OSM copyright page.
+ * with the service it came through (Overpass by default); links to the OSM copyright page.
  */
-export const OsmAttribution: React.FC<OsmAttributionProps> = ({ testID = 'osm-attribution' }) => (
+export const OsmAttribution: React.FC<OsmAttributionProps> = ({
+  testID = 'osm-attribution',
+  via = 'Overpass',
+}) => (
   <AppText
     variant="caption"
     color="muted"
@@ -23,10 +28,10 @@ export const OsmAttribution: React.FC<OsmAttributionProps> = ({ testID = 'osm-at
       Linking.openURL(OSM_COPYRIGHT_URL).catch(() => undefined);
     }}
     accessibilityRole="link"
-    accessibilityLabel="Données © OpenStreetMap contributors, via Overpass. Ouvrir la page des droits d'auteur OpenStreetMap"
+    accessibilityLabel={`Données © OpenStreetMap contributors, via ${via}. Ouvrir la page des droits d'auteur OpenStreetMap`}
     testID={testID}
   >
-    Données © OpenStreetMap contributors · via Overpass
+    Données © OpenStreetMap contributors · via {via}
   </AppText>
 );
 

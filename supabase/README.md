@@ -67,6 +67,11 @@ Les données de test sont découpées de manière modulaire dans le dossier `sup
 10. **`outing_activities`** / **`outing_activity_votes`**: activity proposals and their votes (step 5, see below).
 11. **`planned_outings.activity_id`**: links a step to the retained activity it comes from (step 6, planning of the day, see below).
 
+### Google place ID of a place (`place_google_links`)
+
+- **`place_google_links`**: link of an OSM element (`source = 'osm'`, `source_ref = 'node/1856738753'`) or of a Crazer place (`source = 'crazer'`, UUID) to its **Google place ID** (the only Google value Google lets us store), with `status` (`matched` / `no_match`) and `checked_at`. A place Google does not know is `no_match`, looked up again after 30 days; an ID older than 12 months is checked again.
+- Read: any signed-in user. Write: only `link_google_place(p_source, p_source_ref, p_google_place_id)` (SECURITY DEFINER; a NULL ID stores `no_match`; a row checked less than an hour ago is kept). Tests: `tests/database/place_google_links.test.sql`.
+
 ### OpenStreetMap details (`osm_place_details`)
 
 - **`osm_place_details`**: shared cache of the useful OSM tags of map places (`osm_type` + `osm_id` primary key, `tags` JSONB, `city` from Overpass `is_in`, `fetched_at`). The app reads it first and calls Overpass only when a row is missing or older than 30 days.

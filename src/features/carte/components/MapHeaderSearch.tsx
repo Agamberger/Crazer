@@ -4,65 +4,50 @@ import { AppText, SearchBar } from '@/shared/components';
 import { makeStyles, spacing, typography } from '@/shared/theme';
 import { PlaceCategoryFilter, PlaceItem } from '../types/carte';
 import { useMapStore } from '../store/useMapStore';
-import { usePlaceAutocomplete } from '../hooks/usePlaceAutocomplete';
-import { GooglePlaceDetails, googlePlaceToPlaceItem } from '../services/googlePlaces';
+import { usePlaceSearch } from '../hooks/usePlaceSearch';
 import { findSamePlace } from '../utils/placeMerge';
 import { CategoryFilterChips } from './CategoryFilterChips';
-import { PlacePredictionsDropdown } from './PlacePredictionsDropdown';
+import { PlaceSearchResultsDropdown } from './PlaceSearchResultsDropdown';
+
+/** Zoom of the map on a place or area found by the search. */
+const SEARCH_RESULT_ZOOM = 17;
 
 export interface MapHeaderSearchProps {
+  /** Called with the place the user picked in the results, once selected on the map. */
   onSelectPlace?: (place: PlaceItem) => void;
-  onSelectGooglePlace?: (place: PlaceItem) => void;
 }
 
-export const MapHeaderSearch: React.FC<MapHeaderSearchProps> = ({
-  onSelectPlace,
-  onSelectGooglePlace,
-}) => {
+/**
+ * Search bar of the map and category filters. The search covers the places already on the map,
+ * Crazer and OpenStreetMap (never Google). Picking a place selects it on the map, like a tap on
+ * its pin, which opens its small card; picking an area (town, district, street) moves the map.
+ */
+export const MapHeaderSearch: React.FC<MapHeaderSearchProps> = ({ onSelectPlace }) => {
   const styles = useStyles();
 
   const selectedCategory = useMapStore((state) => state.selectedCategory);
   const setSelectedCategory = useMapStore((state) => state.setSelectedCategory);
   const setSelectedPlaceId = useMapStore((state) => state.setSelectedPlaceId);
-  const places = useMapStore((state) => state.places);
   const setPlaces = useMapStore((state) => state.setPlaces);
   const setCenterRegion = useMapStore((state) => state.setCenterRegion);
 
-  const showPlaceDetails = (details: GooglePlaceDetails) => {
-    const googlePlace = googlePlaceToPlaceItem(details);
-    // The same place may already be on the map (Crazer or OpenStreetMap): link it to the
-    // Google place instead of adding a second pin.
-    const samePlace = findSamePlace(places, googlePlace);
-    const selected: PlaceItem = samePlace
-      ? {
-          ...samePlace,
-          googlePlaceId: googlePlace.googlePlaceId,
-          googleMapsUri: googlePlace.googleMapsUri,
-        }
-      : googlePlace;
-
-    if (samePlace) {
-      setPlaces(places.map((place) => (place.id === samePlace.id ? selected : place)));
-    } else if (!places.some((place) => place.id === selected.id)) {
-      setPlaces([selected, ...places]);
-    }
+  /** The place is already on the map (same id, or the same place under another id), or added. */
+  const showPlace = (found: PlaceItem) => {
+    const { places } = useMapStore.getState();
+    const onMap = places.find((place) => place.id === found.id) ?? findSamePlace(places, found);
+    const selected = onMap ?? found;
+    if (!onMap) setPlaces([found, ...places]);
 
     setSelectedPlaceId(selected.id);
     setCenterRegion({
       latitude: selected.latitude,
       longitude: selected.longitude,
-      zoomLevel: 15,
+      zoomLevel: SEARCH_RESULT_ZOOM,
     });
-
-    if (onSelectPlace) {
-      onSelectPlace(selected);
-    }
-    if (onSelectGooglePlace) {
-      onSelectGooglePlace(selected);
-    }
+    onSelectPlace?.(selected);
   };
 
-  /** A neighbourhood, street or town: the map moves there, no place is selected. */
+  /** A town, district or street: the map moves there, no place is selected. */
   const showArea = (latitude: number, longitude: number) => {
     setSelectedPlaceId(null);
     setCenterRegion({ latitude, longitude, zoomLevel: 15 });
@@ -71,15 +56,15 @@ export const MapHeaderSearch: React.FC<MapHeaderSearchProps> = ({
   const {
     inputRef,
     searchQuery,
-    predictions,
-    isSearchingGoogle,
+    hits,
+    isSearching,
     isDropdownVisible,
     searchError,
     handleFocus,
     handleChangeText,
     handleClear,
-    handleSelectPrediction,
-  } = usePlaceAutocomplete(showPlaceDetails, showArea);
+    handleSelectHit,
+  } = usePlaceSearch(showPlace, showArea);
 
   const handleSelectCategory = (cat: PlaceCategoryFilter) => {
     setSelectedCategory(cat);
@@ -93,7 +78,7 @@ export const MapHeaderSearch: React.FC<MapHeaderSearchProps> = ({
         onChangeText={handleChangeText}
         onClear={handleClear}
         onFocus={handleFocus}
-        loading={isSearchingGoogle}
+        loading={isSearching}
         placeholder="Rechercher un lieu, resto, bar..."
         accessibilityLabel="Barre de recherche de lieux"
         containerStyle={styles.searchBar}
@@ -101,10 +86,7 @@ export const MapHeaderSearch: React.FC<MapHeaderSearchProps> = ({
       />
 
       {isDropdownVisible ? (
-        <PlacePredictionsDropdown
-          predictions={predictions}
-          onSelectPrediction={handleSelectPrediction}
-        />
+        <PlaceSearchResultsDropdown hits={hits} onSelectHit={handleSelectHit} />
       ) : null}
 
       {searchError ? (

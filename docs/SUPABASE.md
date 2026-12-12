@@ -114,6 +114,13 @@ Pour revenir au projet distant : `npm run env:remote` puis relancer Expo avec `-
 - **Limite connue** : l'écriture vient des clients ; un utilisateur malveillant pourrait enregistrer des tags faux (bornés aux clés autorisées) pour un élément, visibles jusqu'au rafraîchissement suivant (30 jours). Pour l'éviter, déplacer l'appel Overpass dans une Edge Function qui écrit seule.
 - **Affichage** : toute fiche d'un lieu OSM montre « Données © OpenStreetMap contributors · via Overpass » (`OsmAttribution`).
 
+
+### 2 quinquies. 🔗 Lien lieu ↔ place ID Google (`place_google_links`)
+
+- **Pourquoi** : la fiche unique complète un lieu Crazer / OSM avec les données Google en direct. La première fois, l'app cherche le lieu chez Google (par son nom, autour de sa position) et vérifie que c'est bien lui (même nom, à moins de 100 m). Le résultat est mémorisé pour tous dans `place_google_links` (migration `20261212172218_place_google_links`), pour ne pas refaire la recherche.
+- **Règle Google** : seul le **place ID** peut être stocké sans limite (à revérifier après 12 mois). La table ne contient donc ni nom, ni adresse, ni position Google. Un lieu inconnu de Google est noté `no_match` (réessayé après 30 jours). Aucune clé étrangère vers `osm_place_details` : les données OSM restent à part.
+- **Accès** : lecture pour tout utilisateur connecté ; écriture uniquement par la RPC `link_google_place` (références validées, ID Google validé, pas de réécriture d'une ligne vérifiée il y a moins d'une heure). Tests : `supabase/tests/database/place_google_links.test.sql`.
+
 ### 3. 🏷️ Synchronisation des Types TypeScript
 - Le fichier `src/shared/types/database.types.ts` est la source de vérité pour le typage du client Supabase (`supabase.from('outings')`).
 - À chaque ajout de table, colonne ou enum dans Supabase, vous **devez** exécuter :

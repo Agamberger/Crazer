@@ -458,6 +458,30 @@ export type Database = {
           },
         ]
       }
+      place_google_links: {
+        Row: {
+          checked_at: string
+          google_place_id: string | null
+          source: string
+          source_ref: string
+          status: string
+        }
+        Insert: {
+          checked_at?: string
+          google_place_id?: string | null
+          source: string
+          source_ref: string
+          status: string
+        }
+        Update: {
+          checked_at?: string
+          google_place_id?: string | null
+          source?: string
+          source_ref?: string
+          status?: string
+        }
+        Relationships: []
+      }
       place_hours_proposals: {
         Row: {
           created_at: string
@@ -1287,6 +1311,14 @@ export type Database = {
       is_place_photo_object_path: { Args: { p_name: string }; Returns: boolean }
       is_place_visible: { Args: { p_place_id: string }; Returns: boolean }
       is_valid_opening_periods: { Args: { p_periods: Json }; Returns: boolean }
+      link_google_place: {
+        Args: {
+          p_google_place_id?: string
+          p_source: string
+          p_source_ref: string
+        }
+        Returns: undefined
+      }
       longtransactionsenabled: { Args: never; Returns: boolean }
       lower_outing_start_date: {
         Args: { p_earliest: string; p_outing_id: string }

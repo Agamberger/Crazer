@@ -18,18 +18,6 @@ export type GooglePlacesErrorKind =
 /** Amount of data requested for a place, which decides the billed SKU. */
 export type GooglePlaceTier = 'summary' | 'details';
 
-/** One autocomplete suggestion. */
-export interface GooglePlacePrediction {
-  placeId: string;
-  /** Full text, e.g. « Tour Eiffel, Avenue Gustave Eiffel, Paris, France ». */
-  description: string;
-  /** Main part, e.g. « Tour Eiffel ». */
-  mainText: string;
-  /** Secondary part, e.g. « Avenue Gustave Eiffel, Paris, France ». */
-  secondaryText?: string;
-  types: string[];
-}
-
 /** Author of a photo or review, to be credited wherever it is shown. */
 export interface GoogleAuthorAttribution {
   displayName: string;
