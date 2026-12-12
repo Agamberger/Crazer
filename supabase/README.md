@@ -38,6 +38,7 @@ Les données de test sont découpées de manière modulaire dans le dossier `sup
 - `02_friendships.sql` : Relations d'amitié entre utilisateurs.
 - `05_place_contributions.sql` : avis (Alice et Bob sur le Burger Gourmet, Charlie sur la Tour Eiffel) et horaires confirmés du Bowling (proposés par Alice, validés par Bob et Charlie). Pas de photo (fichiers Storage nécessaires).
 - `03_places.sql` : Lieux et POIs de test (coordonnées PostGIS) et un lieu Google (Tour Eiffel) stocké par son seul place ID, lié à l'activité « Pique-nique au Champ-de-Mars ».
+- `06_osm_place_details.sql`: OSM tags of the Brasserie Vieilledent (Toulouse, node 1856738753), stored 40 days ago: the app shows them and refreshes them from Overpass.
 - `04_outings.sql` : Sorties, participants et étapes planifiées. Also seeds the scheduling workflow: candidate days and Alice's availability for the rooftop outing (`c2222…`), with a pending invitation for Bob.
 
 ### Comptes de Test par Défaut
@@ -65,6 +66,17 @@ Les données de test sont découpées de manière modulaire dans le dossier `sup
 9. **`outing_answers`**: guided answers (step 4), one row per member and outing (`UNIQUE (outing_id, user_id)`) with typed columns; which columns are used depends on `outings.outing_type`.
 10. **`outing_activities`** / **`outing_activity_votes`**: activity proposals and their votes (step 5, see below).
 11. **`planned_outings.activity_id`**: links a step to the retained activity it comes from (step 6, planning of the day, see below).
+
+### Google place ID of a place (`place_google_links`)
+
+- **`place_google_links`**: link of an OSM element (`source = 'osm'`, `source_ref = 'node/1856738753'`) or of a Crazer place (`source = 'crazer'`, UUID) to its **Google place ID** (the only Google value Google lets us store), with `status` (`matched` / `no_match`) and `checked_at`. A place Google does not know is `no_match`, looked up again after 30 days; an ID older than 12 months is checked again.
+- Read: any signed-in user. Write: only `link_google_place(p_source, p_source_ref, p_google_place_id)` (SECURITY DEFINER; a NULL ID stores `no_match`; a row checked less than an hour ago is kept). Tests: `tests/database/place_google_links.test.sql`.
+
+### OpenStreetMap details (`osm_place_details`)
+
+- **`osm_place_details`**: shared cache of the useful OSM tags of map places (`osm_type` + `osm_id` primary key, `tags` JSONB, `city` from Overpass `is_in`, `fetched_at`). The app reads it first and calls Overpass only when a row is missing or older than 30 days.
+- Read: any signed-in user. Write: only `upsert_osm_place_details(p_osm_type, p_osm_id, p_tags, p_city)` (SECURITY DEFINER): allowed keys only (`osm_place_detail_tag_keys()`), text values of 1–255 characters, a row stored less than an hour ago is kept.
+- ODbL data, kept apart from Crazer's own tables (no foreign key): see `docs/SUPABASE.md` › « Données OpenStreetMap ». Tests: `tests/database/osm_place_details.test.sql`.
 
 ### Place contributions (roadmap phase 2, `place_contributions`)
 

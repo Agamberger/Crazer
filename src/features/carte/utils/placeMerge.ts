@@ -114,7 +114,7 @@ const distinctiveName = (name: string): string =>
  * words when there are some (« VIEILLEDENT » and « Brasserie Vieilledent », but not « Le Bar »
  * and « Le Bar à Huîtres »).
  */
-const isSameName = (a: string, b: string): boolean => {
+export const isSameName = (a: string, b: string): boolean => {
   if (normalizeName(a) === normalizeName(b)) return true;
   const distinctive = distinctiveName(a);
   return distinctive.length > 0 && distinctive === distinctiveName(b);

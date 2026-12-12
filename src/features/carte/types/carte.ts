@@ -5,6 +5,7 @@ import {
   CreatePlaceDto,
   PlaceSearchResult,
 } from '@/shared/types';
+import { OsmPlaceDetails } from './osm';
 
 export type PlaceCategoryFilter = 'all' | 'resto' | 'bar' | 'activite' | 'nature' | 'culture';
 
@@ -56,6 +57,8 @@ export interface PlaceItem {
   googleMapsUri?: string;
   /** Author of each image of `images`, same order (Google requires crediting them). */
   imageCredits?: (string | undefined)[];
+  /** OpenStreetMap details of a place read from the map tiles, once looked up. */
+  osmDetails?: OsmPlaceDetails;
 }
 
 /**

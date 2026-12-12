@@ -76,6 +76,30 @@ export type Database = {
           },
         ]
       }
+      osm_place_details: {
+        Row: {
+          city: string | null
+          fetched_at: string
+          osm_id: number
+          osm_type: string
+          tags: Json
+        }
+        Insert: {
+          city?: string | null
+          fetched_at?: string
+          osm_id: number
+          osm_type: string
+          tags?: Json
+        }
+        Update: {
+          city?: string | null
+          fetched_at?: string
+          osm_id?: number
+          osm_type?: string
+          tags?: Json
+        }
+        Relationships: []
+      }
       outing_activities: {
         Row: {
           chosen: boolean
@@ -433,6 +457,30 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      place_google_links: {
+        Row: {
+          checked_at: string
+          google_place_id: string | null
+          source: string
+          source_ref: string
+          status: string
+        }
+        Insert: {
+          checked_at?: string
+          google_place_id?: string | null
+          source: string
+          source_ref: string
+          status: string
+        }
+        Update: {
+          checked_at?: string
+          google_place_id?: string | null
+          source?: string
+          source_ref?: string
+          status?: string
+        }
+        Relationships: []
       }
       place_hours_proposals: {
         Row: {
@@ -1263,11 +1311,20 @@ export type Database = {
       is_place_photo_object_path: { Args: { p_name: string }; Returns: boolean }
       is_place_visible: { Args: { p_place_id: string }; Returns: boolean }
       is_valid_opening_periods: { Args: { p_periods: Json }; Returns: boolean }
+      link_google_place: {
+        Args: {
+          p_google_place_id?: string
+          p_source: string
+          p_source_ref: string
+        }
+        Returns: undefined
+      }
       longtransactionsenabled: { Args: never; Returns: boolean }
       lower_outing_start_date: {
         Args: { p_earliest: string; p_outing_id: string }
         Returns: undefined
       }
+      osm_place_detail_tag_keys: { Args: never; Returns: string[] }
       place_outing_activity: {
         Args: {
           p_activity_id: string
@@ -2010,6 +2067,15 @@ export type Database = {
           table_name: string
         }
         Returns: string
+      }
+      upsert_osm_place_details: {
+        Args: {
+          p_city?: string
+          p_osm_id: number
+          p_osm_type: string
+          p_tags: Json
+        }
+        Returns: undefined
       }
       vote_place_hours: {
         Args: { p_is_correct: boolean; p_proposal_id: string }

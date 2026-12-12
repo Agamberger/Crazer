@@ -125,37 +125,36 @@ describe('CarteScreen', () => {
     });
   });
 
-  test('un lieu Google sélectionné : aucune donnée Google sur la carte, fiche plein écran à part', async () => {
+  test('un lieu OSM sélectionné : aperçu sans Google sur la carte, puis la fiche unique', async () => {
     process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY = '';
     useMapStore.setState({
       places: [
         {
-          id: 'google-ChIJ1',
-          googlePlaceId: 'ChIJ1',
-          title: 'Tour Eiffel',
-          category: 'culture',
-          latitude: 48.85,
-          longitude: 2.29,
-          address: 'Champ de Mars',
-          rating: 4.7,
-          reviewsCount: 10,
+          id: 'osm-tile/18567387531',
+          title: 'Brasserie Vieilledent',
+          category: 'resto',
+          latitude: 43.5751,
+          longitude: 1.4517,
+          address: '30 Avenue Jules Julien, Toulouse',
+          rating: 0,
+          reviewsCount: 0,
+          openingHours: ['Sa 16:00-22:00'],
+          osmDetails: { socialLinks: [], cuisines: [], products: [], features: [] },
         },
       ],
-      selectedPlaceId: 'google-ChIJ1',
+      selectedPlaceId: 'osm-tile/18567387531',
     });
 
-    const { findByTestId, getByTestId, queryByTestId, queryByText, getByText } = render(
-      <CarteScreen />,
-    );
+    const { findByTestId, getByTestId, queryByTestId, getByText } = render(<CarteScreen />);
 
     expect(await findByTestId('place-peek-card')).toBeTruthy();
-    expect(getByText('📍 Lieu choisi')).toBeTruthy();
-    expect(queryByText('Tour Eiffel')).toBeNull();
-    expect(queryByTestId('google-place-sheet')).toBeNull();
+    expect(getByText('📍 30 Avenue Jules Julien, Toulouse')).toBeTruthy();
+    expect(queryByTestId('place-sheet')).toBeNull();
+    expect(queryByTestId('google-attribution')).toBeNull();
 
     fireEvent.press(getByTestId('place-peek-open'));
-    expect(await findByTestId('google-place-sheet')).toBeTruthy();
-    expect(queryByTestId('place-sheet')).toBeNull();
+    expect(await findByTestId('place-sheet')).toBeTruthy();
+    expect(queryByTestId('google-place-sheet')).toBeNull();
   });
 
   test('un lieu Crazer sélectionné : aperçu sur la carte, puis fiche plein écran', async () => {
