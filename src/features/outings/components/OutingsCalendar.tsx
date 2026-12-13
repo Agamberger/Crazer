@@ -1,9 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutChangeEvent, View } from 'react-native';
 import { Calendar } from 'react-native-big-calendar';
-// French day / month names of the calendar (it formats its dates with dayjs).
-import 'dayjs/locale/fr';
-import { AppText } from '@/shared/components';
+import { Loader } from '@/shared/components';
 import { makeStyles, radii, spacing, typography, useTheme, withAlpha } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
 import { useOutingsCalendarTheme } from '../hooks/useOutingsCalendarTheme';
@@ -16,14 +14,13 @@ import {
   outingsToCalendarEvents,
   shiftCalendarDate,
 } from '../utils/calendarUtils';
+import { CALENDAR_LOCALE } from '../utils/calendarLocale';
+import { outingStatusColor } from '../utils/outingStatusColors';
+import { createEventRenderer } from './createEventRenderer';
+import { MonthDayNumber, MonthWeekdaysHeader } from './MonthCalendarParts';
+import { OutingsCalendarNotice } from './OutingsCalendarNotice';
 import { OutingsCalendarHeader } from './OutingsCalendarHeader';
 import { OutingsCalendarModeSwitch } from './OutingsCalendarModeSwitch';
-import {
-  MonthDayNumber,
-  MonthWeekdaysHeader,
-  createEventRenderer,
-  outingStatusColor,
-} from './OutingsCalendarParts';
 
 /** The day and week views open scrolled on the morning, not on midnight. */
 const FIRST_VISIBLE_HOUR = 8;
@@ -40,6 +37,8 @@ export interface OutingsCalendarProps {
   /** Adds a refresh button to the header when provided. */
   onRefresh?: () => void;
   refreshing?: boolean;
+  /** First load in progress: a loader replaces the empty / hidden-outings messages. */
+  loading?: boolean;
   testID?: string;
 }
 
@@ -53,6 +52,7 @@ export const OutingsCalendar: React.FC<OutingsCalendarProps> = ({
   initialMode = 'month',
   onRefresh,
   refreshing = false,
+  loading = false,
   testID = 'outings-calendar',
 }) => {
   const styles = useStyles();
@@ -64,6 +64,7 @@ export const OutingsCalendar: React.FC<OutingsCalendarProps> = ({
   const previousToday = useRef(today);
 
   const events = useMemo(() => outingsToCalendarEvents(outings), [outings]);
+  const hiddenOutingsCount = outings.length - events.length;
   const calendarTheme = useOutingsCalendarTheme();
   const renderEvent = useMemo(() => createEventRenderer(mode, colors), [mode, colors]);
 
@@ -80,18 +81,22 @@ export const OutingsCalendar: React.FC<OutingsCalendarProps> = ({
     <View style={styles.container} testID={testID}>
       <OutingsCalendarHeader
         title={formatCalendarTitle(date, mode)}
-        onToday={() => setDate(new Date())}
+        onToday={() => setDate(today)}
         onPrevious={() => shift(-1)}
         onNext={() => shift(1)}
         onRefresh={onRefresh}
         refreshing={refreshing}
         testID={testID}
       />
-      {events.length === 0 ? (
-        <AppText variant="bodySmall" color="muted" style={styles.empty} testID={`${testID}-empty`}>
-          Aucune sortie planifiée pour le moment.
-        </AppText>
-      ) : null}
+      {loading ? (
+        <Loader size="small" testID={`${testID}-loader`} />
+      ) : (
+        <OutingsCalendarNotice
+          outingsCount={outings.length}
+          hiddenOutingsCount={hiddenOutingsCount}
+          testID={testID}
+        />
+      )}
       <View style={styles.body} onLayout={handleLayout} testID={`${testID}-body`}>
         {height > 0 ? (
           <Calendar<OutingCalendarEvent>
@@ -100,12 +105,11 @@ export const OutingsCalendar: React.FC<OutingsCalendarProps> = ({
             hourRowHeight={HOUR_ROW_HEIGHT}
             mode={mode}
             date={date}
-            locale="fr"
+            locale={CALENDAR_LOCALE}
             weekStartsOn={1}
             swipeEnabled={false}
             scrollOffsetMinutes={FIRST_VISIBLE_HOUR * 60}
             theme={calendarTheme}
-            eventCellTextColor={colors.onPrimary}
             eventCellStyle={(event: OutingCalendarEvent) => ({
               backgroundColor: outingStatusColor(event.outing.status, colors),
               borderRadius: radii.sm,
@@ -144,14 +148,12 @@ const useStyles = makeStyles(({ colors }) => ({
   calendarBody: {
     borderWidth: 0,
   },
-  // Month: soft rounded tiles instead of a ruled grid.
   monthCell: {
     backgroundColor: colors.surface,
     borderRadius: radii.md,
     borderWidth: 0,
     margin: 2,
   },
-  // Day / week: hour guides barely visible.
   hourCell: {
     borderColor: withAlpha(colors.border, 0.18),
   },
@@ -167,8 +169,5 @@ const useStyles = makeStyles(({ colors }) => ({
   },
   modes: {
     marginTop: spacing.sm,
-  },
-  empty: {
-    paddingBottom: spacing.xs,
   },
 }));

@@ -5,7 +5,6 @@ import {
   AppText,
   Button,
   List,
-  Loader,
   Screen,
   SegmentedControl,
   SegmentOption,
@@ -121,18 +120,15 @@ export default function SortiesScreen() {
       />
 
       {view === 'agenda' ? (
-        isLoading && visibleOutings.length === 0 ? (
-          <Loader testID="agenda-loader" />
-        ) : (
-          <View style={styles.agenda}>
-            <OutingsCalendar
-              outings={visibleOutings}
-              onPressOuting={(outing) => handleOpenOuting(outing.id)}
-              onRefresh={handleRefresh}
-              refreshing={refreshing}
-            />
-          </View>
-        )
+        <View style={styles.agenda}>
+          <OutingsCalendar
+            outings={visibleOutings}
+            onPressOuting={(outing) => handleOpenOuting(outing.id)}
+            onRefresh={handleRefresh}
+            refreshing={refreshing}
+            loading={isLoading && visibleOutings.length === 0}
+          />
+        </View>
       ) : (
         <List
           data={visibleOutings}

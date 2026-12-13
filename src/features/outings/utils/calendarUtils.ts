@@ -12,9 +12,22 @@ export interface OutingCalendarEvent extends ICalendarEventBase {
 /** An outing has no end date: it is drawn as a slot of this length. */
 export const OUTING_CALENDAR_DURATION_MS = 2 * 60 * 60 * 1000;
 
+const LAST_MINUTE_OF_DAY = { hours: 23, minutes: 59 };
+
+/** Last minute (23:59) of the local day containing `date`. */
+export const endOfDay = (date: Date): Date =>
+  new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+    LAST_MINUTE_OF_DAY.hours,
+    LAST_MINUTE_OF_DAY.minutes,
+  );
+
 /**
  * Turns the outings into agenda events. Outings without a date (nothing to place) and cancelled
- * ones (not planned any more) are left out.
+ * ones (not planned any more) are left out. A slot never runs past the end of its start day, so
+ * a late outing stays on one day.
  */
 export const outingsToCalendarEvents = (outings: ReadonlyArray<OutingRow>): OutingCalendarEvent[] =>
   outings.flatMap((outing) => {
@@ -25,7 +38,9 @@ export const outingsToCalendarEvents = (outings: ReadonlyArray<OutingRow>): Outi
       {
         title: outing.title,
         start,
-        end: new Date(start.getTime() + OUTING_CALENDAR_DURATION_MS),
+        end: new Date(
+          Math.min(start.getTime() + OUTING_CALENDAR_DURATION_MS, endOfDay(start).getTime()),
+        ),
         outing,
       },
     ];
@@ -41,19 +56,27 @@ export const isSameDay = (a: Date, b: Date): boolean =>
 export const startOfDay = (date: Date): Date =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
-/** Moves the shown date by one day, week or month (`delta` = -1 or 1). */
+const shiftMonthClampingDay = (date: Date, delta: number): Date => {
+  const day = date.getDate();
+  const shifted = new Date(date);
+  shifted.setDate(1);
+  shifted.setMonth(shifted.getMonth() + delta);
+  const lastDayOfShiftedMonth = new Date(
+    shifted.getFullYear(),
+    shifted.getMonth() + 1,
+    0,
+  ).getDate();
+  shifted.setDate(Math.min(day, lastDayOfShiftedMonth));
+  return shifted;
+};
+
+/** Moves the shown date by one day, week or month (`delta` = -1 or 1); 31 Jan + 1 month = 28 Feb. */
 export const shiftCalendarDate = (date: Date, mode: CalendarMode, delta: number): Date => {
-  const next = new Date(date);
-  if (mode === 'day') next.setDate(next.getDate() + delta);
-  else if (mode === 'week') next.setDate(next.getDate() + 7 * delta);
-  else {
-    // Clamp to the last day of the target month (31 Jan + 1 month = 28 Feb, not 3 Mar).
-    const day = next.getDate();
-    next.setDate(1);
-    next.setMonth(next.getMonth() + delta);
-    next.setDate(Math.min(day, new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate()));
-  }
-  return next;
+  if (mode === 'month') return shiftMonthClampingDay(date, delta);
+  const shifted = new Date(date);
+  const daysPerStep = mode === 'week' ? 7 : 1;
+  shifted.setDate(shifted.getDate() + daysPerStep * delta);
+  return shifted;
 };
 
 const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);

@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import OutingsScreen from '../sorties';
 import { useOutingSchedulingStore, useOutingsStore } from '@/features/outings';
 import { OutingRow } from '@/shared/types';
@@ -126,20 +126,36 @@ describe('OutingsScreen (Outings Tab)', () => {
       fireEvent.press(getByTestId('outings-view-agenda'));
       expect(getByTestId('outings-calendar')).toBeTruthy();
       expect(queryByTestId('outings-calendar-today')).toBeTruthy();
-      expect(queryByText('A la maison') !== null).toBe(false);
+      expect(queryByText('A la maison')).toBeNull();
 
       fireEvent.press(getByTestId('outings-view-list'));
       expect(queryByTestId('outings-calendar')).toBeNull();
       expect(getByText('A la maison')).toBeTruthy();
     });
 
-    it('affiche un loader sur l’agenda pendant le premier chargement', () => {
+    it('affiche un indicateur de chargement dans l’agenda sans le démonter', () => {
       useOutingsStore.setState({ outings: [], isLoading: true });
-      const { getByTestId, queryByTestId } = render(<OutingsScreen />);
+      const { getByTestId } = render(<OutingsScreen />);
 
       fireEvent.press(getByTestId('outings-view-agenda'));
-      expect(getByTestId('agenda-loader')).toBeTruthy();
-      expect(queryByTestId('outings-calendar')).toBeNull();
+      expect(getByTestId('outings-calendar')).toBeTruthy();
+      expect(getByTestId('outings-calendar-loader')).toBeTruthy();
+    });
+
+    it('garde le zoom et la période choisis quand un rafraîchissement démarre', () => {
+      const { getByTestId } = render(<OutingsScreen />);
+      fireEvent.press(getByTestId('outings-view-agenda'));
+      fireEvent(getByTestId('outings-calendar-body'), 'layout', {
+        nativeEvent: { layout: { height: 500, width: 300, x: 0, y: 0 } },
+      });
+      fireEvent.press(getByTestId('outings-calendar-mode-week'));
+      fireEvent.press(getByTestId('outings-calendar-next'));
+      const shownTitle = getByTestId('outings-calendar-title').props.children;
+
+      act(() => useOutingsStore.setState({ isLoading: true }));
+
+      expect(getByTestId('outings-calendar-title').props.children).toBe(shownTitle);
+      expect(getByTestId('outings-calendar-loader')).toBeTruthy();
     });
 
     it('permet de rafraîchir les sorties depuis l’agenda', () => {

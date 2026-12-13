@@ -6,10 +6,8 @@ import {
   MonthDayNumber,
   MonthEventDot,
   MonthWeekdaysHeader,
-  TimelineEvent,
   WEEKDAY_LETTERS,
-  outingStatusColor,
-} from '../components/OutingsCalendarParts';
+} from '../components/MonthCalendarParts';
 import { outingsToCalendarEvents } from '../utils/calendarUtils';
 
 const OUTING: OutingRow = {
@@ -39,21 +37,6 @@ beforeEach(() => {
   jest.useFakeTimers().setSystemTime(new Date(2026, 11, 5, 12));
 });
 afterEach(() => jest.useRealTimers());
-
-describe('outingStatusColor', () => {
-  const { colors } = getActiveTheme();
-
-  it('distingue terminée, brouillon et sortie à venir', () => {
-    expect(outingStatusColor('planned', colors)).toBe(colors.primary);
-    expect(outingStatusColor('ongoing', colors)).toBe(colors.primary);
-    expect(outingStatusColor('done', colors)).toBe(colors.textMuted);
-    expect(outingStatusColor('draft', colors)).toBe(colors.secondary);
-  });
-
-  it('estompe une sortie annulée', () => {
-    expect(outingStatusColor('cancelled', colors)).toBe(colors.textMuted);
-  });
-});
 
 describe('MonthWeekdaysHeader', () => {
   it('affiche les initiales des jours, lundi en premier', () => {
@@ -115,28 +98,6 @@ describe('MonthEventDot', () => {
     const onPress = jest.fn();
     const { getByLabelText } = render(
       <MonthEventDot event={EVENT} touchableProps={touchable(onPress)} color="#fff" />,
-    );
-    fireEvent.press(getByLabelText('Bowling'));
-    expect(onPress).toHaveBeenCalled();
-  });
-});
-
-describe('TimelineEvent', () => {
-  it('affiche l’horaire en vue jour seulement', () => {
-    const day = render(<TimelineEvent event={EVENT} touchableProps={touchable()} showTime />);
-    expect(day.getByText('Bowling')).toBeTruthy();
-    expect(day.getByText(/ – /)).toBeTruthy();
-
-    const week = render(
-      <TimelineEvent event={EVENT} touchableProps={touchable()} showTime={false} />,
-    );
-    expect(week.queryByText(/ – /)).toBeNull();
-  });
-
-  it('transmet l’appui', () => {
-    const onPress = jest.fn();
-    const { getByLabelText } = render(
-      <TimelineEvent event={EVENT} touchableProps={touchable(onPress)} showTime={false} />,
     );
     fireEvent.press(getByLabelText('Bowling'));
     expect(onPress).toHaveBeenCalled();

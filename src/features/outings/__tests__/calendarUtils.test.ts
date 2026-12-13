@@ -22,11 +22,27 @@ const outing = (overrides: Partial<OutingRow>): OutingRow => ({
   ...overrides,
 });
 
+const localIso = (hour: number, minute = 0): string =>
+  new Date(2026, 11, 5, hour, minute).toISOString();
+
 describe('outingsToCalendarEvents', () => {
+  it('termine une sortie tardive avant minuit pour qu’elle ne déborde pas sur le lendemain', () => {
+    const [event] = outingsToCalendarEvents([outing({ start_date: localIso(23) })]);
+    expect(isSameDay(event.start, event.end)).toBe(true);
+    expect(event.end).toEqual(new Date(2026, 11, 5, 23, 59));
+  });
+
+  it('garde la durée complète quand la sortie finit avant minuit', () => {
+    const [event] = outingsToCalendarEvents([outing({ start_date: localIso(21, 59) })]);
+    expect(event.end).toEqual(new Date(2026, 11, 5, 23, 59));
+    const [early] = outingsToCalendarEvents([outing({ start_date: localIso(21) })]);
+    expect(early.end).toEqual(new Date(2026, 11, 5, 23));
+  });
+
   it('place une sortie datée avec une durée par défaut', () => {
-    const [event] = outingsToCalendarEvents([outing({})]);
+    const [event] = outingsToCalendarEvents([outing({ start_date: localIso(18) })]);
     expect(event.title).toBe('Bowling');
-    expect(event.start.toISOString()).toBe('2026-12-05T18:00:00.000Z');
+    expect(event.start).toEqual(new Date(2026, 11, 5, 18));
     expect(event.end.getTime() - event.start.getTime()).toBe(OUTING_CALENDAR_DURATION_MS);
     expect(event.outing.id).toBe('o1');
   });

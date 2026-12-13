@@ -72,6 +72,7 @@ describe('OutingsCalendar', () => {
     expect(lastProps().date.getMonth()).toBe(0);
     fireEvent.press(getByTestId('outings-calendar-today'));
     expect(getByTestId('outings-calendar-title')).toHaveTextContent('Décembre 2026');
+    expect(lastProps().date).toEqual(new Date(2026, 11, 5));
     fireEvent.press(getByTestId('outings-calendar-prev'));
     expect(getByTestId('outings-calendar-title')).toHaveTextContent('Novembre 2026');
   });
@@ -90,6 +91,27 @@ describe('OutingsCalendar', () => {
 
     const filled = renderCalendar();
     expect(filled.queryByTestId('outings-calendar-empty')).toBeNull();
+  });
+
+  it('explique que les sorties sans date ou annulées ne sont pas dans l’agenda', () => {
+    const undated: OutingRow = { ...OUTING, id: 'o2', start_date: null, status: 'draft' };
+    const cancelled: OutingRow = { ...OUTING, id: 'o3', status: 'cancelled' };
+    const { getByTestId, queryByTestId } = renderCalendar({ outings: [undated, cancelled] });
+    expect(queryByTestId('outings-calendar-empty')).toBeNull();
+    expect(getByTestId('outings-calendar-hidden')).toHaveTextContent(/2 sorties/);
+  });
+
+  it('signale le nombre de sorties masquées même quand d’autres sont affichées', () => {
+    const undated: OutingRow = { ...OUTING, id: 'o2', start_date: null, status: 'draft' };
+    const { getByTestId } = renderCalendar({ outings: [OUTING, undated] });
+    expect(getByTestId('outings-calendar-hidden')).toHaveTextContent(/1 sortie /);
+  });
+
+  it('montre un indicateur de chargement à la place des messages, calendrier en place', () => {
+    const { getByTestId, queryByTestId } = renderCalendar({ outings: [], loading: true });
+    expect(getByTestId('outings-calendar-loader')).toBeTruthy();
+    expect(queryByTestId('outings-calendar-empty')).toBeNull();
+    expect(mockCalendar).toHaveBeenCalled();
   });
 
   it('propose de rafraîchir seulement quand l’écran sait le faire', () => {

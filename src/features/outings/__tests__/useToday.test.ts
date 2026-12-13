@@ -55,3 +55,36 @@ describe('useToday', () => {
     expect(remove).toHaveBeenCalled();
   });
 });
+
+describe('useToday (timer déclenché avant minuit)', () => {
+  const HOUR_MS = 60 * 60 * 1000;
+  let nowMs = new Date(2026, 11, 5, 12).getTime();
+
+  beforeEach(() => {
+    nowMs = new Date(2026, 11, 5, 12).getTime();
+    jest.useFakeTimers({ doNotFake: ['Date'] });
+    jest.spyOn(Date, 'now').mockImplementation(() => nowMs);
+    jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it('se reprogramme quand le jour n’a pas encore changé et passe au jour suivant ensuite', () => {
+    const { result } = renderHook(() => useToday());
+
+    nowMs = new Date(2026, 11, 5, 23, 59, 59).getTime();
+    act(() => {
+      jest.advanceTimersByTime(12 * HOUR_MS);
+    });
+    expect(result.current).toEqual(new Date(2026, 11, 5));
+    expect(jest.getTimerCount()).toBe(1);
+
+    nowMs = new Date(2026, 11, 6, 0, 0, 1).getTime();
+    act(() => {
+      jest.advanceTimersByTime(2000);
+    });
+    expect(result.current).toEqual(new Date(2026, 11, 6));
+  });
+});
