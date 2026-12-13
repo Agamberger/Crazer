@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import OutingsScreen from '../sorties';
 import { useOutingSchedulingStore, useOutingsStore } from '@/features/outings';
 import { OutingRow } from '@/shared/types';
@@ -19,6 +19,14 @@ jest.mock('@/features/auth', () => ({
   useAuth: () => ({
     user: { id: 'test-user-id', email: 'test@example.com' },
   }),
+}));
+
+const mockCalendar = jest.fn();
+jest.mock('react-native-big-calendar', () => ({
+  Calendar: (props: Record<string, unknown>) => {
+    mockCalendar(props);
+    return null;
+  },
 }));
 
 describe('OutingsScreen (Outings Tab)', () => {
@@ -54,9 +62,9 @@ describe('OutingsScreen (Outings Tab)', () => {
   });
 
   it('renders correctly and calls fetchOutings on mount', () => {
-    const { getByText } = render(<OutingsScreen />);
+    const { getByText, queryByText } = render(<OutingsScreen />);
 
-    expect(getByText('Organise et rejoins des sorties entre amis !')).toBeTruthy();
+    expect(queryByText('Organise et rejoins des sorties entre amis !')).toBeNull();
     expect(getByText('+ Organiser une sortie')).toBeTruthy();
     expect(mockFetchOutings).toHaveBeenCalled();
   });
@@ -104,6 +112,88 @@ describe('OutingsScreen (Outings Tab)', () => {
     expect(useRouter().push).toHaveBeenCalledWith({
       pathname: '/outing/[id]/join',
       params: { id: 'out-1' },
+    });
+  });
+
+  describe('vue liste / agenda', () => {
+    it('affiche la liste par défaut puis bascule sur l’agenda et inversement', () => {
+      useOutingsStore.setState({ outings: [mockOuting] });
+      const { getByTestId, queryByTestId, queryByText, getByText } = render(<OutingsScreen />);
+
+      expect(getByText('Soirée Jeux de Société')).toBeTruthy();
+      expect(queryByTestId('outings-calendar')).toBeNull();
+
+      fireEvent.press(getByTestId('outings-view-agenda'));
+      expect(getByTestId('outings-calendar')).toBeTruthy();
+      expect(queryByTestId('outings-calendar-today')).toBeTruthy();
+      expect(queryByText('A la maison')).toBeNull();
+
+      fireEvent.press(getByTestId('outings-view-list'));
+      expect(queryByTestId('outings-calendar')).toBeNull();
+      expect(getByText('A la maison')).toBeTruthy();
+    });
+
+    it('ne réserve pas de bandeau vide en haut, en liste comme en agenda, sans invitation', () => {
+      const { getByTestId, queryByTestId } = render(<OutingsScreen />);
+      expect(queryByTestId('outings-header')).toBeNull();
+
+      fireEvent.press(getByTestId('outings-view-agenda'));
+      expect(queryByTestId('outings-header')).toBeNull();
+    });
+
+    it('garde les invitations en attente visibles dans l’agenda', () => {
+      useOutingSchedulingStore.setState({
+        invitations: [
+          { outing: mockOuting, organizerName: 'Macéo', invitedAt: mockOuting.created_at },
+        ],
+      });
+      const { getByTestId } = render(<OutingsScreen />);
+
+      fireEvent.press(getByTestId('outings-view-agenda'));
+      expect(getByTestId('invitation-out-1')).toBeTruthy();
+    });
+
+    it('affiche un indicateur de chargement dans l’agenda sans le démonter', () => {
+      useOutingsStore.setState({ outings: [], isLoading: true });
+      const { getByTestId } = render(<OutingsScreen />);
+
+      fireEvent.press(getByTestId('outings-view-agenda'));
+      expect(getByTestId('outings-calendar')).toBeTruthy();
+      expect(getByTestId('outings-calendar-loader')).toBeTruthy();
+    });
+
+    it('garde le zoom et la période choisis quand un rafraîchissement démarre', () => {
+      const { getByTestId } = render(<OutingsScreen />);
+      fireEvent.press(getByTestId('outings-view-agenda'));
+      fireEvent(getByTestId('outings-calendar-body'), 'layout', {
+        nativeEvent: { layout: { height: 500, width: 300, x: 0, y: 0 } },
+      });
+      fireEvent.press(getByTestId('outings-calendar-mode-week'));
+      fireEvent.press(getByTestId('outings-calendar-next'));
+      const shownTitle = getByTestId('outings-calendar-title').props.children;
+
+      act(() => useOutingsStore.setState({ isLoading: true }));
+
+      expect(getByTestId('outings-calendar-title').props.children).toBe(shownTitle);
+      expect(getByTestId('outings-calendar-loader')).toBeTruthy();
+    });
+
+    it('permet de rafraîchir les sorties depuis l’agenda', () => {
+      useOutingsStore.setState({ outings: [mockOuting] });
+      const { getByTestId } = render(<OutingsScreen />);
+      fireEvent.press(getByTestId('outings-view-agenda'));
+      mockFetchOutings.mockClear();
+
+      fireEvent.press(getByTestId('outings-calendar-refresh'));
+
+      expect(mockFetchOutings).toHaveBeenCalledTimes(1);
+    });
+
+    it('indique qu’aucune sortie n’est planifiée quand l’agenda est vide', () => {
+      const { getByTestId } = render(<OutingsScreen />);
+      fireEvent.press(getByTestId('outings-view-agenda'));
+
+      expect(getByTestId('outings-calendar-empty')).toBeTruthy();
     });
   });
 });
