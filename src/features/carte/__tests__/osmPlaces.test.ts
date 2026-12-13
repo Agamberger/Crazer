@@ -137,6 +137,13 @@ describe('OSM card details', () => {
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([...OVERPASS_API_URLS]);
   });
 
+  it('does not use the maps.mail.ru instance (Russian operator, GDPR transfer risk)', () => {
+    const hosts = OVERPASS_API_URLS.map((url) => new URL(url).hostname);
+
+    expect(hosts).toEqual(['overpass-api.de', 'overpass.private.coffee', 'overpass.kumi.systems']);
+    expect(hosts).not.toContain('maps.mail.ru');
+  });
+
   it('pauses for a minute when every instance is overloaded, without caching the failure', async () => {
     fetchMock.mockResolvedValue(jsonResponse(429, {}));
 

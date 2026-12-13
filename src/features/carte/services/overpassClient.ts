@@ -8,7 +8,6 @@ import { toOsmElementRef } from '../utils/osmElement';
 export const OVERPASS_API_URLS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
-  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
 ] as const;
 const OVERPASS_TIMEOUT_S = 25;
