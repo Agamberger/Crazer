@@ -132,5 +132,32 @@ describe('OutingsScreen (Outings Tab)', () => {
       expect(queryByTestId('outings-calendar')).toBeNull();
       expect(getByText('A la maison')).toBeTruthy();
     });
+
+    it('affiche un loader sur l’agenda pendant le premier chargement', () => {
+      useOutingsStore.setState({ outings: [], isLoading: true });
+      const { getByTestId, queryByTestId } = render(<OutingsScreen />);
+
+      fireEvent.press(getByTestId('outings-view-agenda'));
+      expect(getByTestId('agenda-loader')).toBeTruthy();
+      expect(queryByTestId('outings-calendar')).toBeNull();
+    });
+
+    it('permet de rafraîchir les sorties depuis l’agenda', () => {
+      useOutingsStore.setState({ outings: [mockOuting] });
+      const { getByTestId } = render(<OutingsScreen />);
+      fireEvent.press(getByTestId('outings-view-agenda'));
+      mockFetchOutings.mockClear();
+
+      fireEvent.press(getByTestId('outings-calendar-refresh'));
+
+      expect(mockFetchOutings).toHaveBeenCalledTimes(1);
+    });
+
+    it('indique qu’aucune sortie n’est planifiée quand l’agenda est vide', () => {
+      const { getByTestId } = render(<OutingsScreen />);
+      fireEvent.press(getByTestId('outings-view-agenda'));
+
+      expect(getByTestId('outings-calendar-empty')).toBeTruthy();
+    });
   });
 });

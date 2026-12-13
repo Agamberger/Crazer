@@ -2,8 +2,10 @@ import { OutingRow } from '@/shared/types';
 import {
   OUTING_CALENDAR_DURATION_MS,
   formatCalendarTitle,
+  isSameDay,
   outingsToCalendarEvents,
   shiftCalendarDate,
+  startOfDay,
 } from '../utils/calendarUtils';
 
 const outing = (overrides: Partial<OutingRow>): OutingRow => ({
@@ -66,5 +68,17 @@ describe('formatCalendarTitle', () => {
     expect(formatCalendarTitle(date, 'day')).toMatch(/^Sam\.? 5 déc\.? 2026$/);
     expect(formatCalendarTitle(date, 'month')).toBe('Décembre 2026');
     expect(formatCalendarTitle(date, 'week')).toMatch(/^30 nov\.? – 6 déc\.? 2026$/);
+  });
+});
+
+describe('isSameDay / startOfDay', () => {
+  it('compare les jours calendaires, pas les heures', () => {
+    expect(isSameDay(new Date(2026, 11, 5, 0, 1), new Date(2026, 11, 5, 23, 59))).toBe(true);
+    expect(isSameDay(new Date(2026, 11, 5, 23, 59), new Date(2026, 11, 6, 0, 1))).toBe(false);
+    expect(isSameDay(new Date(2026, 11, 5), new Date(2027, 11, 5))).toBe(false);
+  });
+
+  it('ramène une date à minuit local', () => {
+    expect(startOfDay(new Date(2026, 11, 5, 18, 30))).toEqual(new Date(2026, 11, 5));
   });
 });

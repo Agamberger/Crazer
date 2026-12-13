@@ -1,31 +1,29 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutChangeEvent, View } from 'react-native';
-import { Calendar, CalendarTouchableOpacityProps } from 'react-native-big-calendar';
+import { Calendar } from 'react-native-big-calendar';
 // French day / month names of the calendar (it formats its dates with dayjs).
 import 'dayjs/locale/fr';
-import { AppText, Button, IconButton, SegmentedControl, SegmentOption } from '@/shared/components';
+import { AppText } from '@/shared/components';
 import { makeStyles, radii, spacing, typography, useTheme, withAlpha } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
+import { useOutingsCalendarTheme } from '../hooks/useOutingsCalendarTheme';
+import { useToday } from '../hooks/useToday';
 import {
   CalendarMode,
   OutingCalendarEvent,
   formatCalendarTitle,
+  isSameDay,
   outingsToCalendarEvents,
   shiftCalendarDate,
 } from '../utils/calendarUtils';
+import { OutingsCalendarHeader } from './OutingsCalendarHeader';
+import { OutingsCalendarModeSwitch } from './OutingsCalendarModeSwitch';
 import {
   MonthDayNumber,
-  MonthEventDot,
   MonthWeekdaysHeader,
-  TimelineEvent,
+  createEventRenderer,
   outingStatusColor,
 } from './OutingsCalendarParts';
-
-export const CALENDAR_MODE_OPTIONS: ReadonlyArray<SegmentOption<CalendarMode>> = [
-  { value: 'day', label: 'Jour' },
-  { value: 'week', label: 'Semaine' },
-  { value: 'month', label: 'Mois' },
-];
 
 /** The day and week views open scrolled on the morning, not on midnight. */
 const FIRST_VISIBLE_HOUR = 8;
@@ -39,6 +37,9 @@ export interface OutingsCalendarProps {
   onPressOuting: (outing: OutingRow) => void;
   /** Zoom shown first (default: month). */
   initialMode?: CalendarMode;
+  /** Adds a refresh button to the header when provided. */
+  onRefresh?: () => void;
+  refreshing?: boolean;
   testID?: string;
 }
 
@@ -50,77 +51,48 @@ export const OutingsCalendar: React.FC<OutingsCalendarProps> = ({
   outings,
   onPressOuting,
   initialMode = 'month',
+  onRefresh,
+  refreshing = false,
   testID = 'outings-calendar',
 }) => {
   const styles = useStyles();
   const { colors } = useTheme();
   const [mode, setMode] = useState<CalendarMode>(initialMode);
-  const [date, setDate] = useState(() => new Date());
+  const today = useToday();
+  const [date, setDate] = useState(today);
   const [height, setHeight] = useState(0);
+  const previousToday = useRef(today);
 
   const events = useMemo(() => outingsToCalendarEvents(outings), [outings]);
-  const calendarTheme = useMemo(
-    () => ({
-      palette: {
-        primary: { main: colors.primary, contrastText: colors.onPrimary },
-        nowIndicator: colors.error,
-        gray: {
-          100: colors.surface,
-          200: withAlpha(colors.border, 0.18),
-          300: withAlpha(colors.border, 0.18),
-          500: colors.textMuted,
-          800: colors.textPrimary,
-        },
-        moreLabel: colors.textSecondary,
-      },
-      eventCellOverlappings: [{ main: colors.primary, contrastText: colors.onPrimary }],
-    }),
-    [colors],
-  );
+  const calendarTheme = useOutingsCalendarTheme();
+  const renderEvent = useMemo(() => createEventRenderer(mode, colors), [mode, colors]);
+
+  useEffect(() => {
+    const yesterday = previousToday.current;
+    previousToday.current = today;
+    setDate((shown) => (isSameDay(shown, yesterday) ? today : shown));
+  }, [today]);
 
   const handleLayout = (event: LayoutChangeEvent) => setHeight(event.nativeEvent.layout.height);
   const shift = (delta: number) => setDate((current) => shiftCalendarDate(current, mode, delta));
 
   return (
     <View style={styles.container} testID={testID}>
-      <SegmentedControl
-        options={CALENDAR_MODE_OPTIONS}
-        value={mode}
-        onChange={setMode}
-        style={styles.modes}
-        testID={`${testID}-mode`}
+      <OutingsCalendarHeader
+        title={formatCalendarTitle(date, mode)}
+        onToday={() => setDate(new Date())}
+        onPrevious={() => shift(-1)}
+        onNext={() => shift(1)}
+        onRefresh={onRefresh}
+        refreshing={refreshing}
+        testID={testID}
       />
-      <View style={styles.navigation}>
-        <AppText variant="h3" style={styles.title} numberOfLines={1} testID={`${testID}-title`}>
-          {formatCalendarTitle(date, mode)}
+      {events.length === 0 ? (
+        <AppText variant="bodySmall" color="muted" style={styles.empty} testID={`${testID}-empty`}>
+          Aucune sortie planifiée pour le moment.
         </AppText>
-        <Button
-          title="Aujourd’hui"
-          variant="ghost"
-          size="sm"
-          onPress={() => setDate(new Date())}
-          testID={`${testID}-today`}
-        />
-        <IconButton
-          icon="chevron-back"
-          variant="ghost"
-          accessibilityLabel="Période précédente"
-          onPress={() => shift(-1)}
-          testID={`${testID}-prev`}
-        />
-        <IconButton
-          icon="chevron-forward"
-          variant="ghost"
-          accessibilityLabel="Période suivante"
-          onPress={() => shift(1)}
-          testID={`${testID}-next`}
-        />
-      </View>
-      <View
-        style={mode === 'month' ? styles.monthBody : styles.body}
-        onLayout={handleLayout}
-        testID={`${testID}-body`}
-      >
+      ) : null}
+      <View style={styles.body} onLayout={handleLayout} testID={`${testID}-body`}>
         {height > 0 ? (
           <Calendar<OutingCalendarEvent>
             events={events}
@@ -138,27 +110,11 @@ export const OutingsCalendar: React.FC<OutingsCalendarProps> = ({
               backgroundColor: outingStatusColor(event.outing.status, colors),
               borderRadius: radii.sm,
             })}
-            renderEvent={
-              mode === 'month'
-                ? (event: OutingCalendarEvent, touchableProps: CalendarTouchableOpacityProps) => (
-                    <MonthEventDot
-                      key={touchableProps.key}
-                      event={event}
-                      touchableProps={touchableProps}
-                      color={outingStatusColor(event.outing.status, colors)}
-                    />
-                  )
-                : (event: OutingCalendarEvent, touchableProps: CalendarTouchableOpacityProps) => (
-                    <TimelineEvent
-                      key={touchableProps.key}
-                      event={event}
-                      touchableProps={touchableProps}
-                      showTime={mode === 'day'}
-                    />
-                  )
-            }
+            renderEvent={renderEvent}
             renderHeaderForMonthView={MonthWeekdaysHeader}
-            renderCustomDateForMonth={(day) => <MonthDayNumber date={day} shownMonth={date} />}
+            renderCustomDateForMonth={(day) => (
+              <MonthDayNumber date={day} shownMonth={date} today={today} />
+            )}
             eventMinHeightForMonthView={10}
             moreLabel="+{moreCount}"
             bodyContainerStyle={styles.calendarBody}
@@ -174,6 +130,12 @@ export const OutingsCalendar: React.FC<OutingsCalendarProps> = ({
           />
         ) : null}
       </View>
+      <OutingsCalendarModeSwitch
+        mode={mode}
+        onModeChange={setMode}
+        style={styles.modes}
+        testID={`${testID}-mode`}
+      />
     </View>
   );
 };
@@ -200,22 +162,13 @@ const useStyles = makeStyles(({ colors }) => ({
   body: {
     flex: 1,
   },
-  // The month rows stretch to the body: a fixed body keeps the grid compact.
-  monthBody: {
-    height: MONTH_MAX_HEIGHT,
-  },
   container: {
     flex: 1,
   },
   modes: {
-    marginBottom: spacing.sm,
+    marginTop: spacing.sm,
   },
-  navigation: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  title: {
-    flex: 1,
+  empty: {
+    paddingBottom: spacing.xs,
   },
 }));

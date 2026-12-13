@@ -83,6 +83,58 @@ describe('OutingsCalendar', () => {
     expect(onPressOuting).toHaveBeenCalledWith(OUTING);
   });
 
+  it('indique qu’aucune sortie n’est planifiée quand il n’y a rien à afficher', () => {
+    const empty = renderCalendar({ outings: [] });
+    expect(empty.getByTestId('outings-calendar-empty')).toBeTruthy();
+    empty.unmount();
+
+    const filled = renderCalendar();
+    expect(filled.queryByTestId('outings-calendar-empty')).toBeNull();
+  });
+
+  it('propose de rafraîchir seulement quand l’écran sait le faire', () => {
+    const without = renderCalendar();
+    expect(without.queryByTestId('outings-calendar-refresh')).toBeNull();
+    without.unmount();
+
+    const onRefresh = jest.fn();
+    const { getByTestId } = renderCalendar({ onRefresh });
+    fireEvent.press(getByTestId('outings-calendar-refresh'));
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('désactive le rafraîchissement pendant qu’il tourne', () => {
+    const onRefresh = jest.fn();
+    const { getByTestId } = renderCalendar({ onRefresh, refreshing: true });
+    fireEvent.press(getByTestId('outings-calendar-refresh'));
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+
+  it('suit le jour courant quand minuit passe pendant que l’app reste ouverte', () => {
+    jest.setSystemTime(new Date(2026, 11, 31, 23));
+    const { getByTestId } = renderCalendar();
+    expect(getByTestId('outings-calendar-title')).toHaveTextContent('Décembre 2026');
+
+    act(() => {
+      jest.advanceTimersByTime(2 * 60 * 60 * 1000);
+    });
+
+    expect(getByTestId('outings-calendar-title')).toHaveTextContent('Janvier 2027');
+  });
+
+  it('ne déplace pas la période quand l’utilisateur regardait une autre date', () => {
+    jest.setSystemTime(new Date(2026, 11, 31, 23));
+    const { getByTestId } = renderCalendar();
+    fireEvent.press(getByTestId('outings-calendar-prev'));
+    expect(getByTestId('outings-calendar-title')).toHaveTextContent('Novembre 2026');
+
+    act(() => {
+      jest.advanceTimersByTime(2 * 60 * 60 * 1000);
+    });
+
+    expect(getByTestId('outings-calendar-title')).toHaveTextContent('Novembre 2026');
+  });
+
   it('toucher un jour du mois zoome sur ce jour', () => {
     renderCalendar();
     const day = new Date(2026, 11, 9);

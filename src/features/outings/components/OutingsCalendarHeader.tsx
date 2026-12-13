@@ -1,0 +1,78 @@
+import React from 'react';
+import { View } from 'react-native';
+import { AppText, Button, IconButton } from '@/shared/components';
+import { makeStyles } from '@/shared/theme';
+
+export interface OutingsCalendarHeaderProps {
+  /** Title of the shown period. */
+  title: string;
+  onToday: () => void;
+  onPrevious: () => void;
+  onNext: () => void;
+  /** Adds a refresh button when provided. */
+  onRefresh?: () => void;
+  refreshing?: boolean;
+  testID: string;
+}
+
+/** Header of the agenda: title of the period, « Aujourd’hui », arrows and refresh. */
+export const OutingsCalendarHeader: React.FC<OutingsCalendarHeaderProps> = ({
+  title,
+  onToday,
+  onPrevious,
+  onNext,
+  onRefresh,
+  refreshing = false,
+  testID,
+}) => {
+  const styles = useStyles();
+  return (
+    <View style={styles.navigation}>
+      <AppText variant="h3" style={styles.title} numberOfLines={1} testID={`${testID}-title`}>
+        {title}
+      </AppText>
+      <Button
+        title="Aujourd’hui"
+        variant="ghost"
+        size="sm"
+        onPress={onToday}
+        testID={`${testID}-today`}
+      />
+      <IconButton
+        icon="chevron-back"
+        variant="ghost"
+        accessibilityLabel="Période précédente"
+        onPress={onPrevious}
+        testID={`${testID}-prev`}
+      />
+      <IconButton
+        icon="chevron-forward"
+        variant="ghost"
+        accessibilityLabel="Période suivante"
+        onPress={onNext}
+        testID={`${testID}-next`}
+      />
+      {onRefresh ? (
+        <IconButton
+          icon="refresh-outline"
+          variant="ghost"
+          accessibilityLabel="Actualiser les sorties"
+          onPress={onRefresh}
+          disabled={refreshing}
+          testID={`${testID}-refresh`}
+        />
+      ) : null}
+    </View>
+  );
+};
+
+const useStyles = makeStyles(() => ({
+  navigation: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  title: {
+    flex: 1,
+  },
+}));

@@ -31,6 +31,16 @@ export const outingsToCalendarEvents = (outings: ReadonlyArray<OutingRow>): Outi
     ];
   });
 
+/** Whether both dates fall on the same local calendar day. */
+export const isSameDay = (a: Date, b: Date): boolean =>
+  a.getFullYear() === b.getFullYear() &&
+  a.getMonth() === b.getMonth() &&
+  a.getDate() === b.getDate();
+
+/** Local midnight of the day containing `date`. */
+export const startOfDay = (date: Date): Date =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
 /** Moves the shown date by one day, week or month (`delta` = -1 or 1). */
 export const shiftCalendarDate = (date: Date, mode: CalendarMode, delta: number): Date => {
   const next = new Date(date);
@@ -50,7 +60,7 @@ const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text
 
 /** Monday of the week containing `date`. */
 const startOfWeek = (date: Date): Date => {
-  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const monday = startOfDay(date);
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
   return monday;
 };

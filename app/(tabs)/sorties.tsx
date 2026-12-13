@@ -5,6 +5,7 @@ import {
   AppText,
   Button,
   List,
+  Loader,
   Screen,
   SegmentedControl,
   SegmentOption,
@@ -30,7 +31,7 @@ const VIEW_OPTIONS: ReadonlyArray<SegmentOption<OutingsView>> = [
   { value: 'agenda', label: 'Agenda' },
 ];
 
-/** Sorties tab: pending invitations and my outings as a list or an agenda (day / week / month); an outing opens its hub. */
+/** Sorties tab: pending invitations and my outings as a list or an agenda (day / week / month); an outing opens its hub. The « Organiser une sortie » button is pinned at the bottom. */
 export default function SortiesScreen() {
   const { user } = useAuth();
   const router = useRouter();
@@ -86,7 +87,15 @@ export default function SortiesScreen() {
   };
 
   return (
-    <Screen edges={OUTINGS_SCREEN_EDGES} padded={false}>
+    <Screen
+      edges={OUTINGS_SCREEN_EDGES}
+      padded={false}
+      footer={
+        <View style={styles.footer}>
+          <Button title="+ Organiser une sortie" onPress={handleCreateOuting} />
+        </View>
+      }
+    >
       <PendingFriendRequestsBanner
         pendingRequests={pendingRequests}
         onAccept={acceptFriendRequest}
@@ -101,11 +110,6 @@ export default function SortiesScreen() {
         <AppText variant="bodySmall" color="secondary">
           Organise et rejoins des sorties entre amis !
         </AppText>
-        <Button
-          title="+ Organiser une sortie"
-          onPress={handleCreateOuting}
-          style={styles.createButton}
-        />
       </View>
 
       <SegmentedControl
@@ -117,12 +121,18 @@ export default function SortiesScreen() {
       />
 
       {view === 'agenda' ? (
-        <View style={styles.agenda}>
-          <OutingsCalendar
-            outings={visibleOutings}
-            onPressOuting={(outing) => handleOpenOuting(outing.id)}
-          />
-        </View>
+        isLoading && visibleOutings.length === 0 ? (
+          <Loader testID="agenda-loader" />
+        ) : (
+          <View style={styles.agenda}>
+            <OutingsCalendar
+              outings={visibleOutings}
+              onPressOuting={(outing) => handleOpenOuting(outing.id)}
+              onRefresh={handleRefresh}
+              refreshing={refreshing}
+            />
+          </View>
+        )
       ) : (
         <List
           data={visibleOutings}
@@ -151,8 +161,8 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
     paddingHorizontal: spacing.md,
   },
-  createButton: {
-    marginTop: spacing.sm,
+  footer: {
+    paddingHorizontal: spacing.md,
   },
   headerArea: {
     paddingHorizontal: spacing.md,

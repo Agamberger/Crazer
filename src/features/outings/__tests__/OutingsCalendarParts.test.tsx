@@ -24,6 +24,7 @@ const OUTING: OutingRow = {
   created_at: '2026-11-01T00:00:00Z',
   updated_at: '2026-11-01T00:00:00Z',
 };
+const TODAY = new Date(2026, 11, 5);
 const [EVENT] = outingsToCalendarEvents([OUTING]);
 
 const touchable = (onPress = jest.fn()) => ({
@@ -48,6 +49,10 @@ describe('outingStatusColor', () => {
     expect(outingStatusColor('done', colors)).toBe(colors.textMuted);
     expect(outingStatusColor('draft', colors)).toBe(colors.secondary);
   });
+
+  it('estompe une sortie annulée', () => {
+    expect(outingStatusColor('cancelled', colors)).toBe(colors.textMuted);
+  });
 });
 
 describe('MonthWeekdaysHeader', () => {
@@ -62,7 +67,11 @@ describe('MonthWeekdaysHeader', () => {
 describe('MonthDayNumber', () => {
   it('affiche le numéro du jour', () => {
     const { getByText } = render(
-      <MonthDayNumber date={new Date(2026, 11, 9)} shownMonth={new Date(2026, 11, 1)} />,
+      <MonthDayNumber
+        date={new Date(2026, 11, 9)}
+        shownMonth={new Date(2026, 11, 1)}
+        today={TODAY}
+      />,
     );
     expect(getByText('9')).toBeTruthy();
   });
@@ -70,14 +79,34 @@ describe('MonthDayNumber', () => {
   it('met en évidence aujourd’hui et estompe les jours d’un autre mois', () => {
     const { colors } = getActiveTheme();
     const today = render(
-      <MonthDayNumber date={new Date(2026, 11, 5)} shownMonth={new Date(2026, 11, 1)} />,
+      <MonthDayNumber
+        date={new Date(2026, 11, 5)}
+        shownMonth={new Date(2026, 11, 1)}
+        today={TODAY}
+      />,
     );
     expect(today.getByText('5')).toHaveStyle({ color: colors.onPrimary });
 
     const other = render(
-      <MonthDayNumber date={new Date(2026, 10, 30)} shownMonth={new Date(2026, 11, 1)} />,
+      <MonthDayNumber
+        date={new Date(2026, 10, 30)}
+        shownMonth={new Date(2026, 11, 1)}
+        today={TODAY}
+      />,
     );
     expect(other.getByText('30')).toHaveStyle({ color: colors.textMuted });
+  });
+
+  it('met en évidence le jour reçu, pas l’heure du système', () => {
+    const { colors } = getActiveTheme();
+    const { getByText } = render(
+      <MonthDayNumber
+        date={new Date(2026, 11, 6)}
+        shownMonth={new Date(2026, 11, 1)}
+        today={new Date(2026, 11, 6)}
+      />,
+    );
+    expect(getByText('6')).toHaveStyle({ color: colors.onPrimary });
   });
 });
 
