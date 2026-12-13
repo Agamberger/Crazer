@@ -2,10 +2,11 @@ import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { UNDATED_OUTING_LABEL } from '@/shared/constants/outings';
 import { OutingMember } from '@/features/outings/types/scheduling';
-import { makeStyles, opacity, radii, spacing, typography } from '@/shared/theme';
+import { makeStyles, opacity, radii, spacing, typography, useTheme } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
 import { OutingProgress } from '../utils/homeDashboardUtils';
 import { formatClock, formatRelativeDay, isBeforeToday } from '../utils/homeDashboardUtils';
+import { getHeroOutingTone, getHeroOutingToneColors } from '../utils/heroOutingTone';
 import { AvatarStack } from './AvatarStack';
 
 export interface HeroOutingCardProps {
@@ -39,8 +40,11 @@ export const HeroOutingCard: React.FC<HeroOutingCardProps> = ({
   onPress,
 }) => {
   const styles = useStyles();
+  const { colors } = useTheme();
   const { isLive, step, stepIsCurrent, endsAt, stepNumber, stepCount } = progress;
   const isPast = !isLive && isBeforeToday(outing.start_date, now);
+  const tone = getHeroOutingToneColors(colors, getHeroOutingTone(isLive, isPast));
+  const foreground = { color: tone.foreground };
   const statusLabel = isLive ? 'EN COURS' : isPast ? 'PASSÉE' : 'PROCHAINE';
   const statusA11y = isLive ? 'En cours' : isPast ? 'Sortie passée' : 'Prochaine sortie';
 
@@ -65,7 +69,7 @@ export const HeroOutingCard: React.FC<HeroOutingCardProps> = ({
 
   return (
     <TouchableOpacity
-      style={styles.card}
+      style={[styles.card, { backgroundColor: tone.background, borderColor: tone.border }]}
       onPress={onPress}
       activeOpacity={opacity.pressed}
       accessibilityRole="button"
@@ -74,26 +78,30 @@ export const HeroOutingCard: React.FC<HeroOutingCardProps> = ({
     >
       <View style={styles.top}>
         <View style={styles.status}>
-          {isLive ? <View style={styles.dot} /> : null}
-          <Text style={styles.statusText} testID="home-hero-status">
+          {isLive ? <View style={[styles.dot, { backgroundColor: tone.foreground }]} /> : null}
+          <Text style={[styles.statusText, foreground]} testID="home-hero-status">
             {statusLabel}
           </Text>
         </View>
         {topRight ? (
-          <Text style={styles.topRight} testID="home-hero-top-right">
+          <Text style={[styles.topRight, foreground]} testID="home-hero-top-right">
             {topRight}
           </Text>
         ) : null}
       </View>
-      <Text style={styles.title} numberOfLines={2} testID="home-hero-title">
+      <Text style={[styles.title, foreground]} numberOfLines={2} testID="home-hero-title">
         {outing.title}
       </Text>
       <View style={styles.bottom}>
         <View style={styles.detail}>
           {caption && detail ? (
             <>
-              <Text style={styles.caption}>{caption}</Text>
-              <Text style={styles.detailText} numberOfLines={2} testID="home-hero-detail">
+              <Text style={[styles.caption, foreground]}>{caption}</Text>
+              <Text
+                style={[styles.detailText, foreground]}
+                numberOfLines={2}
+                testID="home-hero-detail"
+              >
                 {detail}
               </Text>
             </>
@@ -105,7 +113,7 @@ export const HeroOutingCard: React.FC<HeroOutingCardProps> = ({
   );
 };
 
-const useStyles = makeStyles(({ colors }) => ({
+const useStyles = makeStyles(() => ({
   bottom: {
     alignItems: 'flex-end',
     flexDirection: 'row',
@@ -113,14 +121,13 @@ const useStyles = makeStyles(({ colors }) => ({
     marginTop: spacing.md,
   },
   caption: {
-    color: colors.onSecondary,
     fontSize: typography.fontSizes.xs,
     opacity: 0.8,
     ...typography.weight.regular,
   },
   card: {
-    backgroundColor: colors.secondary,
     borderRadius: radii.xxl,
+    borderWidth: 1,
     marginBottom: spacing.md,
     padding: spacing.lg - spacing.xs,
   },
@@ -129,12 +136,10 @@ const useStyles = makeStyles(({ colors }) => ({
     marginRight: spacing.sm,
   },
   detailText: {
-    color: colors.onSecondary,
     fontSize: typography.fontSizes.md,
     ...typography.weight.bold,
   },
   dot: {
-    backgroundColor: colors.onSecondary,
     borderRadius: radii.full,
     height: spacing.sm,
     marginRight: spacing.sm - 2,
@@ -145,13 +150,11 @@ const useStyles = makeStyles(({ colors }) => ({
     flexDirection: 'row',
   },
   statusText: {
-    color: colors.onSecondary,
     fontSize: typography.fontSizes.xs,
     letterSpacing: 1,
     ...typography.weight.bold,
   },
   title: {
-    color: colors.onSecondary,
     fontSize: typography.fontSizes.xxl,
     marginTop: spacing.sm,
     ...typography.heading,
@@ -162,7 +165,6 @@ const useStyles = makeStyles(({ colors }) => ({
     justifyContent: 'space-between',
   },
   topRight: {
-    color: colors.onSecondary,
     fontSize: typography.fontSizes.sm,
     ...typography.weight.semibold,
   },

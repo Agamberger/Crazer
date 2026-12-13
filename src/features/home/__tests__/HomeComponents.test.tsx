@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import { OutingMember } from '@/features/outings/types/scheduling';
 import { OutingRow, PlannedOutingRow } from '@/shared/types';
@@ -6,6 +7,7 @@ import { AvatarStack } from '../components/AvatarStack';
 import { HeroOutingCard } from '../components/HeroOutingCard';
 import { HomeHeader } from '../components/HomeHeader';
 import { StatCard } from '../components/HomeStats';
+import { THEMES, useThemeStore } from '@/shared/theme';
 import { OutingProgress } from '../utils/homeDashboardUtils';
 
 const OUTING: OutingRow = {
@@ -173,6 +175,39 @@ describe('HeroOutingCard', () => {
     );
     expect(getByTestId('home-hero-top-right')).toHaveTextContent('Date à définir');
     expect(queryByText('Quand')).toBeNull();
+  });
+
+  describe('couleur selon l’état', () => {
+    const PAST: OutingRow = { ...OUTING, start_date: new Date(2026, 9, 19, 18).toISOString() };
+    const backgroundOf = (outing: OutingRow, hero: Partial<OutingProgress>): unknown => {
+      const { getByTestId } = render(
+        <HeroOutingCard
+          outing={outing}
+          members={[]}
+          now={NOW}
+          onPress={jest.fn()}
+          progress={progress(hero)}
+        />,
+      );
+      return StyleSheet.flatten(getByTestId('home-hero').props.style).backgroundColor;
+    };
+
+    afterEach(() => useThemeStore.setState({ themeName: 'night' }));
+
+    it('en cours, prochaine et passée ont trois couleurs différentes', () => {
+      const live = backgroundOf(OUTING, { isLive: true });
+      const upcoming = backgroundOf(OUTING, {});
+      const past = backgroundOf(PAST, {});
+      expect(new Set([live, upcoming, past]).size).toBe(3);
+    });
+
+    it('utilise les couleurs du thème actif', () => {
+      useThemeStore.setState({ themeName: 'mint' });
+      const { colors } = THEMES.mint;
+      expect(backgroundOf(OUTING, { isLive: true })).toBe(colors.secondary);
+      expect(backgroundOf(OUTING, {})).toBe(colors.primary);
+      expect(backgroundOf(PAST, {})).toBe(colors.surfaceLight);
+    });
   });
 });
 
