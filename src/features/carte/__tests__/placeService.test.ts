@@ -3,6 +3,8 @@ import {
   PlaceItem,
   parseAddressComponents,
   placeItemToCreatePlaceDto,
+  placeToPlaceItem,
+  UNKNOWN_PLACE_ADDRESS,
 } from '../types/carte';
 import {
   ensurePlaceExists,
@@ -72,7 +74,7 @@ describe('placeService - Helper parsing & DTO enrichment', () => {
 
   test('placeItemToCreatePlaceDto mappe tous les champs SQL enrichis', () => {
     const place: PlaceItem = {
-      id: 'osm-node123456789',
+      id: 'fsq-4b5c8e1af964a520',
       title: 'Le Grand Véfour',
       category: 'resto',
       latitude: 48.866,
@@ -94,8 +96,8 @@ describe('placeService - Helper parsing & DTO enrichment', () => {
 
     expect(dto.name).toBe('Le Grand Véfour');
     expect(dto.category).toBe('resto');
-    expect(dto.source).toBe('osm');
-    expect(dto.source_id).toBe('node123456789');
+    expect(dto.source).toBe('foursquare');
+    expect(dto.source_id).toBe('4b5c8e1af964a520');
     expect(dto.street).toBe('17 Rue de Beaujolais');
     expect(dto.postcode).toBe('75001');
     expect(dto.city).toBe('Paris');
@@ -108,9 +110,31 @@ describe('placeService - Helper parsing & DTO enrichment', () => {
     expect(dto.tags).toContain('resto');
     expect(dto.tags).toContain('ouvert');
     expect(dto.metadata).toEqual(
-      expect.objectContaining({ isOpenNow: true, originalPlaceId: 'osm-node123456789' }),
+      expect.objectContaining({ isOpenNow: true, originalPlaceId: 'fsq-4b5c8e1af964a520' }),
     );
     expect(dto.created_by).toBe('user-uuid-123');
+  });
+
+  test('placeToPlaceItem shows a saved OSM place without address as « Adresse non renseignée »', () => {
+    const item = placeToPlaceItem({
+      id: 'uuid-1',
+      name: 'Chez Paul',
+      category: 'resto',
+      latitude: 43.58,
+      longitude: 1.45,
+      address: null,
+      city: null,
+      rating: null,
+      reviews_count: 0,
+      price_range: null,
+      images: [],
+      tags: [],
+      source: 'osm',
+      distance_m: null,
+    });
+
+    expect(item.address).toBe(UNKNOWN_PLACE_ADDRESS);
+    expect(item.source).toBe('osm');
   });
 
   test('placeItemToCreatePlaceDto refuse un lieu Google (seul son place ID est stockable)', () => {

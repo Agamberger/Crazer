@@ -19,11 +19,19 @@ const applyDetails = (place: PlaceItem, details: OsmPlaceDetails): PlaceItem => 
   osmDetails: details,
 });
 
+/** Id under which the details of a place are looked up, or `null` when it is not an OSM place. */
+const osmLookupIdOf = (place: PlaceItem | null): string | null => {
+  if (!place) return null;
+  return place.id.startsWith(TILE_PLACE_ID_PREFIX) || place.source === 'osm' ? place.id : null;
+};
+
 /**
- * Completes the selected place read from the map tiles (name and kind only) with its
- * OpenStreetMap details (address, hours, contact, social links, facts) when its card opens:
- * read from Crazer's shared cache, else from Overpass (see `fetchOsmPlaceDetails`). The
- * selected place keeps them when the map reloads the places.
+ * Completes the selected OpenStreetMap place with its OSM details (address, hours, contact,
+ * social links, facts) when its card opens: read from Crazer's shared cache, else from
+ * Overpass (see `fetchOsmPlaceDetails`). A place read from the map tiles only has a name and a
+ * kind; a place saved in Crazer only keeps its name, position and OSM id (the rest is ODbL
+ * data kept in the shared cache), so it is found again by its name and position. The
+ * selected place keeps the details when the map reloads the places.
  *
  * @param place - place selected on the map, or `null`
  * @returns the status of the details
@@ -31,7 +39,7 @@ const applyDetails = (place: PlaceItem, details: OsmPlaceDetails): PlaceItem => 
 export function useOsmPlaceDetails(place: PlaceItem | null): OsmDetailsStatus {
   const [status, setStatus] = useState<OsmDetailsStatus>('idle');
   const statusPlaceIdRef = useRef<string | null>(null);
-  const tilePlaceId = place?.id.startsWith(TILE_PLACE_ID_PREFIX) ? place.id : null;
+  const tilePlaceId = osmLookupIdOf(place);
   const needsDetails = tilePlaceId !== null && place?.osmDetails === undefined;
   const title = place?.title ?? '';
   const latitude = place?.latitude ?? 0;

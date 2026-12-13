@@ -38,14 +38,18 @@ const STATUS_OPTIONS = PLANNED_STATUS_OPTIONS.filter(
 );
 const DEFAULT_DURATION_MIN = 60;
 
+const isOsmPlace = (place: PlaceItem): boolean =>
+  place.id.startsWith('osm-') || place.source === 'osm';
+
 /**
  * Pré-remplit l'étape avec la date de base de la sortie (voir `useStepBaseDate`) et, pour un lieu
  * Crazer, ses infos pratiques. Un lieu Google ne pré-remplit que le titre (modifiable) : ses
  * adresse, téléphone, horaires… ne doivent pas être copiés en base (CGU Google Maps Platform)
- * et restent consultables en direct sur sa fiche.
+ * et restent consultables en direct sur sa fiche. Il en va de même d'un lieu OpenStreetMap :
+ * ses données (licence ODbL) ne sont pas recopiées dans les notes de l'étape.
  */
 export const buildPlannedStepValues = (baseDate: Date, place: PlaceItem): PlannedStepValues => {
-  if (place.googlePlaceId) {
+  if (place.googlePlaceId || isOsmPlace(place)) {
     return {
       title: place.title,
       description: '',

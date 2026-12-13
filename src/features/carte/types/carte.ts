@@ -57,7 +57,9 @@ export interface PlaceItem {
   googleMapsUri?: string;
   /** Author of each image of `images`, same order (Google requires crediting them). */
   imageCredits?: (string | undefined)[];
-  /** OpenStreetMap details of a place read from the map tiles, once looked up. */
+  /** Provider of a place saved in `places`; absent for a place read from the map or a search. */
+  source?: PlaceSource;
+  /** OpenStreetMap details of an OSM place (read from the tiles or saved), once looked up. */
   osmDetails?: OsmPlaceDetails;
 }
 
@@ -86,7 +88,13 @@ export function placeToPlaceItem(place: Place | PlaceSearchResult): PlaceItem {
     category,
     latitude: Number(place.latitude),
     longitude: Number(place.longitude),
-    address: place.address || (place.city ? `${place.city}` : 'Adresse inconnue'),
+    address:
+      place.address ||
+      (place.city
+        ? `${place.city}`
+        : place.source === 'osm'
+          ? UNKNOWN_PLACE_ADDRESS
+          : 'Adresse inconnue'),
     // 0 = pas de note (aucune note n'est inventée)
     rating: place.rating !== null ? Number(place.rating) : 0,
     reviewsCount: place.reviews_count ?? 0,
@@ -97,6 +105,7 @@ export function placeToPlaceItem(place: Place | PlaceSearchResult): PlaceItem {
     openingHours,
     phone: place.phone || undefined,
     website: place.website || undefined,
+    source: place.source,
   };
 }
 
@@ -163,12 +172,73 @@ export function parseAddressComponents(address?: string | null): {
   };
 }
 
+const OSM_PLACE_ID_PREFIX = 'osm-';
+
+/**
+ * Maps a map category to the category stored in `places`.
+ *
+ * @param category - category of the map item
+ * @returns the matching stored category, `autre` when the map category has none
+ */
+const toCategory = (category: PlaceCategoryFilter): PlaceCategory =>
+  ['resto', 'bar', 'activite', 'nature', 'culture'].includes(category)
+    ? (category as PlaceCategory)
+    : 'autre';
+
+/**
+ * DTO of an OpenStreetMap place: only what identifies it (name, position, category and OSM
+ * element id). Its address, phone, website, hours and other tags are ODbL data: they stay in
+ * `osm_place_details`, and the app reads them back from there when the place is shown.
+ *
+ * @param place - OSM place of the map (id starting with `osm-`)
+ * @param createdBy - id of the user saving the place
+ * @returns the row to insert in `places`, without any OSM-derived value
+ */
+function osmPlaceItemToCreatePlaceDto(place: PlaceItem, createdBy?: string): CreatePlaceDto {
+  const category = toCategory(place.category);
+  return {
+    name: place.title || 'Lieu sans nom',
+    category,
+    latitude: place.latitude,
+    longitude: place.longitude,
+    address: null,
+    street: null,
+    city: null,
+    postcode: null,
+    country_code: 'FR',
+    source: 'osm',
+    source_id: place.id.slice(OSM_PLACE_ID_PREFIX.length),
+    source_url: null,
+    description: null,
+    phone: null,
+    website: null,
+    opening_hours: null,
+    price_range: null,
+    rating: null,
+    reviews_count: 0,
+    images: [],
+    tags: category === 'autre' ? [] : [category],
+    metadata: { originalPlaceId: place.id, rawCategory: place.category },
+    created_by: createdBy || null,
+    is_public: true,
+  };
+}
+
 /**
  * Convertit un PlaceItem non Google (Crazer, OSM…) en CreatePlaceDto pour la table `places`.
+ * Un lieu OpenStreetMap n'y garde que son nom, sa position, sa catégorie et son identifiant OSM
+ * (licence ODbL : ses autres données restent dans `osm_place_details`).
  *
  * @throws Error pour un lieu Google : seul son place ID peut être stocké (`ensureGooglePlace`)
  */
 export function placeItemToCreatePlaceDto(place: PlaceItem, createdBy?: string): CreatePlaceDto {
+  if (place.googlePlaceId || place.id.startsWith('google-')) {
+    throw new Error('A Google place is saved by its place ID only (ensureGooglePlace).');
+  }
+  if (place.id.startsWith(OSM_PLACE_ID_PREFIX)) {
+    return osmPlaceItemToCreatePlaceDto(place, createdBy);
+  }
+
   const address = place.address === UNKNOWN_PLACE_ADDRESS ? null : place.address || null;
   const { street, city, postcode, country_code } = parseAddressComponents(address);
 
@@ -176,15 +246,8 @@ export function placeItemToCreatePlaceDto(place: PlaceItem, createdBy?: string):
   let source: PlaceSource = 'custom';
   let source_id: string | null = null;
 
-  if (place.googlePlaceId || place.id.startsWith('google-')) {
-    throw new Error('A Google place is saved by its place ID only (ensureGooglePlace).');
-  }
-
   if (place.id) {
-    if (place.id.startsWith('osm-')) {
-      source = 'osm';
-      source_id = place.id.replace(/^osm-/, '');
-    } else if (place.id.startsWith('fsq-')) {
+    if (place.id.startsWith('fsq-')) {
       source = 'foursquare';
       source_id = place.id.replace(/^fsq-/, '');
     } else if (place.id.startsWith('here-')) {
@@ -199,12 +262,7 @@ export function placeItemToCreatePlaceDto(place: PlaceItem, createdBy?: string):
     }
   }
 
-  const category: PlaceCategory =
-    place.category === 'all'
-      ? 'autre'
-      : ['resto', 'bar', 'activite', 'nature', 'culture'].includes(place.category)
-        ? (place.category as PlaceCategory)
-        : 'autre';
+  const category = toCategory(place.category);
 
   const images =
     place.images && place.images.length > 0 ? place.images : place.imageUrl ? [place.imageUrl] : [];

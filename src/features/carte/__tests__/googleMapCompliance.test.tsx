@@ -116,6 +116,24 @@ describe('buildPlannedStepValues', () => {
     expect(values.notes).toContain('Tél : 01 02');
   });
 
+  it('copies no OpenStreetMap data (ODbL) into the notes of a step', () => {
+    const osmPlace: PlaceItem = {
+      ...crazerPlace,
+      id: 'osm-tile/18567387531',
+      openingHours: ['Mo-Sa 12:00-23:00'],
+      website: 'https://chez-paul.example',
+      description: 'Une brasserie',
+      osmDetails: { socialLinks: [], cuisines: [], products: [], features: [] },
+    };
+    const savedOsmPlace: PlaceItem = { ...osmPlace, id: 'uuid-1', source: 'osm' };
+
+    [osmPlace, savedOsmPlace].forEach((place) => {
+      expect(buildPlannedStepValues(baseDate, place)).toEqual(
+        expect.objectContaining({ title: place.title, description: '', notes: '' }),
+      );
+    });
+  });
+
   it('copies nothing from Google but the editable title', () => {
     const values = buildPlannedStepValues(baseDate, googlePlace);
     expect(values).toEqual(
