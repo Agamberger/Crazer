@@ -144,6 +144,7 @@ Pour mettre le logo définitif, remplacer directement ces fichiers en respectant
 
 Avant de contribuer au projet, merci de consulter :
 - ⚡ [docs/SUPABASE.md](docs/SUPABASE.md) : Guide Supabase, commandes CLI, migrations SQL et bonnes pratiques.
+- 🔒 [docs/PRIVACY.md](docs/PRIVACY.md) : Services tiers et données envoyées (**brouillon, relecture juridique requise**).
 - 🧩 [src/shared/components/README.md](src/shared/components/README.md) : Catalogue des composants UI partagés (boutons, champs, listes, modales…).
 - 📖 [CONVENTIONS.md](CONVENTIONS.md) : Normes de nommage, architecture, Zustand, tests, accessibilité et commits.
 - 🤖 [AGENTS.md](AGENTS.md) : Directives strictes pour les agents IA (TDD bugfix, aucune modification directe sur main, pas de commit/push sans validation humaine).
