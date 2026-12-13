@@ -95,7 +95,7 @@ export const isSamePeriod = (a: Date, b: Date, mode: CalendarMode): boolean => {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
 };
 
-/** Title of the shown period: « Sam. 5 déc. 2026 », « 30 nov. – 6 déc. 2026 », « Décembre 2026 ». */
+/** Title of the shown period: « Sam. 5 déc. 2026 », « 7 – 13 déc. 2026 », « Décembre 2026 ». */
 export const formatCalendarTitle = (date: Date, mode: CalendarMode): string => {
   if (mode === 'day') {
     return capitalize(
@@ -112,7 +112,11 @@ export const formatCalendarTitle = (date: Date, mode: CalendarMode): string => {
     const last = new Date(first);
     last.setDate(first.getDate() + 6);
     const short = (d: Date) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-    return `${short(first)} – ${short(last)} ${last.getFullYear()}`;
+    const crossesYear = first.getFullYear() !== last.getFullYear();
+    const sameMonth = first.getMonth() === last.getMonth();
+    const firstLabel = sameMonth ? `${first.getDate()}` : short(first);
+    const firstYear = crossesYear ? ` ${first.getFullYear()}` : '';
+    return `${firstLabel}${firstYear} – ${short(last)} ${last.getFullYear()}`;
   }
   return capitalize(date.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }));
 };

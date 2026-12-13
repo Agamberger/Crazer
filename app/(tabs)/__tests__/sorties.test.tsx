@@ -62,9 +62,9 @@ describe('OutingsScreen (Outings Tab)', () => {
   });
 
   it('renders correctly and calls fetchOutings on mount', () => {
-    const { getByText } = render(<OutingsScreen />);
+    const { getByText, queryByText } = render(<OutingsScreen />);
 
-    expect(getByText('Organise et rejoins des sorties entre amis !')).toBeTruthy();
+    expect(queryByText('Organise et rejoins des sorties entre amis !')).toBeNull();
     expect(getByText('+ Organiser une sortie')).toBeTruthy();
     expect(mockFetchOutings).toHaveBeenCalled();
   });
@@ -131,6 +131,26 @@ describe('OutingsScreen (Outings Tab)', () => {
       fireEvent.press(getByTestId('outings-view-list'));
       expect(queryByTestId('outings-calendar')).toBeNull();
       expect(getByText('A la maison')).toBeTruthy();
+    });
+
+    it('ne réserve pas de bandeau vide en haut, en liste comme en agenda, sans invitation', () => {
+      const { getByTestId, queryByTestId } = render(<OutingsScreen />);
+      expect(queryByTestId('outings-header')).toBeNull();
+
+      fireEvent.press(getByTestId('outings-view-agenda'));
+      expect(queryByTestId('outings-header')).toBeNull();
+    });
+
+    it('garde les invitations en attente visibles dans l’agenda', () => {
+      useOutingSchedulingStore.setState({
+        invitations: [
+          { outing: mockOuting, organizerName: 'Macéo', invitedAt: mockOuting.created_at },
+        ],
+      });
+      const { getByTestId } = render(<OutingsScreen />);
+
+      fireEvent.press(getByTestId('outings-view-agenda'));
+      expect(getByTestId('invitation-out-1')).toBeTruthy();
     });
 
     it('affiche un indicateur de chargement dans l’agenda sans le démonter', () => {

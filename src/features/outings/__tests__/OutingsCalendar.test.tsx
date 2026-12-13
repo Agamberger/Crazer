@@ -98,6 +98,16 @@ describe('OutingsCalendar', () => {
     expect(getByTestId('outings-calendar-today')).toBeDisabled();
   });
 
+  it('garde les zones de toucher des boutons voisins séparées', () => {
+    const { getByTestId } = renderCalendar({ onRefresh: jest.fn() });
+    ['prev', 'next', 'refresh'].forEach((name) => {
+      const { left, right, top, bottom } = getByTestId(`outings-calendar-${name}`).props.hitSlop;
+      expect([left, right]).toEqual([0, 0]);
+      expect(top).toBeGreaterThan(0);
+      expect(bottom).toBeGreaterThan(0);
+    });
+  });
+
   it('ouvre la sortie touchée', () => {
     const onPressOuting = jest.fn();
     renderCalendar({ onPressOuting });
@@ -119,13 +129,17 @@ describe('OutingsCalendar', () => {
     const cancelled: OutingRow = { ...OUTING, id: 'o3', status: 'cancelled' };
     const { getByTestId, queryByTestId } = renderCalendar({ outings: [undated, cancelled] });
     expect(queryByTestId('outings-calendar-empty')).toBeNull();
-    expect(getByTestId('outings-calendar-hidden')).toHaveTextContent(/2 sorties/);
+    expect(getByTestId('outings-calendar-hidden')).toHaveTextContent(
+      '2 sorties absentes de l’agenda (sans date ou annulées)',
+    );
   });
 
   it('signale le nombre de sorties masquées même quand d’autres sont affichées', () => {
     const undated: OutingRow = { ...OUTING, id: 'o2', start_date: null, status: 'draft' };
     const { getByTestId } = renderCalendar({ outings: [OUTING, undated] });
-    expect(getByTestId('outings-calendar-hidden')).toHaveTextContent(/1 sortie /);
+    expect(getByTestId('outings-calendar-hidden')).toHaveTextContent(
+      '1 sortie absente de l’agenda (sans date ou annulée)',
+    );
   });
 
   it('montre un indicateur de chargement à la place des messages, calendrier en place', () => {

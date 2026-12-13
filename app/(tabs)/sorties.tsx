@@ -1,14 +1,7 @@
 import React, { useEffect, useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import {
-  AppText,
-  Button,
-  List,
-  Screen,
-  SegmentedControl,
-  SegmentOption,
-} from '@/shared/components';
+import { Button, List, Screen, SegmentedControl, SegmentOption } from '@/shared/components';
 import { useAuth } from '@/features/auth';
 import {
   OutingCard,
@@ -89,6 +82,7 @@ export default function SortiesScreen() {
     <Screen
       edges={OUTINGS_SCREEN_EDGES}
       padded={false}
+      contentStyle={styles.content}
       footer={
         <View style={styles.footer}>
           <Button title="+ Organiser une sortie" onPress={handleCreateOuting} />
@@ -101,15 +95,14 @@ export default function SortiesScreen() {
         onReject={removeFriendship}
       />
 
-      <View style={styles.headerArea}>
-        <PendingInvitationsSection
-          invitations={invitations}
-          onOpenInvitation={handleOpenInvitation}
-        />
-        <AppText variant="bodySmall" color="secondary">
-          Organise et rejoins des sorties entre amis !
-        </AppText>
-      </View>
+      {invitations.length > 0 ? (
+        <View style={styles.headerArea} testID="outings-header">
+          <PendingInvitationsSection
+            invitations={invitations}
+            onOpenInvitation={handleOpenInvitation}
+          />
+        </View>
+      ) : null}
 
       <SegmentedControl
         options={VIEW_OPTIONS}
@@ -156,6 +149,9 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingBottom: spacing.md,
     paddingHorizontal: spacing.md,
+  },
+  content: {
+    paddingTop: spacing.md,
   },
   footer: {
     paddingHorizontal: spacing.md,

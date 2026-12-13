@@ -1,7 +1,10 @@
 import React from 'react';
 import { View } from 'react-native';
 import { AppText, Button, IconButton } from '@/shared/components';
-import { makeStyles } from '@/shared/theme';
+import { makeStyles, spacing } from '@/shared/theme';
+
+/** Small buttons grow vertically only: sideways, their touch areas would overlap the neighbours'. */
+const SMALL_BUTTON_HIT_SLOP = { top: spacing.sm, bottom: spacing.sm, left: 0, right: 0 };
 
 export interface OutingsCalendarHeaderProps {
   /** Title of the shown period. */
@@ -45,6 +48,8 @@ export const OutingsCalendarHeader: React.FC<OutingsCalendarHeaderProps> = ({
       <IconButton
         icon="chevron-back"
         variant="ghost"
+        size="sm"
+        hitSlop={SMALL_BUTTON_HIT_SLOP}
         accessibilityLabel="Période précédente"
         onPress={onPrevious}
         testID={`${testID}-prev`}
@@ -52,6 +57,8 @@ export const OutingsCalendarHeader: React.FC<OutingsCalendarHeaderProps> = ({
       <IconButton
         icon="chevron-forward"
         variant="ghost"
+        size="sm"
+        hitSlop={SMALL_BUTTON_HIT_SLOP}
         accessibilityLabel="Période suivante"
         onPress={onNext}
         testID={`${testID}-next`}
@@ -60,6 +67,8 @@ export const OutingsCalendarHeader: React.FC<OutingsCalendarHeaderProps> = ({
         <IconButton
           icon="refresh-outline"
           variant="ghost"
+          size="sm"
+          hitSlop={SMALL_BUTTON_HIT_SLOP}
           accessibilityLabel="Actualiser les sorties"
           onPress={onRefresh}
           disabled={refreshing}

@@ -12,8 +12,8 @@ export interface OutingsCalendarNoticeProps {
 
 const hiddenOutingsMessage = (count: number): string =>
   count === 1
-    ? '1 sortie sans date ou annulée n’est pas affichée dans l’agenda.'
-    : `${count} sorties sans date ou annulées ne sont pas affichées dans l’agenda.`;
+    ? '1 sortie absente de l’agenda (sans date ou annulée)'
+    : `${count} sorties absentes de l’agenda (sans date ou annulées)`;
 
 /** Message under the agenda header: no outing at all, or outings left out of the agenda. */
 export const OutingsCalendarNotice: React.FC<OutingsCalendarNoticeProps> = ({
@@ -25,14 +25,14 @@ export const OutingsCalendarNotice: React.FC<OutingsCalendarNoticeProps> = ({
 
   if (outingsCount === 0) {
     return (
-      <AppText variant="bodySmall" color="muted" style={styles.notice} testID={`${testID}-empty`}>
+      <AppText variant="caption" color="muted" style={styles.notice} testID={`${testID}-empty`}>
         Aucune sortie pour le moment.
       </AppText>
     );
   }
   if (hiddenOutingsCount > 0) {
     return (
-      <AppText variant="bodySmall" color="muted" style={styles.notice} testID={`${testID}-hidden`}>
+      <AppText variant="caption" color="muted" style={styles.notice} testID={`${testID}-hidden`}>
         {hiddenOutingsMessage(hiddenOutingsCount)}
       </AppText>
     );

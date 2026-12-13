@@ -86,6 +86,16 @@ describe('formatCalendarTitle', () => {
     expect(formatCalendarTitle(date, 'month')).toBe('Décembre 2026');
     expect(formatCalendarTitle(date, 'week')).toMatch(/^30 nov\.? – 6 déc\.? 2026$/);
   });
+
+  it('précise l’année des deux côtés quand la semaine change d’année', () => {
+    expect(formatCalendarTitle(new Date(2026, 11, 30), 'week')).toMatch(
+      /^28 déc\.? 2026 – 3 janv\.? 2027$/,
+    );
+  });
+
+  it('ne répète pas le mois quand la semaine tient dans un seul mois', () => {
+    expect(formatCalendarTitle(new Date(2026, 11, 9), 'week')).toMatch(/^7 – 13 déc\.? 2026$/);
+  });
 });
 
 describe('isSameDay / startOfDay', () => {
