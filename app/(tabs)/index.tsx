@@ -1,33 +1,37 @@
 import React, { useEffect, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Screen } from '@/shared/components';
+import { Button, EmptyState, Screen } from '@/shared/components';
 import { useAuth } from '@/features/auth';
 import {
+  formatLongDate,
+  getFeaturedOuting,
   getFirstName,
-  getGreeting,
-  getNextOuting,
-  getUpcomingOutings,
+  getHomeAgenda,
+  getMonthStat,
+  getOutingProgress,
+  getUnplannedStat,
+  HeroOutingCard,
+  HomeAgendaSection,
   HomeHeader,
-  NextOutingSection,
-  QuickAction,
-  QuickActions,
-  UpcomingOutingsSection,
+  HomeStatsRow,
+  StatCard,
+  useOutingSteps,
 } from '@/features/home';
 import {
   OutingInvitation,
-  PendingInvitationsSection,
   useOutingMembers,
   useOutingSchedulingStore,
   useOutingsStore,
   useVisibleOutings,
 } from '@/features/outings';
 import { useFriends } from '@/features/profil';
-import { spacing } from '@/shared/theme';
+import { spacing, useTheme } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
   const { user } = useAuth();
   const outings = useVisibleOutings();
   const fetchOutings = useOutingsStore((state) => state.fetchOutings);
@@ -47,53 +51,29 @@ export default function HomeScreen() {
     if (user?.id) fetchInvitations(user.id);
   }, [user?.id, fetchInvitations]);
 
-  const nextOuting = useMemo(() => getNextOuting(outings), [outings]);
-  const upcomingOutings = useMemo(
-    () => getUpcomingOutings(outings, new Date(), nextOuting?.id),
-    [outings, nextOuting],
+  const now = new Date();
+  const featured = useMemo(() => getFeaturedOuting(outings, new Date()), [outings]);
+  const members = useOutingMembers(featured);
+  const steps = useOutingSteps(featured?.id ?? null);
+  const progress = featured ? getOutingProgress(featured, steps, now) : null;
+  const agenda = useMemo(
+    () => getHomeAgenda(outings, invitations, new Date(), featured?.id),
+    [outings, invitations, featured],
   );
-  const nextOutingMembers = useOutingMembers(nextOuting);
 
   const openOuting = (outing: OutingRow) => {
     router.push({ pathname: '/outing/[id]', params: { id: outing.id } });
   };
-
-  const handleCreateOuting = () => {
-    router.push('/outing/create');
-  };
-
   const openInvitation = (invitation: OutingInvitation) => {
     router.push({ pathname: '/outing/[id]/join', params: { id: invitation.outing.id } });
   };
+  const createOuting = () => router.push('/outing/create');
 
-  const pendingCount = pendingRequests.length;
-  const actions: QuickAction[] = [
-    {
-      id: 'create-outing',
-      label: 'Organiser une sortie',
-      description: 'Choisis les jours, tes dispos et invite tes amis',
-      icon: 'add-circle-outline',
-      onPress: handleCreateOuting,
-      disabled: !user,
-    },
-    {
-      id: 'explore-map',
-      label: 'Explorer la carte',
-      description: 'Trouve des restos, bars et activités autour de toi',
-      icon: 'map-outline',
-      onPress: () => router.push('/(tabs)/carte'),
-    },
-    {
-      id: 'friends',
-      label: 'Mes amis',
-      description:
-        pendingCount > 0
-          ? `${pendingCount} demande${pendingCount > 1 ? 's' : ''} d'ami en attente`
-          : 'Recherche et ajoute des amis',
-      icon: 'people-outline',
-      onPress: () => router.push('/(tabs)/profil'),
-    },
-  ];
+  // Invitations and friend requests are answered from the Sorties tab.
+  const notificationCount = invitations.length + pendingRequests.length;
+  const monthStat = getMonthStat(outings, now);
+  const unplannedStat = getUnplannedStat(outings);
+  const monthName = now.toLocaleDateString('fr-FR', { month: 'long' });
 
   return (
     <Screen
@@ -103,25 +83,62 @@ export default function HomeScreen() {
       testID="home-screen"
     >
       <HomeHeader
-        greeting={getGreeting()}
+        dateLabel={formatLongDate(now)}
         firstName={getFirstName(user?.fullName, user?.email)}
-        fullName={user?.fullName}
-        avatarUrl={user?.avatarUrl}
+        notificationCount={notificationCount}
+        onPressNotifications={() => router.push('/(tabs)/sorties')}
       />
-      <PendingInvitationsSection invitations={invitations} onOpenInvitation={openInvitation} />
-      <NextOutingSection
-        outing={nextOuting}
-        members={nextOutingMembers}
+      {featured && progress ? (
+        <HeroOutingCard
+          outing={featured}
+          progress={progress}
+          members={members}
+          now={now}
+          onPress={() => openOuting(featured)}
+        />
+      ) : (
+        <EmptyState
+          icon="calendar-outline"
+          title="Aucune sortie prévue"
+          description="Lance une sortie et invite tes amis !"
+          actionLabel="Organiser une sortie"
+          onAction={createOuting}
+          testID="home-empty"
+        />
+      )}
+      {outings.length > 0 ? (
+        <HomeStatsRow>
+          <StatCard
+            testID="home-stat-month"
+            label={`Sorties · ${monthName}`}
+            stat={monthStat}
+            unit="faites"
+            barColor={colors.primary}
+          />
+          <StatCard
+            testID="home-stat-unplanned"
+            label="Sans date · à planifier"
+            stat={unplannedStat}
+            unit="sorties"
+            barColor={colors.secondary}
+          />
+        </HomeStatsRow>
+      ) : null}
+      <HomeAgendaSection
+        entries={agenda}
         onOpenOuting={openOuting}
+        onOpenInvitation={openInvitation}
         onSeeAll={() => router.push('/(tabs)/sorties')}
-        onCreateOuting={handleCreateOuting}
       />
-      <UpcomingOutingsSection
-        outings={upcomingOutings}
-        onOpenOuting={openOuting}
-        onCreateOuting={handleCreateOuting}
-      />
-      <QuickActions actions={actions} />
+      {featured ? (
+        <Button
+          title="+ Organiser une sortie"
+          variant="outline"
+          onPress={createOuting}
+          style={styles.create}
+          testID="home-create-outing"
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -130,5 +147,8 @@ const styles = StyleSheet.create({
   container: {
     paddingBottom: spacing.xl,
     paddingTop: spacing.md,
+  },
+  create: {
+    marginTop: spacing.md,
   },
 });
