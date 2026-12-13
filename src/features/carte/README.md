@@ -95,7 +95,7 @@ Small pins (26 px on the web, 28 px on native, category emoji) with the **place 
 
 **Same zoom rule for every source**: Crazer, OpenStreetMap and Google pins only show from the neighbourhood zoom (`MARKER_MIN_ZOOM` = 14, the zoom tile places are read from); the selected place always shows. Pins **fade in and out** (`MARKER_FADE_MS` = 250 ms) when they appear, leave the map or cross that zoom:
 
-- web: the frame keeps one marker per place id and only adds / removes what changed (a changed pin is redrawn without replaying its fade); CSS classes `show-pins`, `pin-leaving`, `pin-static`;
+- web: the frame keeps one marker per place id and only adds / removes what changed (a changed pin is redrawn without replaying its fade); CSS classes `show-pins`, `pin-leaving`, `pin-static`. The fade-in animation only plays under `#map.show-pins`: a CSS animation overrides the `opacity: 0` of hidden pins, so a pin added below the minimum zoom (the first Crazer places loaded while the map still shows France) used to flash for 250 ms before disappearing;
 - native: `NativePlaceMarker` animates its opacity (`isVisible`, hidden pins can't be pressed), and `useLeavingItems` keeps a removed place mounted for the fade.
 
 ## 🗺️ Basemap tiles (OpenFreeMap)

@@ -187,8 +187,9 @@ export const buildLeafletHtml = (
           body, html, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: ${colors.background}; }
           .leaflet-control-attribution { font-size: 9px !important; background: ${colors.attributionBackground} !important; color: ${colors.attributionText} !important; }
           .leaflet-control-attribution a { color: ${colors.label} !important; }
-          .place-pin { transition: opacity ${MARKER_FADE_MS}ms ease; animation: pin-fade-in ${MARKER_FADE_MS}ms ease; }
-          .place-pin.pin-static { animation: none; }
+          .place-pin { transition: opacity ${MARKER_FADE_MS}ms ease; }
+          #map.show-pins .place-pin { animation: pin-fade-in ${MARKER_FADE_MS}ms ease; }
+          #map.show-pins .place-pin.pin-static { animation: none; }
           .place-pin.pin-leaving, #map:not(.show-pins) .place-pin:not(.selected-pin) { opacity: 0; pointer-events: none; }
           @keyframes pin-fade-in { from { opacity: 0; } to { opacity: 1; } }
           .marker-wrap { position: relative; width: 26px; height: 26px; }

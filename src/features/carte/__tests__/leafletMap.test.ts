@@ -44,6 +44,13 @@ describe('serializeForScript', () => {
 });
 
 describe('buildLeafletHtml', () => {
+  it('fades a pin in only while pins are shown, so a pin added below the minimum zoom never flashes', () => {
+    const html = buildLeafletHtml(MAP_STYLE_URLS.dark, state);
+
+    expect(html).not.toMatch(/(?<!show-pins )\.place-pin\s*\{[^}]*animation:\s*pin-fade-in/);
+    expect(html).toMatch(/#map\.show-pins\s+\.place-pin\s*\{[^}]*animation:\s*pin-fade-in/);
+  });
+
   test('draws an OpenFreeMap style from its URL', () => {
     expect(buildLeafletHtml(MAP_STYLE_URLS.dark, state)).toContain(
       `"style":${JSON.stringify(MAP_STYLE_URLS.dark)}`,
