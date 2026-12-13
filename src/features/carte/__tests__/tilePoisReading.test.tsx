@@ -255,6 +255,32 @@ describe('useOsmPlaceDetails', () => {
     });
   });
 
+  it('looks a saved OSM place up by its OSM element, not by its name', async () => {
+    const savedOsmPlace: PlaceItem = {
+      ...tilePlace,
+      id: 'uuid-1',
+      source: 'osm',
+      osmTileId: 'osm-tile/18567387531',
+    };
+    useMapStore.setState({ places: [savedOsmPlace] });
+    fetchDetails.mockResolvedValue({
+      address: '12 Rue X, 75001 Paris',
+      socialLinks: [],
+      cuisines: [],
+      products: [],
+      features: [],
+    });
+
+    const { result } = renderHook(() => useOsmPlaceDetails(savedOsmPlace));
+
+    await waitFor(() => expect(result.current).toBe('ready'));
+    expect(fetchDetails).toHaveBeenCalledWith('osm-tile/18567387531', 'Le Comptoir', 48.86, 2.35);
+    expect(useMapStore.getState().places[0]).toMatchObject({
+      id: 'uuid-1',
+      address: '12 Rue X, 75001 Paris',
+    });
+  });
+
   it('does nothing for a place that already has its details or is not an OSM place', () => {
     const osmDetails = { socialLinks: [], cuisines: [], products: [], features: [] };
     renderHook(() => useOsmPlaceDetails({ ...tilePlace, address: '12 Rue X', osmDetails }));

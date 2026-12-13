@@ -93,6 +93,8 @@ export interface PlaceSearchResult {
   images: string[];
   tags: string[];
   source: PlaceSource;
+  /** External id of the place (`tile/<id>` for a saved OSM place). */
+  source_id: string | null;
   distance_m: number | null; // null si pas de coordonnées fournies
   description?: string | null;
   opening_hours?: string[] | Record<string, unknown> | string | null;

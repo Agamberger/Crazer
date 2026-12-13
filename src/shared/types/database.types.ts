@@ -1419,6 +1419,7 @@ export type Database = {
         Returns: undefined
       }
       scrub_google_image_ref: { Args: { p_image: string }; Returns: string }
+      scrub_osm_places: { Args: never; Returns: undefined }
       search_places: {
         Args: {
           filter_cat?: Database["public"]["Enums"]["place_category"]
@@ -1442,6 +1443,7 @@ export type Database = {
           rating: number
           reviews_count: number
           source: Database["public"]["Enums"]["place_source"]
+          source_id: string
           tags: string[]
         }[]
       }

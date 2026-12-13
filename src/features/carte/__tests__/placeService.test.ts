@@ -36,6 +36,7 @@ const mockPlaceResult: PlaceSearchResult = {
   address: '1 Quai de la Tournelle, 75005 Paris',
   city: 'Paris',
   source: 'osm',
+  source_id: null,
   description: 'Brasserie conviviale',
   phone: '+33 1 23 45 67 89',
   website: 'https://brasserieduport.fr',
@@ -130,11 +131,38 @@ describe('placeService - Helper parsing & DTO enrichment', () => {
       images: [],
       tags: [],
       source: 'osm',
+      source_id: null,
       distance_m: null,
     });
 
     expect(item.address).toBe(UNKNOWN_PLACE_ADDRESS);
     expect(item.source).toBe('osm');
+  });
+
+  test('placeToPlaceItem gives a saved OSM place the map id of its OSM element', () => {
+    const row = {
+      id: 'uuid-1',
+      name: 'Chez Paul',
+      category: 'resto' as const,
+      latitude: 43.58,
+      longitude: 1.45,
+      address: null,
+      city: null,
+      rating: null,
+      reviews_count: 0,
+      price_range: null,
+      images: [],
+      tags: [],
+      distance_m: null,
+    };
+
+    expect(
+      placeToPlaceItem({ ...row, source: 'osm', source_id: 'tile/18567387531' }).osmTileId,
+    ).toBe('osm-tile/18567387531');
+    expect(placeToPlaceItem({ ...row, source: 'osm', source_id: null }).osmTileId).toBeUndefined();
+    expect(
+      placeToPlaceItem({ ...row, source: 'custom', source_id: 'tile/1' }).osmTileId,
+    ).toBeUndefined();
   });
 
   test('placeItemToCreatePlaceDto refuse un lieu Google (seul son place ID est stockable)', () => {

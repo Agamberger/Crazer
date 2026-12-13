@@ -59,8 +59,20 @@ export interface PlaceItem {
   imageCredits?: (string | undefined)[];
   /** Provider of a place saved in `places`; absent for a place read from the map or a search. */
   source?: PlaceSource;
+  /** Map id (`osm-tile/<id>`) of the OSM element a saved OSM place stands for. */
+  osmTileId?: string;
   /** OpenStreetMap details of an OSM place (read from the tiles or saved), once looked up. */
   osmDetails?: OsmPlaceDetails;
+}
+
+/**
+ * Map id of the OSM element a saved OSM place stands for.
+ *
+ * @param place - place read from the database
+ * @returns `osm-<source_id>` for an OSM row with a `source_id`, `undefined` otherwise
+ */
+function osmTileIdOf(place: Place | PlaceSearchResult): string | undefined {
+  return place.source === 'osm' && place.source_id ? `osm-${place.source_id}` : undefined;
 }
 
 /**
@@ -106,6 +118,7 @@ export function placeToPlaceItem(place: Place | PlaceSearchResult): PlaceItem {
     phone: place.phone || undefined,
     website: place.website || undefined,
     source: place.source,
+    osmTileId: osmTileIdOf(place),
   };
 }
 

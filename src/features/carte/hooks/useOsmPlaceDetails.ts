@@ -19,10 +19,19 @@ const applyDetails = (place: PlaceItem, details: OsmPlaceDetails): PlaceItem => 
   osmDetails: details,
 });
 
-/** Id under which the details of a place are looked up, or `null` when it is not an OSM place. */
+/**
+ * Id under which the details of a place are looked up: the map id of its OSM element (a saved
+ * place keeps it in `osmTileId`), else its own id (found again by name and position).
+ *
+ * @param place - place selected on the map, or `null`
+ * @returns the id, or `null` when the place is not an OSM place
+ */
 const osmLookupIdOf = (place: PlaceItem | null): string | null => {
   if (!place) return null;
-  return place.id.startsWith(TILE_PLACE_ID_PREFIX) || place.source === 'osm' ? place.id : null;
+  if (place.id.startsWith(TILE_PLACE_ID_PREFIX) || place.source === 'osm') {
+    return place.osmTileId ?? place.id;
+  }
+  return null;
 };
 
 /**
@@ -39,24 +48,25 @@ const osmLookupIdOf = (place: PlaceItem | null): string | null => {
 export function useOsmPlaceDetails(place: PlaceItem | null): OsmDetailsStatus {
   const [status, setStatus] = useState<OsmDetailsStatus>('idle');
   const statusPlaceIdRef = useRef<string | null>(null);
-  const tilePlaceId = osmLookupIdOf(place);
-  const needsDetails = tilePlaceId !== null && place?.osmDetails === undefined;
+  const lookupId = osmLookupIdOf(place);
+  const placeId = lookupId ? (place?.id ?? null) : null;
+  const needsDetails = lookupId !== null && place?.osmDetails === undefined;
   const title = place?.title ?? '';
   const latitude = place?.latitude ?? 0;
   const longitude = place?.longitude ?? 0;
 
   useEffect(() => {
-    if (!tilePlaceId || !needsDetails) {
-      if (statusPlaceIdRef.current !== tilePlaceId) {
+    if (!lookupId || !placeId || !needsDetails) {
+      if (statusPlaceIdRef.current !== placeId) {
         statusPlaceIdRef.current = null;
         setStatus('idle');
       }
       return undefined;
     }
     let isCurrent = true;
-    statusPlaceIdRef.current = tilePlaceId;
+    statusPlaceIdRef.current = placeId;
     setStatus('loading');
-    fetchOsmPlaceDetails(tilePlaceId, title, latitude, longitude)
+    fetchOsmPlaceDetails(lookupId, title, latitude, longitude)
       .then((details) => {
         if (!isCurrent) return;
         if (!details) {
@@ -65,9 +75,7 @@ export function useOsmPlaceDetails(place: PlaceItem | null): OsmDetailsStatus {
         }
         setStatus('ready');
         const { places, setPlaces } = useMapStore.getState();
-        setPlaces(
-          places.map((item) => (item.id === tilePlaceId ? applyDetails(item, details) : item)),
-        );
+        setPlaces(places.map((item) => (item.id === placeId ? applyDetails(item, details) : item)));
       })
       .catch(() => {
         if (isCurrent) setStatus('unavailable');
@@ -75,7 +83,7 @@ export function useOsmPlaceDetails(place: PlaceItem | null): OsmDetailsStatus {
     return () => {
       isCurrent = false;
     };
-  }, [tilePlaceId, needsDetails, title, latitude, longitude]);
+  }, [lookupId, placeId, needsDetails, title, latitude, longitude]);
 
   return status;
 }

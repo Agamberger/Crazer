@@ -71,6 +71,7 @@ const mockPlaceResult = {
   images: [],
   tags: [],
   source: 'custom' as const,
+  source_id: null,
   distance_m: 300,
 };
 

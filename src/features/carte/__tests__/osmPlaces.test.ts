@@ -116,6 +116,23 @@ describe('OSM card details', () => {
     expect(String(init.body)).toMatch(/^data=/);
   });
 
+  it('looks the place up by name and position when its element id no longer exists', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(200, { elements: [] }))
+      .mockResolvedValueOnce(jsonResponse(200, { elements: [{ type: 'way', id: 7, tags: TAGS }] }));
+
+    const details = await fetchOsmPlaceDetails('osm-tile/18567387531', 'Le Comptoir', 48.86, 2.35);
+
+    expect(details).toMatchObject({ address: '12 Rue X, 75001 Paris' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(
+      decodeURIComponent(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body)),
+    ).toContain('node(1856738753)');
+    expect(
+      decodeURIComponent(String((fetchMock.mock.calls[1] as [string, RequestInit])[1].body)),
+    ).toContain('Le Comptoir');
+  });
+
   it('returns null, and remembers it, when OSM has no element of that name there', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, { elements: [] }));
 

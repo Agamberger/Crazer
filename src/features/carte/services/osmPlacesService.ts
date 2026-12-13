@@ -88,7 +88,7 @@ const readStored = async (element: OsmElementRef | null): Promise<StoredOsmDetai
   }
 };
 
-/** Fetches the place from Overpass and shares its useful tags in Crazer (best effort). */
+/** Fetches the place from Overpass (by element, else by name and position) and shares its useful tags in Crazer (best effort). */
 const fetchFromOverpass = async (
   element: OsmElementRef | null,
   name: string,
@@ -101,7 +101,8 @@ const fetchFromOverpass = async (
     throw new OsmPlacesError('rate_limited', 'pause after a refused request');
   }
   try {
-    const place = await lookUpOverpassPlace(element ? { element } : { name }, latitude, longitude);
+    const byElement = element ? await lookUpOverpassPlace({ element }, latitude, longitude) : null;
+    const place = byElement ?? (await lookUpOverpassPlace({ name }, latitude, longitude));
     if (!place) return null;
     saveOsmDetails(place.element, place.tags, place.city).catch(() => undefined);
     return tagsToDetails(place.tags, place.city);
