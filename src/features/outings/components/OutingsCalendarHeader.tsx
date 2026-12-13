@@ -7,6 +7,8 @@ export interface OutingsCalendarHeaderProps {
   /** Title of the shown period. */
   title: string;
   onToday: () => void;
+  /** The shown period already contains today: « Aujourd’hui » is greyed out. */
+  isOnToday: boolean;
   onPrevious: () => void;
   onNext: () => void;
   /** Adds a refresh button when provided. */
@@ -19,6 +21,7 @@ export interface OutingsCalendarHeaderProps {
 export const OutingsCalendarHeader: React.FC<OutingsCalendarHeaderProps> = ({
   title,
   onToday,
+  isOnToday,
   onPrevious,
   onNext,
   onRefresh,
@@ -33,9 +36,10 @@ export const OutingsCalendarHeader: React.FC<OutingsCalendarHeaderProps> = ({
       </AppText>
       <Button
         title="Aujourd’hui"
-        variant="ghost"
+        variant="outline"
         size="sm"
         onPress={onToday}
+        disabled={isOnToday}
         testID={`${testID}-today`}
       />
       <IconButton

@@ -77,6 +77,27 @@ describe('OutingsCalendar', () => {
     expect(getByTestId('outings-calendar-title')).toHaveTextContent('Novembre 2026');
   });
 
+  it('grise « Aujourd’hui » tant que la période affichée contient déjà aujourd’hui', () => {
+    const { getByTestId } = renderCalendar();
+    expect(getByTestId('outings-calendar-today')).toBeDisabled();
+
+    fireEvent.press(getByTestId('outings-calendar-next'));
+    expect(getByTestId('outings-calendar-today')).toBeEnabled();
+
+    fireEvent.press(getByTestId('outings-calendar-today'));
+    expect(getByTestId('outings-calendar-today')).toBeDisabled();
+  });
+
+  it('suit le zoom : le jour affiché n’est plus aujourd’hui mais le mois si', () => {
+    const { getByTestId } = renderCalendar();
+    fireEvent.press(getByTestId('outings-calendar-mode-day'));
+    fireEvent.press(getByTestId('outings-calendar-next'));
+    expect(getByTestId('outings-calendar-today')).toBeEnabled();
+
+    fireEvent.press(getByTestId('outings-calendar-mode-month'));
+    expect(getByTestId('outings-calendar-today')).toBeDisabled();
+  });
+
   it('ouvre la sortie touchée', () => {
     const onPressOuting = jest.fn();
     renderCalendar({ onPressOuting });
@@ -155,6 +176,22 @@ describe('OutingsCalendar', () => {
     });
 
     expect(getByTestId('outings-calendar-title')).toHaveTextContent('Novembre 2026');
+  });
+
+  it('toucher n’importe où dans la case d’un jour du mois zoome sur ce jour', () => {
+    const { getByTestId } = renderCalendar();
+    const day = new Date(2026, 11, 9);
+    act(() => lastProps().onPressCell(day));
+    expect(lastProps().mode).toBe('day');
+    expect(lastProps().date).toEqual(day);
+    expect(getByTestId('outings-calendar-title')).toHaveTextContent('Mer. 9 déc. 2026');
+  });
+
+  it('toucher une case horaire en vue semaine ne change pas de zoom', () => {
+    const { getByTestId } = renderCalendar();
+    fireEvent.press(getByTestId('outings-calendar-mode-week'));
+    act(() => lastProps().onPressCell(new Date(2026, 11, 9, 14)));
+    expect(lastProps().mode).toBe('week');
   });
 
   it('toucher un jour du mois zoome sur ce jour', () => {

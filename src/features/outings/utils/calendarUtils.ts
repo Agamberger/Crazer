@@ -88,6 +88,13 @@ const startOfWeek = (date: Date): Date => {
   return monday;
 };
 
+/** Whether both dates fall in the same day, week (Monday first) or month, depending on `mode`. */
+export const isSamePeriod = (a: Date, b: Date, mode: CalendarMode): boolean => {
+  if (mode === 'day') return isSameDay(a, b);
+  if (mode === 'week') return isSameDay(startOfWeek(a), startOfWeek(b));
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
+};
+
 /** Title of the shown period: « Sam. 5 déc. 2026 », « 30 nov. – 6 déc. 2026 », « Décembre 2026 ». */
 export const formatCalendarTitle = (date: Date, mode: CalendarMode): string => {
   if (mode === 'day') {

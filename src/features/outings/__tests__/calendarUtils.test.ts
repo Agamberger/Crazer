@@ -3,6 +3,7 @@ import {
   OUTING_CALENDAR_DURATION_MS,
   formatCalendarTitle,
   isSameDay,
+  isSamePeriod,
   outingsToCalendarEvents,
   shiftCalendarDate,
   startOfDay,
@@ -96,5 +97,27 @@ describe('isSameDay / startOfDay', () => {
 
   it('ramène une date à minuit local', () => {
     expect(startOfDay(new Date(2026, 11, 5, 18, 30))).toEqual(new Date(2026, 11, 5));
+  });
+});
+
+describe('isSamePeriod', () => {
+  const reference = new Date(2026, 11, 9, 15);
+
+  it('compare le jour en vue jour', () => {
+    expect(isSamePeriod(new Date(2026, 11, 9, 8), reference, 'day')).toBe(true);
+    expect(isSamePeriod(new Date(2026, 11, 10), reference, 'day')).toBe(false);
+  });
+
+  it('compare la semaine (du lundi au dimanche) en vue semaine', () => {
+    expect(isSamePeriod(new Date(2026, 11, 7), reference, 'week')).toBe(true);
+    expect(isSamePeriod(new Date(2026, 11, 13), reference, 'week')).toBe(true);
+    expect(isSamePeriod(new Date(2026, 11, 6), reference, 'week')).toBe(false);
+    expect(isSamePeriod(new Date(2026, 11, 14), reference, 'week')).toBe(false);
+  });
+
+  it('compare le mois en vue mois, année comprise', () => {
+    expect(isSamePeriod(new Date(2026, 11, 1), reference, 'month')).toBe(true);
+    expect(isSamePeriod(new Date(2026, 10, 30), reference, 'month')).toBe(false);
+    expect(isSamePeriod(new Date(2025, 11, 9), reference, 'month')).toBe(false);
   });
 });

@@ -11,6 +11,7 @@ import {
   OutingCalendarEvent,
   formatCalendarTitle,
   isSameDay,
+  isSamePeriod,
   outingsToCalendarEvents,
   shiftCalendarDate,
 } from '../utils/calendarUtils';
@@ -75,6 +76,10 @@ export const OutingsCalendar: React.FC<OutingsCalendarProps> = ({
   }, [today]);
 
   const handleLayout = (event: LayoutChangeEvent) => setHeight(event.nativeEvent.layout.height);
+  const zoomOnDay = (day: Date) => {
+    setDate(day);
+    setMode('day');
+  };
   const shift = (delta: number) => setDate((current) => shiftCalendarDate(current, mode, delta));
 
   return (
@@ -82,6 +87,7 @@ export const OutingsCalendar: React.FC<OutingsCalendarProps> = ({
       <OutingsCalendarHeader
         title={formatCalendarTitle(date, mode)}
         onToday={() => setDate(today)}
+        isOnToday={isSamePeriod(date, today, mode)}
         onPrevious={() => shift(-1)}
         onNext={() => shift(1)}
         onRefresh={onRefresh}
@@ -127,9 +133,9 @@ export const OutingsCalendar: React.FC<OutingsCalendarProps> = ({
             dayHeaderHighlightColor={colors.onPrimary}
             weekDayHeaderHighlightColor={colors.primaryText}
             onPressEvent={(event) => onPressOuting(event.outing)}
-            onPressDateHeader={(pressed) => {
-              setDate(pressed);
-              setMode('day');
+            onPressDateHeader={zoomOnDay}
+            onPressCell={(pressed) => {
+              if (mode === 'month') zoomOnDay(pressed);
             }}
           />
         ) : null}
