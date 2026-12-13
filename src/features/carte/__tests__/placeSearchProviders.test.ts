@@ -219,6 +219,25 @@ describe('Photon request and provider choice', () => {
     });
   });
 
+  it('sends the map centre rounded to 2 decimals (about 1 km), never the exact position', async () => {
+    const fetchMock = jest
+      .fn()
+      .mockResolvedValue({ ok: true, json: jest.fn().mockResolvedValue({ features: [] }) });
+    global.fetch = fetchMock;
+
+    await createPhotonProvider('https://photon.example').search(
+      'brasserie',
+      { latitude: 43.604652, longitude: 1.444209 },
+      new AbortController().signal,
+    );
+
+    const url = new URL((fetchMock.mock.calls[0] as [string])[0]);
+    expect(url.searchParams.get('lat')).toBe('43.6');
+    expect(url.searchParams.get('lon')).toBe('1.44');
+    expect(url.search).not.toContain('604652');
+    expect(url.search).not.toContain('444209');
+  });
+
   it('picks Photon by default, with the public or the configured instance, and for an unknown name', () => {
     expect(getPlaceSearchProvider({}).id).toBe('photon');
     expect(getPlaceSearchProvider({ EXPO_PUBLIC_PLACE_SEARCH_PROVIDER: 'unknown' }).id).toBe(

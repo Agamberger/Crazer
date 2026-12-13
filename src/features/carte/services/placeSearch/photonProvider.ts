@@ -2,6 +2,7 @@ import { UNKNOWN_PLACE_ADDRESS } from '../../types/carte';
 import { OsmElementRef, OsmElementType } from '../../types/osm';
 import { PlaceSearchHit, SearchBias } from '../../types/placeSearch';
 import { osmElementKey, tilePlaceIdOfOsmElement } from '../../utils/osmElement';
+import { roundSearchBias } from '../../utils/searchBias';
 import { categoryOfOsmTags } from '../osmPlacesService';
 import { PlaceSearchError, PlaceSearchProvider } from './placeSearchProvider';
 
@@ -140,6 +141,8 @@ export function parsePhotonResponse(body: unknown): PlaceSearchHit[] {
 /**
  * Search provider backed by Photon (OpenStreetMap geocoder for search-as-you-type).
  *
+ * The map centre is sent rounded to 2 decimals (about 1 km): Photon is a third-party service.
+ *
  * @param baseUrl - Photon instance, the public one by default
  * @returns the provider
  */
@@ -147,10 +150,11 @@ export function createPhotonProvider(baseUrl: string = DEFAULT_PHOTON_URL): Plac
   return {
     id: 'photon',
     async search(query: string, bias: SearchBias, signal: AbortSignal): Promise<PlaceSearchHit[]> {
+      const coarseBias = roundSearchBias(bias);
       const params = new URLSearchParams({
         q: query,
-        lat: String(bias.latitude),
-        lon: String(bias.longitude),
+        lat: String(coarseBias.latitude),
+        lon: String(coarseBias.longitude),
         lang: 'fr',
         limit: String(PHOTON_RESULT_LIMIT),
       });
