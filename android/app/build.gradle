@@ -2,6 +2,13 @@ apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
+// Push notifications (FCM): the plugin needs android/app/google-services.json, downloaded from
+// the Firebase console (see docs/NOTIFICATIONS.md). Without the file the app still builds,
+// but it cannot receive remote notifications.
+if (file("google-services.json").exists()) {
+  apply plugin: "com.google.gms.google-services"
+}
+
 def projectRoot = rootDir.getAbsoluteFile().getParentFile().getAbsolutePath()
 
 /**

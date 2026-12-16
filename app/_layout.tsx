@@ -6,9 +6,15 @@ import * as SystemUI from 'expo-system-ui';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastHost } from '@/shared/components/Toast';
 import { useAuthStore } from '@/features/auth';
+import {
+  configureForegroundHandler,
+  useNotificationNavigation,
+  usePushRegistration,
+} from '@/features/notifications';
 import { useAppFonts, useTheme, useThemeHydrated } from '@/shared/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
+configureForegroundHandler();
 
 export default function RootLayout() {
   const { colors, scheme } = useTheme();
@@ -27,6 +33,9 @@ export default function RootLayout() {
   const isInitialized = useAuthStore((state) => state.isInitialized);
   const session = useAuthStore((state) => state.session);
   const initializeAuth = useAuthStore((state) => state.initializeAuth);
+  const userId = session?.user?.id ?? null;
+  usePushRegistration(userId);
+  useNotificationNavigation(isInitialized && userId !== null);
   const segments = useSegments();
   const router = useRouter();
 

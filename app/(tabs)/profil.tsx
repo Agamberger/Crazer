@@ -11,6 +11,7 @@ import {
   BadgesSection,
   AppearanceSection,
 } from '@/features/profil';
+import { NotificationSettingsSection } from '@/features/notifications';
 import { makeStyles, spacing } from '@/shared/theme';
 
 export default function ProfilScreen() {
@@ -57,6 +58,8 @@ export default function ProfilScreen() {
       <BadgesSection badges={badges} />
 
       <AppearanceSection />
+
+      <NotificationSettingsSection />
 
       <Button
         title="Se déconnecter"

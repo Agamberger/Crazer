@@ -4,6 +4,10 @@ Ce dossier contient la configuration Supabase locale, le schéma de base de donn
 
 ---
 
+> 🔔 **Notifications push** : tables `push_tokens`, `notification_preferences`, `notifications`, Edge Function `functions/send-push`. Mise en place : [docs/NOTIFICATIONS.md](../docs/NOTIFICATIONS.md).
+
+---
+
 ## 🚀 Prise en main rapide
 
 ### 1. Démarrer les services Supabase en local

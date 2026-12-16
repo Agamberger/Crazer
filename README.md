@@ -44,6 +44,7 @@ Crazer/
 │   │   ├── finances/           # Gestion financière de groupe (Tricount)
 │   │   ├── journal/            # Journal d'aventure (souvenirs, photos, notes)
 │   │   ├── gamification/       # Badges, achievements & rewind annuel
+│   │   ├── notifications/      # Notifications push (jeton d'appareil, préférences, navigation au toucher)
 │   │   └── profil/             # Profil utilisateur, amis, centres d'intérêt
 │   ├── shared/                 # Éléments réutilisables transversaux
 │   │   ├── components/         # Kit UI réutilisable (voir src/shared/components/README.md)
@@ -54,7 +55,8 @@ Crazer/
 │   │   ├── utils/              # Utilitaires et helpers (dates, formatage)
 │   │   └── types/              # Types et interfaces du domaine métier & Supabase DB
 ├── supabase/                   # Migrations et configuration Supabase CLI
-│   └── migrations/             # Migrations DDL SQL versionnées
+│   ├── migrations/             # Migrations DDL SQL versionnées
+│   └── functions/              # Edge Functions (send-push : envoi des notifications)
 ├── CONVENTIONS.md              # Guide des conventions et bonnes pratiques
 ├── AGENTS.md                   # Directives et règles strictes pour les agents IA
 ├── package.json
@@ -144,6 +146,7 @@ Pour mettre le logo définitif, remplacer directement ces fichiers en respectant
 
 Avant de contribuer au projet, merci de consulter :
 - ⚡ [docs/SUPABASE.md](docs/SUPABASE.md) : Guide Supabase, commandes CLI, migrations SQL et bonnes pratiques.
+- 🔔 [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md) : Mise en place des notifications push (Apple, Firebase, Expo, Supabase) et diagnostic.
 - 🔒 [docs/PRIVACY.md](docs/PRIVACY.md) : Services tiers et données envoyées (**brouillon, relecture juridique requise**).
 - 🧩 [src/shared/components/README.md](src/shared/components/README.md) : Catalogue des composants UI partagés (boutons, champs, listes, modales…).
 - 📖 [CONVENTIONS.md](CONVENTIONS.md) : Normes de nommage, architecture, Zustand, tests, accessibilité et commits.
