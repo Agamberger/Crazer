@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppModal, AppText, Button } from '@/shared/components';
 import { spacing } from '@/shared/theme';
 import { ProposeActivityInput, UseActivityVotesResult } from '../../hooks/useActivityVotes';
-import { ActivityResult } from '../../types/activities';
+import { ActivityPlace, ActivityResult } from '../../types/activities';
 import { ActivityVoteCard } from './ActivityVoteCard';
 import { ProposeActivityForm } from './ProposeActivityForm';
 
@@ -16,6 +16,8 @@ export interface ActivityVotesContentProps {
   onPlace?: (result: ActivityResult) => void;
   /** Handle to drag an activity onto the programme, injected by the screen that hosts it. */
   renderDragHandle?: (result: ActivityResult) => React.ReactNode;
+  /** Shows the place of an activity on the map, injected by the screen that hosts it. */
+  onShowOnMap?: (place: ActivityPlace) => void;
 }
 
 /**
@@ -28,6 +30,7 @@ export const ActivityVotesContent: React.FC<ActivityVotesContentProps> = ({
   onSearchOnMap,
   onPlace,
   renderDragHandle,
+  onShowOnMap,
 }) => {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const memberNames = useMemo(
@@ -60,6 +63,7 @@ export const ActivityVotesContent: React.FC<ActivityVotesContentProps> = ({
           }
           onPlace={votes.canVote ? onPlace : undefined}
           dragHandle={votes.canVote ? renderDragHandle?.(result) : null}
+          onShowOnMap={onShowOnMap}
         />
       ))}
       {votes.canVote ? (

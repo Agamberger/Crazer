@@ -1,6 +1,7 @@
 import React from 'react';
 import { AppText, AppTextVariant } from '@/shared/components';
 import { useGooglePlaceSummaries } from '../hooks/useGooglePlaces';
+import { placeLabel } from '../utils/placeLabel';
 
 /** A saved place as stored in `public.places`: Google places only carry their place ID. */
 export interface StoredPlaceRef {
@@ -27,7 +28,7 @@ const LOADING_TEXT = 'Chargement du lieu…';
 const UNAVAILABLE_TEXT = 'Lieu indisponible';
 
 const formatLabel = (name: string, address: string | null | undefined, showAddress: boolean) =>
-  showAddress && address ? `${name} · ${address}` : name;
+  showAddress ? placeLabel(name, address) : name;
 
 /**
  * « 📍 name · address » of a saved place. A Google place is resolved live through the

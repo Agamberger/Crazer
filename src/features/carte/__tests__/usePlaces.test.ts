@@ -126,6 +126,29 @@ describe('usePlaces', () => {
     expect(mockSetUserLocation).toHaveBeenCalledWith({ latitude: 48.86, longitude: 2.35 });
   });
 
+  test('requestLocation — recenters the map by default and not when asked not to', async () => {
+    const { result } = renderHook(() => usePlaces());
+
+    await act(async () => {
+      await result.current.requestLocation();
+    });
+    expect(mockState.setCenterRegion).toHaveBeenCalledWith({
+      latitude: 48.86,
+      longitude: 2.35,
+      zoomLevel: 14,
+    });
+
+    mockState.setCenterRegion.mockClear();
+    mockSetUserLocation.mockClear();
+    let coords: { latitude: number; longitude: number } | null = null;
+    await act(async () => {
+      coords = await result.current.requestLocation({ recenter: false });
+    });
+    expect(coords).toEqual({ latitude: 48.86, longitude: 2.35 });
+    expect(mockSetUserLocation).toHaveBeenCalledWith({ latitude: 48.86, longitude: 2.35 });
+    expect(mockState.setCenterRegion).not.toHaveBeenCalled();
+  });
+
   test('requestLocation — retourne null si permission refusée', async () => {
     mockLocation.requestForegroundPermissionsAsync.mockResolvedValueOnce({
       status: 'denied' as Location.PermissionStatus,

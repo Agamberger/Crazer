@@ -28,3 +28,5 @@ export type { MapVisibleArea } from './utils/leafletMap';
 export * from './services/placeService';
 export * from './services/googlePlaces';
 export * from './hooks/useGooglePlaces';
+export * from './hooks/useLocationSuggestions';
+export type { LocationSuggestion } from './types/placeSearch';

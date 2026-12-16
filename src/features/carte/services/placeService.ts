@@ -183,8 +183,9 @@ export async function upsertPlace(dto: CreatePlaceDto): Promise<string> {
     .single();
 
   if (insertError) {
-    // Import concurrent du même lieu externe : on récupère la ligne gagnante.
-    if (insertError.code === UNIQUE_VIOLATION && hasExternalId && dto.source_id) {
+    // Import concurrent du même lieu externe, ou adresse déjà enregistrée par quelqu'un d'autre
+    // (lieu « custom » identifié par son `source_id`) : on récupère la ligne déjà là.
+    if (insertError.code === UNIQUE_VIOLATION && dto.source_id) {
       const existingId = await findBySource(dto.source, dto.source_id);
       if (existingId) return existingId;
     }

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { useAuth } from '@/features/auth';
+import { ensurePlaceExists } from '@/features/carte/services/placeService';
+import { PlaceItem } from '@/features/carte/types/carte';
 import { toast } from '@/shared/store/useToastStore';
 import { ActivityVote, OutingRow } from '@/shared/types';
 import { activityVotesService } from '../services/activityVotesService';
@@ -15,7 +17,10 @@ const NO_ACTIVITIES: OutingActivities = { activities: [], votes: [] };
 export interface ProposeActivityInput {
   title: string;
   note: string;
+  /** Id of a place already saved (picked on the map). */
   placeId: string | null;
+  /** A place or an address picked in the form: saved first, then linked to the activity. */
+  place?: PlaceItem | null;
 }
 
 export interface UseActivityVotesResult {
@@ -102,17 +107,17 @@ export const useActivityVotes = (outingId: string | undefined): UseActivityVotes
   const propose = useCallback(
     async (input: ProposeActivityInput) => {
       if (!outingId || !userId) return false;
-      return attempt(
-        () =>
-          store().proposeActivity({
-            outingId,
-            userId,
-            title: input.title,
-            note: input.note,
-            placeId: input.placeId,
-          }),
-        'Impossible de proposer cette activité.',
-      );
+      return attempt(async () => {
+        const placeId =
+          input.placeId ?? (input.place ? await ensurePlaceExists(input.place, userId) : null);
+        return store().proposeActivity({
+          outingId,
+          userId,
+          title: input.title,
+          note: input.note,
+          placeId,
+        });
+      }, 'Impossible de proposer cette activité.');
     },
     [outingId, userId, attempt, store],
   );

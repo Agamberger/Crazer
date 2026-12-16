@@ -72,7 +72,9 @@ export interface UsePlacesReturn {
   /** Recherche full-text avec debounce intégré */
   searchByQuery: (query: string, category?: PlaceCategory) => void;
   /** Demande la permission et récupère la position actuelle */
-  requestLocation: () => Promise<{ latitude: number; longitude: number } | null>;
+  requestLocation: (options?: {
+    recenter?: boolean;
+  }) => Promise<{ latitude: number; longitude: number } | null>;
   /** Efface l'erreur en cours */
   clearError: () => void;
 }
@@ -155,59 +157,68 @@ export function usePlaces(): UsePlacesReturn {
   /**
    * Demande la permission de géolocalisation et retourne les coordonnées.
    * En cas de refus ou d'erreur, retourne null.
+   *
+   * @param options.recenter - `false` pour mémoriser la position sans recentrer la carte
+   *   (un lieu a déjà été choisi, ex. « Voir sur la carte » d'une activité)
    */
-  const requestLocation = useCallback(async (): Promise<{
-    latitude: number;
-    longitude: number;
-  } | null> => {
-    setIsLocating(true);
-    setError(null);
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        return null;
-      }
-
-      // Essayer d'abord la dernière position connue pour un centrage instantané
+  const requestLocation = useCallback(
+    async (
+      options: { recenter?: boolean } = {},
+    ): Promise<{
+      latitude: number;
+      longitude: number;
+    } | null> => {
+      const { recenter = true } = options;
+      setIsLocating(true);
+      setError(null);
       try {
-        const lastKnown = await Location.getLastKnownPositionAsync({
-          maxAge: LAST_KNOWN_MAX_AGE_MS,
-        });
-        if (lastKnown) {
-          const coords = {
-            latitude: lastKnown.coords.latitude,
-            longitude: lastKnown.coords.longitude,
-          };
-          setUserCoords(coords);
-          setUserLocation(coords);
-          setCenterRegion({ ...coords, zoomLevel: 14 });
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') {
+          return null;
         }
-      } catch {
-        // Ignorer si indisponible
-      }
 
-      // Obtenir la position GPS exacte
-      const position = await Location.getCurrentPositionAsync(getCurrentPositionOptions());
-      const coords = {
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-      };
-      setUserCoords(coords);
-      setUserLocation(coords);
-      setCenterRegion({ ...coords, zoomLevel: 14 });
-      return coords;
-    } catch (err) {
-      const current = useMapStore.getState().userLocation;
-      if (current) {
-        return current;
+        // Essayer d'abord la dernière position connue pour un centrage instantané
+        try {
+          const lastKnown = await Location.getLastKnownPositionAsync({
+            maxAge: LAST_KNOWN_MAX_AGE_MS,
+          });
+          if (lastKnown) {
+            const coords = {
+              latitude: lastKnown.coords.latitude,
+              longitude: lastKnown.coords.longitude,
+            };
+            setUserCoords(coords);
+            setUserLocation(coords);
+            if (recenter) setCenterRegion({ ...coords, zoomLevel: 14 });
+          }
+        } catch {
+          // Ignorer si indisponible
+        }
+
+        // Obtenir la position GPS exacte
+        const position = await Location.getCurrentPositionAsync(getCurrentPositionOptions());
+        const coords = {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        };
+        setUserCoords(coords);
+        setUserLocation(coords);
+        if (recenter) setCenterRegion({ ...coords, zoomLevel: 14 });
+        return coords;
+      } catch (err) {
+        const current = useMapStore.getState().userLocation;
+        if (current) {
+          return current;
+        }
+        const msg = err instanceof Error ? err.message : 'Erreur de géolocalisation';
+        setError(msg);
+        return null;
+      } finally {
+        setIsLocating(false);
       }
-      const msg = err instanceof Error ? err.message : 'Erreur de géolocalisation';
-      setError(msg);
-      return null;
-    } finally {
-      setIsLocating(false);
-    }
-  }, [setCenterRegion, setUserLocation]);
+    },
+    [setCenterRegion, setUserLocation],
+  );
 
   // ─── Chargement des places à proximité ──────────────────────────────────────
 

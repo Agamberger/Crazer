@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { useToastStore } from '@/shared/store/useToastStore';
 import { OutingRow } from '@/shared/types';
 import { WhatActivitiesSection } from '../components/hub/what/WhatActivitiesSection';
@@ -18,6 +18,22 @@ jest.mock('@/shared/lib/supabase', () => ({ supabase: {} }));
 let mockUserId = 'alice';
 jest.mock('@/features/auth', () => ({
   useAuth: () => ({ user: { id: mockUserId } }),
+}));
+
+const mockSuggest = jest.fn();
+jest.mock('@/features/carte/services/placeSearch', () => ({
+  ...jest.requireActual('@/features/carte/services/placeSearch'),
+  getPlaceSearchProvider: () => ({
+    id: 'test',
+    search: jest.fn(),
+    suggest: (...args: unknown[]) => mockSuggest(...args),
+  }),
+}));
+
+const mockEnsurePlaceExists = jest.fn();
+jest.mock('@/features/carte/services/placeService', () => ({
+  ...jest.requireActual('@/features/carte/services/placeService'),
+  ensurePlaceExists: (...args: unknown[]) => mockEnsurePlaceExists(...args),
 }));
 
 jest.mock('../services/activityVotesService', () => ({
@@ -106,6 +122,30 @@ const callbacks = {
   onClose: jest.fn(),
   onSearchOnMap: jest.fn(),
   onPlace: jest.fn(),
+  onShowOnMap: jest.fn(),
+};
+
+const STRIKE_PLACE = {
+  id: 'p1',
+  name: 'Strike',
+  address: '1 rue X',
+  googlePlaceId: null,
+  latitude: 48.85,
+  longitude: 2.35,
+};
+
+const ADDRESS_SUGGESTION = {
+  key: 'node/42',
+  place: {
+    id: 'address-node/42',
+    title: '12 Rue de la Paix',
+    category: 'all' as const,
+    latitude: 48.8688,
+    longitude: 2.3318,
+    address: '12 Rue de la Paix, 75002 Paris',
+    rating: 0,
+    reviewsCount: 0,
+  },
 };
 
 const renderVotes = () =>
@@ -115,6 +155,7 @@ const renderVotes = () =>
       userId={mockUserId}
       onSearchOnMap={callbacks.onSearchOnMap}
       onPlace={callbacks.onPlace}
+      onShowOnMap={callbacks.onShowOnMap}
     />,
   );
 
@@ -215,12 +256,116 @@ describe('WhatActivitiesSection', () => {
   it('affiche le lieu d’une activité', async () => {
     activities = [
       activity('a', 'Bowling', {
-        place: { id: 'p1', name: 'Strike', address: '1 rue X', googlePlaceId: null },
+        place: {
+          id: 'p1',
+          name: 'Strike',
+          address: '1 rue X',
+          googlePlaceId: null,
+          latitude: 48.85,
+          longitude: 2.35,
+        },
       }),
     ];
     const { findByTestId } = renderVotes();
     const label = await findByTestId('activity-place-a');
     expect(JSON.stringify(label.props.children)).toContain('Strike');
+  });
+
+  it('« Voir sur la carte » sends the place of the activity, and is absent without a place', async () => {
+    activities = [activity('a', 'Bowling', { place: STRIKE_PLACE }), activity('bb', 'Cinéma')];
+    const { findByTestId, queryByTestId } = renderVotes();
+    fireEvent.press(await findByTestId('btn-show-on-map-a'));
+    expect(callbacks.onShowOnMap).toHaveBeenCalledWith(STRIKE_PLACE);
+    expect(queryByTestId('btn-show-on-map-bb')).toBeNull();
+  });
+
+  it('« + Activité perso »: a picked address is saved then linked to the activity', async () => {
+    mockSuggest.mockResolvedValue([ADDRESS_SUGGESTION]);
+    mockEnsurePlaceExists.mockResolvedValue('saved-place-id');
+    service.proposeActivity.mockResolvedValue(activity('c', 'Dîner'));
+    const { findByTestId, getByTestId, queryByTestId } = renderVotes();
+    fireEvent.press(await findByTestId('btn-custom-activity'));
+    fireEvent.changeText(await findByTestId('input-activity-title'), 'Dîner');
+    fireEvent.changeText(getByTestId('input-activity-location'), '12 rue de la paix');
+
+    fireEvent.press(await findByTestId('activity-location-option-node/42'));
+    expect(await findByTestId('activity-location-chosen')).toBeTruthy();
+    expect(queryByTestId('input-activity-location')).toBeNull();
+
+    fireEvent.press(getByTestId('btn-propose-activity'));
+    await waitFor(() =>
+      expect(service.proposeActivity).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Dîner', placeId: 'saved-place-id' }),
+      ),
+    );
+    expect(mockEnsurePlaceExists).toHaveBeenCalledWith(ADDRESS_SUGGESTION.place, 'alice');
+  });
+
+  it('a picked address can be removed before proposing', async () => {
+    mockSuggest.mockResolvedValue([ADDRESS_SUGGESTION]);
+    service.proposeActivity.mockResolvedValue(activity('c', 'Balade'));
+    const { findByTestId, getByTestId } = renderVotes();
+    fireEvent.press(await findByTestId('btn-custom-activity'));
+    fireEvent.changeText(await findByTestId('input-activity-location'), '12 rue de la paix');
+    fireEvent.press(await findByTestId('activity-location-option-node/42'));
+    fireEvent.press(getByTestId('btn-clear-activity-location'));
+    fireEvent.changeText(await findByTestId('input-activity-title'), 'Balade');
+    fireEvent.press(getByTestId('btn-propose-activity'));
+    await waitFor(() =>
+      expect(service.proposeActivity).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Balade', placeId: null }),
+      ),
+    );
+    expect(mockEnsurePlaceExists).not.toHaveBeenCalled();
+  });
+
+  it('a failure to save the place is reported and nothing is proposed', async () => {
+    mockSuggest.mockResolvedValue([ADDRESS_SUGGESTION]);
+    mockEnsurePlaceExists.mockRejectedValue(new Error('boom'));
+    const { findByTestId, getByTestId } = renderVotes();
+    fireEvent.press(await findByTestId('btn-custom-activity'));
+    fireEvent.changeText(await findByTestId('input-activity-title'), 'Dîner');
+    fireEvent.changeText(getByTestId('input-activity-location'), '12 rue de la paix');
+    fireEvent.press(await findByTestId('activity-location-option-node/42'));
+    fireEvent.press(getByTestId('btn-propose-activity'));
+    await waitFor(() => expect(useToastStore.getState().queue.length).toBe(1));
+    expect(service.proposeActivity).not.toHaveBeenCalled();
+  });
+
+  it('says so when the address search finds nothing', async () => {
+    mockSuggest.mockResolvedValue([]);
+    const { findByTestId, getByTestId } = renderVotes();
+    fireEvent.press(await findByTestId('btn-custom-activity'));
+    fireEvent.changeText(await findByTestId('input-activity-location'), 'zzzzzz');
+    expect(await findByTestId('activity-location-empty')).toBeTruthy();
+    expect(getByTestId('input-activity-location')).toBeTruthy();
+  });
+
+  it('hides the suggestions of the previous text while the new search runs', async () => {
+    let resolveSecond: (value: unknown[]) => void = () => undefined;
+    mockSuggest.mockResolvedValueOnce([ADDRESS_SUGGESTION]).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSecond = resolve;
+        }),
+    );
+    const { findByTestId, getByTestId, queryByTestId } = renderVotes();
+    fireEvent.press(await findByTestId('btn-custom-activity'));
+    fireEvent.changeText(await findByTestId('input-activity-location'), '12 rue de la paix');
+    expect(await findByTestId('activity-location-option-node/42')).toBeTruthy();
+
+    fireEvent.changeText(getByTestId('input-activity-location'), '12 rue de la paix lyon');
+    await waitFor(() => expect(mockSuggest).toHaveBeenCalledTimes(2));
+    expect(queryByTestId('activity-location-option-node/42')).toBeNull();
+
+    await act(async () => resolveSecond([ADDRESS_SUGGESTION]));
+    expect(await findByTestId('activity-location-option-node/42')).toBeTruthy();
+  });
+
+  it('tells the user what they type is sent to the search service', async () => {
+    const { findByTestId } = renderVotes();
+    fireEvent.press(await findByTestId('btn-custom-activity'));
+    expect(await findByTestId('activity-location-privacy')).toBeTruthy();
   });
 
   it('refuse un titre vide', async () => {

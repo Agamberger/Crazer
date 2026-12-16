@@ -1,4 +1,5 @@
 import { supabase } from '@/shared/lib/supabase';
+import { parseEwkbPoint } from '@/shared/utils/geography';
 import {
   ActivityVote,
   OutingActivityRow,
@@ -20,7 +21,7 @@ export interface ProposeActivityPayload {
   placeId: string | null;
 }
 
-const ACTIVITY_COLUMNS = '*, places(id, name, address, source, source_id)';
+const ACTIVITY_COLUMNS = '*, places(id, name, address, source, source_id, location)';
 
 interface EmbeddedPlaceRow {
   id: string;
@@ -28,19 +29,24 @@ interface EmbeddedPlaceRow {
   address: string | null;
   source: PlaceSource;
   source_id: string | null;
+  /** Hex EWKB of the PostGIS point (typed `unknown` by the generated types), `null` for Google. */
+  location: unknown;
 }
 
 type ActivityRowWithPlace = OutingActivityRow & { places: EmbeddedPlaceRow | null };
 
-const toActivityPlace = (row: EmbeddedPlaceRow | null): ActivityPlace | null =>
-  row
-    ? {
-        id: row.id,
-        name: row.name,
-        address: row.address,
-        googlePlaceId: row.source === 'google' ? row.source_id : null,
-      }
-    : null;
+const toActivityPlace = (row: EmbeddedPlaceRow | null): ActivityPlace | null => {
+  if (!row) return null;
+  const position = parseEwkbPoint(row.location);
+  return {
+    id: row.id,
+    name: row.name,
+    address: row.address,
+    googlePlaceId: row.source === 'google' ? row.source_id : null,
+    latitude: position?.latitude ?? null,
+    longitude: position?.longitude ?? null,
+  };
+};
 
 const rowToActivity = (row: ActivityRowWithPlace): OutingActivity => ({
   id: row.id,

@@ -89,6 +89,7 @@ describe('activityVotesService', () => {
               address: null,
               source: 'google',
               source_id: 'ChIJ1',
+              location: null,
             },
           },
           {
@@ -101,6 +102,7 @@ describe('activityVotesService', () => {
               address: '1 rue X',
               source: 'custom',
               source_id: 'x',
+              location: '0101000020E610000068226C787AA50240C8073D9B556F4840',
             },
           },
         ],
@@ -111,8 +113,22 @@ describe('activityVotesService', () => {
     const activities = await activityVotesService.fetchActivities('o1');
 
     expect(activities.map((activity) => activity.place)).toEqual([
-      { id: 'p-google', name: null, address: null, googlePlaceId: 'ChIJ1' },
-      { id: 'p-crazer', name: 'Strike', address: '1 rue X', googlePlaceId: null },
+      {
+        id: 'p-google',
+        name: null,
+        address: null,
+        googlePlaceId: 'ChIJ1',
+        latitude: null,
+        longitude: null,
+      },
+      {
+        id: 'p-crazer',
+        name: 'Strike',
+        address: '1 rue X',
+        googlePlaceId: null,
+        latitude: expect.closeTo(48.8698, 3),
+        longitude: expect.closeTo(2.3308, 3),
+      },
     ]);
   });
 

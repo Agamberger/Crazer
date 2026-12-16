@@ -4,7 +4,7 @@ import { AppText, Button, Card } from '@/shared/components';
 import { spacing } from '@/shared/theme';
 import { PlaceNameLabel } from '@/features/carte/components/PlaceNameLabel';
 import { ActivityVote } from '@/shared/types';
-import { ActivityResult } from '../../types/activities';
+import { ActivityPlace, ActivityResult } from '../../types/activities';
 
 export interface ActivityVoteCardProps {
   result: ActivityResult;
@@ -19,6 +19,8 @@ export interface ActivityVoteCardProps {
   onPlace?: (result: ActivityResult) => void;
   /** Handle to drag the activity onto the programme. */
   dragHandle?: React.ReactNode;
+  /** Shows the activity's place on the map (the button only exists for an activity with a place). */
+  onShowOnMap?: (place: ActivityPlace) => void;
 }
 
 const namesOf = (ids: string[], names: Record<string, string>): string =>
@@ -33,6 +35,7 @@ export const ActivityVoteCard: React.FC<ActivityVoteCardProps> = ({
   onRemove,
   onPlace,
   dragHandle,
+  onShowOnMap,
 }) => {
   const { activity, acceptedUserIds, maybeUserIds, myVote } = result;
   const id = activity.id;
@@ -47,6 +50,17 @@ export const ActivityVoteCard: React.FC<ActivityVoteCardProps> = ({
       </View>
       {activity.place ? (
         <PlaceNameLabel place={activity.place} showAddress testID={`activity-place-${id}`} />
+      ) : null}
+      {activity.place && onShowOnMap ? (
+        <Button
+          title="🗺️ Voir sur la carte"
+          size="sm"
+          variant="ghost"
+          style={styles.showOnMap}
+          onPress={() => activity.place && onShowOnMap(activity.place)}
+          testID={`btn-show-on-map-${id}`}
+          accessibilityLabel={`Voir ${activity.title} sur la carte`}
+        />
       ) : null}
       {activity.note ? (
         <AppText variant="bodySmall" color="secondary">
@@ -125,6 +139,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     gap: spacing.sm,
+  },
+  showOnMap: {
+    alignSelf: 'flex-start',
   },
   title: {
     flex: 1,
