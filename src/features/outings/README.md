@@ -39,6 +39,7 @@ Entry points:
 ### Hub (`OutingHub`, `useOutingHub`)
 
 - The organizer renames the outing in place (`OutingHubTitle`, saved on blur); members see the name.
+- The description sits right under the name (`OutingHubDescription`): the organizer writes it in place (multi-line field, saved through `useOutingHub().saveDescription`). It is saved on blur **and when the hub closes**, because on mobile a tap on a button does not blur the field (`keyboardShouldPersistTaps="handled"`). An emptied field clears it, an unchanged text sends nothing (and nothing is sent twice), a failure shows a toast and **keeps the typed text** (sent again on the next blur / close), and a description saved elsewhere never overwrites text being typed. Members read it, and see nothing when there is no description.
 - The organizer can delete the outing (whatever its status: cancelled, finished…) with the « Supprimer la sortie » button at the bottom of the hub, behind a `ConfirmDialog`; on success the hub closes, on failure a toast is shown. Without it, finished / cancelled outings stayed in the list forever.
 - `useOutingHub(outingId)` combines `useOutingScheduling` (realtime on participants, candidate days and availabilities) with the answers and activities, reloaded each time the hub gets the focus (`useFocusEffect`). While the hub is open, its outing is **selected** in `useOutingsStore` (that store keeps the steps of the selected outing only, and the planning refreshes them for it).
 - Panels show the result of their own actions inline (`PanelFeedback` + `InlineAlert`), because a toast is drawn under an open modal. Screens opened from a panel (tie-break, planning, map, new outing) close the panel first, because a screen pushed under a modal stays hidden.
@@ -66,7 +67,7 @@ Summary: `ParticipantAvatars` (« 1 participant · 1 en attente »).
 Summary (`summarizeWhat`): type, « n/m ont répondu aux questions » (attendees who answered for the type), activities placed in the programme (« 📅 Karting, Restaurant ») and the size of the pool (« 2 activités dans la pool »). One scrolling page with four sections (`components/hub/what/`):
 
 - **Type et questions** (`WhatQuestionsSection`, `useOutingQuestions`): see below. `submit` resolves with `'saved' | 'invalid' | 'failed'`.
-- **Détails** (`WhatDetailsSection`): description and status, edited by the organizer (« Enregistrer les détails »), read by the members.
+- **Statut** (`WhatStatusSection`): status of the outing, edited by the organizer (« Enregistrer le statut »), read by the members as a badge. The description is no longer here: it is written in the hub, under the name.
 - **Activités** (`WhatActivitiesSection`, `useActivityVotes`, `ActivityVotesContent`): the pool, see below.
 - **Programme** (`WhatStepsSection`): the steps timeline (`PlannedOutingsTimeline`, drop zones from `renderDropSlot`); a new or tapped step opens `PlannedOutingEditForm` in a nested `slideOver` page; « Planifier la journée » opens the planning.
 
@@ -131,12 +132,12 @@ src/features/outings/
 ├── components/
 │   ├── hub/                       # Outing hub (creation and edition)
 │   │   ├── CreateOutingScreen.tsx # « On sort ! »: name only
-│   │   ├── OutingHub.tsx, OutingHubTitle.tsx, HubSectionRow.tsx
+│   │   ├── OutingHub.tsx, OutingHubTitle.tsx, OutingHubDescription.tsx, HubSectionRow.tsx
 │   │   ├── WhenSummaryView.tsx, WhatSummaryView.tsx
 │   │   ├── WhenPanel.tsx, MySlotsEditor.tsx
 │   │   ├── WhoPanel.tsx, MyAnswerSection.tsx
 │   │   ├── WhatPanel.tsx
-│   │   └── what/                  # WhatQuestionsSection, WhatActivitiesSection, WhatDetailsSection, WhatStepsSection,
+│   │   └── what/                  # WhatQuestionsSection, WhatActivitiesSection, WhatStatusSection, WhatStepsSection,
 │   │                              # ProgrammeDragContext / ProgrammeDragParts (pool → programme drag-and-drop)
 │   ├── scheduling/                # Invitations, days, availabilities
 │   │   ├── JoinOutingFlow.tsx     # Invitee: Rejoindre ? → Quel jour ? → Dispos → Qui vient ?

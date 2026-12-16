@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { useFriendsStore } from '@/features/profil';
+import { useToastStore } from '@/shared/store/useToastStore';
 import { OutingRow } from '@/shared/types';
 import { OutingHub } from '../components/hub/OutingHub';
 import { outingSchedulingService } from '../services/outingSchedulingService';
@@ -186,6 +187,83 @@ describe('OutingHub', () => {
     const { getByTestId, queryByTestId } = renderHub();
     expect(getByTestId('hub-title')).toHaveTextContent('Glouglou');
     expect(queryByTestId('hub-title-input')).toBeNull();
+  });
+
+  it('affiche la description sous le nom, modifiable par l’organisateur', () => {
+    useOutingsStore.setState({ outings: [{ ...OUTING, description: 'Rendez-vous au métro' }] });
+    const { getByTestId } = renderHub();
+    expect(getByTestId('hub-description-input').props.value).toBe('Rendez-vous au métro');
+  });
+
+  it('enregistre la description quand le champ perd le focus', async () => {
+    updateOuting.mockResolvedValue({ ...OUTING, description: 'Gare de Lyon' });
+    const { getByTestId } = renderHub();
+    fireEvent.changeText(getByTestId('hub-description-input'), ' Gare de Lyon ');
+    await act(async () => {
+      fireEvent(getByTestId('hub-description-input'), 'blur');
+    });
+    expect(updateOuting).toHaveBeenCalledWith('o1', { description: 'Gare de Lyon' });
+  });
+
+  it('efface la description quand le champ est vidé', async () => {
+    useOutingsStore.setState({ outings: [{ ...OUTING, description: 'Rendez-vous au métro' }] });
+    updateOuting.mockResolvedValue({ ...OUTING, description: null });
+    const { getByTestId } = renderHub();
+    fireEvent.changeText(getByTestId('hub-description-input'), '   ');
+    await act(async () => {
+      fireEvent(getByTestId('hub-description-input'), 'blur');
+    });
+    expect(updateOuting).toHaveBeenCalledWith('o1', { description: null });
+  });
+
+  it('n’enregistre rien quand la description n’a pas changé', async () => {
+    useOutingsStore.setState({ outings: [{ ...OUTING, description: 'Rendez-vous au métro' }] });
+    const { getByTestId } = renderHub();
+    fireEvent.changeText(getByTestId('hub-description-input'), 'Rendez-vous au métro  ');
+    await act(async () => {
+      fireEvent(getByTestId('hub-description-input'), 'blur');
+    });
+    expect(updateOuting).not.toHaveBeenCalled();
+  });
+
+  it('prévient par un toast et garde le texte saisi si l’enregistrement échoue', async () => {
+    useToastStore.getState().clear();
+    useOutingsStore.setState({ outings: [{ ...OUTING, description: 'Rendez-vous au métro' }] });
+    updateOuting.mockResolvedValue(null);
+    const { getByTestId } = renderHub();
+    fireEvent.changeText(getByTestId('hub-description-input'), 'Gare de Lyon');
+    await act(async () => {
+      fireEvent(getByTestId('hub-description-input'), 'blur');
+    });
+    expect(updateOuting).toHaveBeenCalledWith('o1', { description: 'Gare de Lyon' });
+    expect(getByTestId('hub-description-input').props.value).toBe('Gare de Lyon');
+    expect(useToastStore.getState().queue[0]).toMatchObject({
+      tone: 'error',
+      message: 'Impossible d’enregistrer la description.',
+    });
+  });
+
+  it('enregistre la description en attente quand le hub se ferme sans blur', () => {
+    updateOuting.mockResolvedValue({ ...OUTING, description: 'Gare de Lyon' });
+    const { getByTestId, unmount } = renderHub();
+    fireEvent.changeText(getByTestId('hub-description-input'), 'Gare de Lyon');
+    unmount();
+    expect(updateOuting).toHaveBeenCalledWith('o1', { description: 'Gare de Lyon' });
+  });
+
+  it('un membre lit la description sans pouvoir la modifier', () => {
+    mockUserId = 'bob';
+    useOutingsStore.setState({ outings: [{ ...OUTING, description: 'Rendez-vous au métro' }] });
+    const { getByTestId, queryByTestId } = renderHub();
+    expect(getByTestId('hub-description')).toHaveTextContent('Rendez-vous au métro');
+    expect(queryByTestId('hub-description-input')).toBeNull();
+  });
+
+  it('un membre ne voit pas de zone de description quand elle est vide', () => {
+    mockUserId = 'bob';
+    const { queryByTestId } = renderHub();
+    expect(queryByTestId('hub-description')).toBeNull();
+    expect(queryByTestId('hub-description-input')).toBeNull();
   });
 
   it('Qui ? : l’organisateur voit les membres et invite un ami qui n’est pas encore invité', async () => {
