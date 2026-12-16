@@ -11,7 +11,7 @@ export interface PlaceDetailHeaderProps {
   onToggleSaved: () => void;
 }
 
-/** Top row of `PlaceSheet`: category, price, open status and the save button. */
+/** Top row of `PlaceDetailsSheet`: category, price, open status and the save button. */
 export const PlaceDetailHeader: React.FC<PlaceDetailHeaderProps> = ({
   place,
   isSaved,

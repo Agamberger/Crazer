@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { GoogleAttribution } from '../components/GoogleAttribution';
 import { buildPlannedStepValues } from '../components/PlannedStepForm';
 import { PlacePhotoGallery } from '../components/PlacePhotoGallery';
-import { PlacePredictionsDropdown } from '../components/PlacePredictionsDropdown';
+import { PlaceSearchResultsDropdown } from '../components/PlaceSearchResultsDropdown';
 import { GOOGLE_PIN_LABEL, toMapPinPlace } from '../utils/mapPins';
 import { PlaceItem } from '../types/carte';
 
@@ -86,15 +86,24 @@ describe('PlacePhotoGallery credits', () => {
   });
 });
 
-describe('PlacePredictionsDropdown attribution', () => {
-  it('credits Google Maps under the suggestions', () => {
+describe('PlaceSearchResultsDropdown', () => {
+  it('credits OpenStreetMap, never Google, under the results', () => {
     render(
-      <PlacePredictionsDropdown
-        predictions={[{ placeId: 'p', description: 'X', mainText: 'X', types: [] }]}
-        onSelectPrediction={jest.fn()}
+      <PlaceSearchResultsDropdown
+        hits={[
+          {
+            kind: 'area',
+            key: 'relation/1',
+            name: 'Toulouse',
+            latitude: 43.6,
+            longitude: 1.44,
+          },
+        ]}
+        onSelectHit={jest.fn()}
       />,
     );
-    expect(screen.getByTestId('predictions-google-attribution')).toBeTruthy();
+    expect(screen.getByTestId('search-osm-attribution')).toBeTruthy();
+    expect(screen.queryByTestId('google-attribution')).toBeNull();
   });
 });
 

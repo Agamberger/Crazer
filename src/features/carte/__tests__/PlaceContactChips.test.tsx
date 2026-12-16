@@ -30,4 +30,19 @@ describe('PlaceContactChips', () => {
     fireEvent.press(getByLabelText('Visiter le site internet'));
     expect(Linking.openURL).toHaveBeenCalledWith('https://cafedeflore.fr');
   });
+
+  it('opens the social profiles of the place', () => {
+    const { getByLabelText, getByText } = render(
+      <PlaceContactChips
+        socialLinks={[
+          { network: 'facebook', url: 'https://www.facebook.com/lebar' },
+          { network: 'instagram', url: 'https://www.instagram.com/lebar/' },
+        ]}
+      />,
+    );
+
+    expect(getByText('Facebook')).toBeTruthy();
+    fireEvent.press(getByLabelText('Ouvrir la page Instagram du lieu'));
+    expect(Linking.openURL).toHaveBeenCalledWith('https://www.instagram.com/lebar/');
+  });
 });

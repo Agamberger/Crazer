@@ -11,9 +11,8 @@ import {
   usePlaces,
   PlaceItem,
   ensurePlaceExists,
-  GooglePlaceSheet,
   PlacePeekCard,
-  PlaceSheet,
+  PlaceDetailsSheet,
   toMapPinPlace,
   usePlaceSheet,
   useOsmPlaceDetails,
@@ -163,18 +162,8 @@ export default function CarteScreen() {
         </View>
       ) : null}
 
-      <GooglePlaceSheet
-        googlePlaceId={placeSheet.isOpen ? (selectedPlace?.googlePlaceId ?? null) : null}
-        placeItemId={selectedPlace?.id}
-        onClose={placeSheet.close}
-        onAddToOuting={handleAddFromSheet}
-        onGetDirections={handleGetDirections}
-        isTargetMode={!!targetOutingId}
-        targetKind={targetKind}
-      />
-
-      <PlaceSheet
-        place={placeSheet.isOpen && !selectedPlace?.googlePlaceId ? selectedPlace : null}
+      <PlaceDetailsSheet
+        place={placeSheet.isOpen ? selectedPlace : null}
         onClose={placeSheet.close}
         onAddToOuting={handleAddFromSheet}
         onGetDirections={handleGetDirections}

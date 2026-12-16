@@ -190,11 +190,16 @@ describe('useOsmPlaceDetails', () => {
   });
 
   it('completes a tile place with its OSM address, hours and contact', async () => {
-    fetchDetails.mockResolvedValue({
+    const details = {
       address: '12 Rue X, 75001 Paris',
       openingHours: ['Mo-Sa 12:00-23:00'],
       phone: '+33 1 02',
-    });
+      socialLinks: [],
+      cuisines: [],
+      products: [],
+      features: ['outdoor_seating'],
+    };
+    fetchDetails.mockResolvedValue(details);
 
     const { result } = renderHook(() => useOsmPlaceDetails(tilePlace));
 
@@ -204,11 +209,18 @@ describe('useOsmPlaceDetails', () => {
       address: '12 Rue X, 75001 Paris',
       openingHours: ['Mo-Sa 12:00-23:00'],
       phone: '+33 1 02',
+      osmDetails: details,
     });
   });
 
   it('stays ready once the details are applied to the place read from the store', async () => {
-    fetchDetails.mockResolvedValue({ address: '12 Rue X, 75001 Paris' });
+    fetchDetails.mockResolvedValue({
+      address: '12 Rue X, 75001 Paris',
+      socialLinks: [],
+      cuisines: [],
+      products: [],
+      features: [],
+    });
 
     const { result } = renderHook(() =>
       useOsmPlaceDetails(useMapStore((state) => state.places[0] ?? null)),
@@ -221,7 +233,8 @@ describe('useOsmPlaceDetails', () => {
   });
 
   it('does nothing for a place that already has its details or is not a tile place', () => {
-    renderHook(() => useOsmPlaceDetails({ ...tilePlace, address: '12 Rue X' }));
+    const osmDetails = { socialLinks: [], cuisines: [], products: [], features: [] };
+    renderHook(() => useOsmPlaceDetails({ ...tilePlace, address: '12 Rue X', osmDetails }));
     renderHook(() => useOsmPlaceDetails({ ...tilePlace, id: 'uuid-1' }));
     renderHook(() => useOsmPlaceDetails(null));
     expect(fetchDetails).not.toHaveBeenCalled();

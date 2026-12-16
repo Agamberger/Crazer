@@ -3,7 +3,6 @@ import {
   clearGooglePlacesCache,
   getGooglePlaceDetails,
   getGooglePlaceSummary,
-  searchGooglePlacePredictions,
 } from '../services/googlePlaces/googlePlacesRepository';
 import {
   GooglePlaceDetails,
@@ -57,7 +56,7 @@ describe('googlePlacesRepository', () => {
     await expect(getGooglePlaceSummary('ChIJ1')).resolves.toEqual(details);
 
     expect(mockClient.requestPlace).toHaveBeenCalledTimes(2);
-    expect(mockClient.requestPlace).toHaveBeenLastCalledWith('ChIJ1', 'details', undefined);
+    expect(mockClient.requestPlace).toHaveBeenLastCalledWith('ChIJ1', 'details');
   });
 
   it('remembers a place that no longer exists', async () => {
@@ -74,12 +73,8 @@ describe('googlePlacesRepository', () => {
 
     await expect(getGooglePlaceSummary('ChIJ1')).rejects.toMatchObject({ kind: 'quota_exceeded' });
     await expect(getGooglePlaceSummary('ChIJ2')).rejects.toMatchObject({ kind: 'quota_exceeded' });
-    await expect(searchGooglePlacePredictions('Café')).rejects.toMatchObject({
-      kind: 'quota_exceeded',
-    });
 
     expect(mockClient.requestPlace).toHaveBeenCalledTimes(1);
-    expect(mockClient.requestAutocomplete).not.toHaveBeenCalled();
   });
 
   it('does not cache a network error', async () => {
@@ -89,17 +84,6 @@ describe('googlePlacesRepository', () => {
 
     await expect(getGooglePlaceSummary('ChIJ1')).rejects.toMatchObject({ kind: 'network' });
     await expect(getGooglePlaceSummary('ChIJ1')).resolves.toEqual(summary);
-  });
-
-  it('caches predictions per text and skips too short inputs', async () => {
-    mockClient.requestAutocomplete.mockResolvedValue([]);
-
-    await expect(searchGooglePlacePredictions(' a ')).resolves.toEqual([]);
-    await searchGooglePlacePredictions('Café', 'tok');
-    await searchGooglePlacePredictions(' café ', 'tok');
-
-    expect(mockClient.requestAutocomplete).toHaveBeenCalledTimes(1);
-    expect(mockClient.requestAutocomplete).toHaveBeenCalledWith('Café', 'tok');
   });
 
   it('is emptied at logout', async () => {

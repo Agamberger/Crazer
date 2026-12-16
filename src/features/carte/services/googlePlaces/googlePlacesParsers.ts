@@ -3,7 +3,6 @@ import {
   GoogleAuthorAttribution,
   GooglePlaceDetails,
   GooglePlacePhoto,
-  GooglePlacePrediction,
   GooglePlaceSummary,
   GooglePlaceTier,
   GooglePriceLevel,
@@ -40,35 +39,6 @@ const readText = (value: unknown): string | undefined =>
 
 const readPriceLevel = (value: unknown): GooglePriceLevel | undefined =>
   PRICE_LEVELS.find((level) => level === value);
-
-/**
- * Reads the body of an autocomplete (New) response.
- *
- * @param body - parsed JSON body
- * @returns the place predictions (query predictions are ignored)
- * @throws GooglePlacesError `invalid_response` when the body is not an object
- */
-export function parseAutocompleteResponse(body: unknown): GooglePlacePrediction[] {
-  if (!isRecord(body)) throw new GooglePlacesError('invalid_response', 'autocomplete body');
-
-  return readRecords(body.suggestions).flatMap((suggestion) => {
-    const prediction = suggestion.placePrediction;
-    if (!isRecord(prediction)) return [];
-    const placeId = readString(prediction.placeId);
-    const description = readText(prediction.text);
-    if (!placeId || !description) return [];
-    const structured = isRecord(prediction.structuredFormat) ? prediction.structuredFormat : {};
-    return [
-      {
-        placeId,
-        description,
-        mainText: readText(structured.mainText) ?? description,
-        secondaryText: readText(structured.secondaryText),
-        types: readStrings(prediction.types),
-      },
-    ];
-  });
-}
 
 const parseAuthor = (value: JsonRecord): GoogleAuthorAttribution[] => {
   const displayName = readString(value.displayName);
@@ -159,4 +129,20 @@ export function parsePlaceResponse(
 export function readErrorStatus(body: unknown): string | undefined {
   if (!isRecord(body) || !isRecord(body.error)) return undefined;
   return readString(body.error.status);
+}
+
+/**
+ * Place IDs of a Text Search (New) answer asked with the `places.id` field mask.
+ *
+ * @param body - JSON body of the answer
+ * @returns the place IDs, best match first (empty when Google found nothing)
+ * @throws GooglePlacesError (`invalid_response`) when the body is not an object
+ */
+export function parseTextSearchIds(body: unknown): string[] {
+  if (!isRecord(body))
+    throw new GooglePlacesError('invalid_response', 'text search is not an object');
+  const places = Array.isArray(body.places) ? body.places : [];
+  return places
+    .map((place) => (isRecord(place) ? readString(place.id) : undefined))
+    .filter((id): id is string => id !== undefined);
 }

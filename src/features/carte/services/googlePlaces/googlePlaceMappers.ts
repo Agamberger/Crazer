@@ -102,15 +102,3 @@ export function googlePlaceToPlaceItem(
     website: place.website,
   };
 }
-
-/**
- * Whether an autocomplete suggestion is an area (neighbourhood, street, town, postcode…)
- * rather than a place: selecting it only moves the map, it never becomes a place card.
- *
- * @param types - Google types of the suggestion
- * @returns `true` for a suggestion without the `establishment` type (an unknown type list
- *   counts as a place)
- */
-export function isAreaPrediction(types: readonly string[]): boolean {
-  return types.length > 0 && !types.includes('establishment');
-}

@@ -12,6 +12,11 @@ import { distanceM, findSamePlace, mergeOsmPlaces } from '../utils/placeMerge';
 import { parseLeafletPois, parseTilePoiFeature, tilePoisToPlaces } from '../utils/tilePois';
 import { PlaceItem } from '../types/carte';
 
+jest.mock('../services/osmDetailsRepository', () => ({
+  readStoredOsmDetails: jest.fn().mockResolvedValue(null),
+  saveOsmDetails: jest.fn().mockResolvedValue(undefined),
+}));
+
 const TAGS = {
   name: 'Le Comptoir',
   amenity: 'restaurant',
@@ -57,9 +62,16 @@ describe('OSM card details', () => {
     global.fetch = originalFetch;
   });
 
-  it('looks the place up by its exact name around its position, quotes escaped', () => {
-    expect(buildDetailsQuery('Le "Bar"', 43.58, 1.45)).toBe(
-      '[out:json][timeout:25];nwr(around:60,43.580000,1.450000)["name"="Le \\"Bar\\""];out tags 1;',
+  it('looks the place up by its exact name around its position, quotes escaped, then its town', () => {
+    expect(buildDetailsQuery({ name: 'Le "Bar"' }, 43.58, 1.45)).toBe(
+      '[out:json][timeout:25];nwr(around:60,43.580000,1.450000)["name"="Le \\"Bar\\""];out tags 1;' +
+        'is_in(43.580000,1.450000)->.a;area.a["boundary"="administrative"]["admin_level"="8"];out tags 1;',
+    );
+  });
+
+  it('looks the place up by its OSM element when its id is known', () => {
+    expect(buildDetailsQuery({ element: { type: 'way', id: 42 } }, 43.58, 1.45)).toMatch(
+      /^\[out:json\]\[timeout:25\];way\(42\);out tags 1;is_in/,
     );
   });
 
@@ -69,14 +81,22 @@ describe('OSM card details', () => {
       openingHours: ['Mo-Sa 12:00-23:00'],
       phone: '+33 1 02',
       website: 'https://comptoir.fr',
-      description: 'french, wine',
+      frenchName: undefined,
+      socialLinks: [],
+      cuisines: ['french', 'wine'],
+      products: [],
+      features: [],
     });
     expect(tagsToDetails({ name: 'X' })).toEqual({
       address: undefined,
       openingHours: undefined,
       phone: undefined,
       website: undefined,
-      description: undefined,
+      frenchName: undefined,
+      socialLinks: [],
+      cuisines: [],
+      products: [],
+      features: [],
     });
   });
 
@@ -107,7 +127,7 @@ describe('OSM card details', () => {
   it('tries the mirror when the main instance is overloaded or timed out on the server', async () => {
     fetchMock
       .mockResolvedValueOnce(jsonResponse(502, {}))
-      .mockResolvedValueOnce(
+      .mockResolvedValue(
         jsonResponse(200, { elements: [], remark: 'runtime error: Query timed out' }),
       );
 
@@ -129,7 +149,9 @@ describe('OSM card details', () => {
     expect(fetchMock).toHaveBeenCalledTimes(OVERPASS_API_URLS.length);
 
     clearOsmPlacesCache();
-    fetchMock.mockResolvedValue(jsonResponse(200, { elements: [{ tags: TAGS }] }));
+    fetchMock.mockResolvedValue(
+      jsonResponse(200, { elements: [{ type: 'node', id: 1, tags: TAGS }] }),
+    );
     await expect(fetchOsmPlaceDetails('osm-tile/4', 'X', 1, 2)).resolves.not.toBeNull();
   });
 
@@ -142,7 +164,7 @@ describe('OSM card details', () => {
             init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
           }),
       )
-      .mockResolvedValueOnce(jsonResponse(200, { elements: [{ tags: TAGS }] }));
+      .mockResolvedValueOnce(jsonResponse(200, { elements: [{ type: 'way', id: 6, tags: TAGS }] }));
 
     const result = fetchOsmPlaceDetails('osm-tile/6', 'Le Comptoir', 1, 2);
     await jest.advanceTimersByTimeAsync(OVERPASS_CLIENT_TIMEOUT_MS);

@@ -1,3 +1,4 @@
+import { TILE_PLACE_ID_PREFIX } from '../constants';
 import { categoryOfOsmValue } from '../services/osmPlacesService';
 import { PlaceItem, UNKNOWN_PLACE_ADDRESS } from '../types/carte';
 
@@ -32,8 +33,7 @@ export const MAX_TILE_POIS = 300;
 export const TILE_POIS_AHEAD_RATIO = 0.5;
 /** Safety limit of the places read from the visible tiles (most important first). */
 export const MAX_TILE_POIS_READ = 3000;
-/** Id prefix of the places read from the tiles. */
-export const TILE_PLACE_ID_PREFIX = 'osm-tile/';
+export { TILE_PLACE_ID_PREFIX };
 /** Message sent by the web map frame with the places of the visible tiles. */
 export const LEAFLET_POIS_MESSAGE = 'TILE_POIS';
 

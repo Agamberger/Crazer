@@ -106,6 +106,21 @@ Pour revenir au projet distant : `npm run env:remote` puis relancer Expo avec `-
 - Règles : 10 photos / utilisateur / 24 h, 20 photos visibles / lieu, photo masquée au 3e signalement ; horaires confirmés à 2 « Oui » majoritaires, rejetés à 2 « Non » majoritaires.
 - **Jamais de contenu copié depuis Google** dans ces tables. Détails : `src/features/place-contributions/README.md`.
 
+### 2 quater. 🗺️ Données OpenStreetMap — stockage séparé (ODbL)
+- **Licence** : les données OSM sont sous **ODbL**. On peut les stocker et les afficher, à condition de créditer « © OpenStreetMap contributors » (lien vers https://www.openstreetmap.org/copyright) et de partager à l'identique toute base **dérivée** des données OSM.
+- **Choix** : les tags OSM vivent dans une table dédiée, **`osm_place_details`** (migration `20261205155932_osm_place_details`), sans clé étrangère vers les tables Crazer. Elle forme une base OSM distincte, que l'on peut partager sous ODbL au besoin, sans que les contributions Crazer (`places`, `place_photos`, `place_hours_proposals`, `place_reviews`) ne deviennent une base dérivée soumise au partage à l'identique. Ne jamais recopier ces tags dans les tables Crazer (ni l'inverse).
+- **Contenu** : seulement les tags affichés (liste `osm_place_detail_tag_keys()`, identique à `USEFUL_OSM_TAG_KEYS` côté app) ; ni SIRET, ni opérateur, ni dates de vérification.
+- **Cache partagé** : l'app lit d'abord la table, n'appelle Overpass que si la ligne manque ou a plus de 30 jours, puis l'enregistre via la RPC `upsert_osm_place_details` (utilisateur connecté, clés et valeurs validées, pas de réécriture d'une ligne de moins d'une heure). Cela réduit la charge sur les instances Overpass publiques.
+- **Limite connue** : l'écriture vient des clients ; un utilisateur malveillant pourrait enregistrer des tags faux (bornés aux clés autorisées) pour un élément, visibles jusqu'au rafraîchissement suivant (30 jours). Pour l'éviter, déplacer l'appel Overpass dans une Edge Function qui écrit seule.
+- **Affichage** : toute fiche d'un lieu OSM montre « Données © OpenStreetMap contributors · via Overpass » (`OsmAttribution`).
+
+
+### 2 quinquies. 🔗 Lien lieu ↔ place ID Google (`place_google_links`)
+
+- **Pourquoi** : la fiche unique complète un lieu Crazer / OSM avec les données Google en direct. La première fois, l'app cherche le lieu chez Google (par son nom, autour de sa position) et vérifie que c'est bien lui (même nom, à moins de 100 m). Le résultat est mémorisé pour tous dans `place_google_links` (migration `20261212172218_place_google_links`), pour ne pas refaire la recherche.
+- **Règle Google** : seul le **place ID** peut être stocké sans limite (à revérifier après 12 mois). La table ne contient donc ni nom, ni adresse, ni position Google. Un lieu inconnu de Google est noté `no_match` (réessayé après 30 jours). Aucune clé étrangère vers `osm_place_details` : les données OSM restent à part.
+- **Accès** : lecture pour tout utilisateur connecté ; écriture uniquement par la RPC `link_google_place` (références validées, ID Google validé, pas de réécriture d'une ligne vérifiée il y a moins d'une heure). Tests : `supabase/tests/database/place_google_links.test.sql`.
+
 ### 3. 🏷️ Synchronisation des Types TypeScript
 - Le fichier `src/shared/types/database.types.ts` est la source de vérité pour le typage du client Supabase (`supabase.from('outings')`).
 - À chaque ajout de table, colonne ou enum dans Supabase, vous **devez** exécuter :

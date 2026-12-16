@@ -7,6 +7,7 @@ import { useSwipeUp } from '../hooks/useSwipeUp';
 import { PlaceItem } from '../types/carte';
 import { capturePointerOutsideButtons } from '../utils/pointerCapture';
 import { PlaceOpenBadge } from './PlaceDetailHeader';
+import { PlacePeekExtras } from './PlacePeekExtras';
 
 export interface PlacePeekCardProps {
   place: PlaceItem;
@@ -18,8 +19,10 @@ export interface PlacePeekCardProps {
 
 /**
  * Small card of the selected place over the map: its title and short info. Dragged up, it grows
- * taller in place (its bottom stays put); swiping it up or tapping it opens the full-screen sheet. A Google place shows no Google content here (Google Maps Platform EEA
- * terms): only its full-screen `GooglePlaceSheet`, away from the map, does.
+ * taller in place (its bottom stays put); swiping it up or tapping it opens the full-screen
+ * sheet. It shows Crazer and OpenStreetMap data only (address, photo, hours): Google content
+ * may not be shown over the map (Google Maps Platform EEA terms), only the full-screen
+ * `PlaceDetailsSheet` shows it.
  */
 export const PlacePeekCard: React.FC<PlacePeekCardProps> = ({ place, onOpen, onClose }) => {
   const styles = useStyles();
@@ -40,7 +43,7 @@ export const PlacePeekCard: React.FC<PlacePeekCardProps> = ({ place, onOpen, onC
       </View>
       <View style={styles.row}>
         <View style={styles.texts}>
-          {place.googlePlaceId ? <GooglePlacePeek /> : <PlacePeekInfo place={place} />}
+          <PlacePeekInfo place={place} />
         </View>
         <IconButton
           icon="close"
@@ -55,15 +58,6 @@ export const PlacePeekCard: React.FC<PlacePeekCardProps> = ({ place, onOpen, onC
     </Animated.View>
   );
 };
-
-const GooglePlacePeek: React.FC = () => (
-  <>
-    <AppText weight="semibold">📍 Lieu choisi</AppText>
-    <AppText variant="caption" color="secondary">
-      Photos, horaires et avis sur sa fiche.
-    </AppText>
-  </>
-);
 
 const PlacePeekInfo: React.FC<{ place: PlaceItem }> = ({ place }) => {
   const styles = useStyles();
@@ -88,6 +82,7 @@ const PlacePeekInfo: React.FC<{ place: PlaceItem }> = ({ place }) => {
           ⭐ {place.rating.toFixed(1)} ({place.reviewsCount} avis)
         </AppText>
       ) : null}
+      <PlacePeekExtras place={place} />
     </>
   );
 };

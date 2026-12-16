@@ -2,8 +2,8 @@ import {
   buildPlacePhotoUrl,
   GOOGLE_PLACES_API_URL,
   PLACE_FIELD_MASKS,
-  requestAutocomplete,
   requestPlace,
+  requestTextSearchIds,
 } from '../services/googlePlaces/googlePlacesClient';
 import { GooglePlacesError } from '../services/googlePlaces';
 
@@ -35,64 +35,6 @@ describe('googlePlacesClient', () => {
 
   afterEach(() => {
     global.fetch = originalFetch;
-  });
-
-  describe('requestAutocomplete', () => {
-    it('posts the input, France restriction and session token with the key header', async () => {
-      fetchMock.mockResolvedValue(
-        jsonResponse(200, {
-          suggestions: [
-            {
-              placePrediction: {
-                placeId: 'ChIJ1',
-                text: { text: 'Tour Eiffel, Paris' },
-                structuredFormat: {
-                  mainText: { text: 'Tour Eiffel' },
-                  secondaryText: { text: 'Paris' },
-                },
-                types: ['tourist_attraction'],
-              },
-            },
-            { queryPrediction: { text: { text: 'tour' } } },
-          ],
-        }),
-      );
-
-      const predictions = await requestAutocomplete('Tour', 'tok-1');
-
-      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe(`${GOOGLE_PLACES_API_URL}/places:autocomplete`);
-      expect(init.method).toBe('POST');
-      expect(init.headers).toEqual(expect.objectContaining({ 'X-Goog-Api-Key': 'test_key' }));
-      expect(JSON.parse(String(init.body))).toEqual({
-        input: 'Tour',
-        includedRegionCodes: ['fr'],
-        languageCode: 'fr',
-        sessionToken: 'tok-1',
-      });
-      expect(predictions).toEqual([
-        {
-          placeId: 'ChIJ1',
-          description: 'Tour Eiffel, Paris',
-          mainText: 'Tour Eiffel',
-          secondaryText: 'Paris',
-          types: ['tourist_attraction'],
-        },
-      ]);
-    });
-
-    it('omits the session token when there is none', async () => {
-      fetchMock.mockResolvedValue(jsonResponse(200, {}));
-      await expect(requestAutocomplete('Café')).resolves.toEqual([]);
-      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-      expect(JSON.parse(String(init.body))).not.toHaveProperty('sessionToken');
-    });
-
-    it('fails with missing_key and sends nothing when no key is configured', async () => {
-      process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY = '';
-      await expect(requestAutocomplete('Café')).rejects.toMatchObject({ kind: 'missing_key' });
-      expect(fetchMock).not.toHaveBeenCalled();
-    });
   });
 
   describe('requestPlace', () => {
@@ -140,10 +82,8 @@ describe('googlePlacesClient', () => {
         }),
       );
 
-      const place = await requestPlace('ChIJ1', 'details', 'tok-9');
+      const place = await requestPlace('ChIJ1', 'details');
 
-      const [url] = fetchMock.mock.calls[0] as [string];
-      expect(url).toContain('sessionToken=tok-9');
       expect(place).toMatchObject({
         tier: 'details',
         rating: 4.5,
@@ -213,6 +153,53 @@ describe('googlePlacesClient', () => {
     it('returns null without a key', () => {
       process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY = '';
       expect(buildPlacePhotoUrl('places/ChIJ1/photos/A')).toBeNull();
+    });
+  });
+});
+
+describe('Text Search of place IDs', () => {
+  const originalFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = originalFetch;
+    delete process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY;
+  });
+
+  it('asks for place IDs only, biased around the position, and returns them', async () => {
+    process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY = 'key';
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: jest
+        .fn()
+        .mockResolvedValue({ places: [{ id: 'ChIJone' }, { nope: 1 }, { id: 'ChIJtwo' }] }),
+    });
+    global.fetch = fetchMock;
+
+    await expect(requestTextSearchIds('Le Bar', 43.6, 1.44)).resolves.toEqual([
+      'ChIJone',
+      'ChIJtwo',
+    ]);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://places.googleapis.com/v1/places:searchText');
+    expect((init.headers as Record<string, string>)['X-Goog-FieldMask']).toBe('places.id');
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      textQuery: 'Le Bar',
+      locationBias: { circle: { center: { latitude: 43.6, longitude: 1.44 }, radius: 150 } },
+    });
+  });
+
+  it('returns nothing when Google found nothing, and refuses an empty name or a missing key', async () => {
+    process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY = 'key';
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue({ ok: true, status: 200, json: jest.fn().mockResolvedValue({}) });
+    await expect(requestTextSearchIds('Le Bar', 1, 2)).resolves.toEqual([]);
+    await expect(requestTextSearchIds('  ', 1, 2)).rejects.toMatchObject({
+      kind: 'invalid_request',
+    });
+    delete process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY;
+    await expect(requestTextSearchIds('Le Bar', 1, 2)).rejects.toMatchObject({
+      kind: 'missing_key',
     });
   });
 });
