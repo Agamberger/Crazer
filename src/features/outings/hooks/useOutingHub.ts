@@ -25,6 +25,8 @@ export interface UseOutingHubResult {
   error: string | null;
   /** Renames the outing (organizer); resolves with `true` on success. */
   rename: (title: string) => Promise<boolean>;
+  /** Saves the description of the outing (organizer; `null` clears it); resolves with `true` on success. */
+  saveDescription: (description: string | null) => Promise<boolean>;
 }
 
 /**
@@ -94,6 +96,16 @@ export const useOutingHub = (outingId: string): UseOutingHubResult => {
     [outing, updateOuting],
   );
 
+  const saveDescription = useCallback(
+    async (description: string | null) => {
+      if (!outing) return false;
+      const updated = await updateOuting(outing.id, { description });
+      if (!updated) toast.error('Impossible d’enregistrer la description.', { title: 'Erreur' });
+      return updated !== null;
+    },
+    [outing, updateOuting],
+  );
+
   return {
     outing,
     userId: user?.id ?? null,
@@ -107,5 +119,6 @@ export const useOutingHub = (outingId: string): UseOutingHubResult => {
     isLoading: isLoading && !scheduling,
     error,
     rename,
+    saveDescription,
   };
 };
