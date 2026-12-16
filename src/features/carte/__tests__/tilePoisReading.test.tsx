@@ -232,10 +232,60 @@ describe('useOsmPlaceDetails', () => {
     expect(result.current).toBe('ready');
   });
 
-  it('does nothing for a place that already has its details or is not a tile place', () => {
+  it('completes a saved OSM place (its row only keeps name and position) by name and position', async () => {
+    const savedOsmPlace: PlaceItem = { ...tilePlace, id: 'uuid-1', source: 'osm' };
+    useMapStore.setState({ places: [savedOsmPlace] });
+    fetchDetails.mockResolvedValue({
+      address: '12 Rue X, 75001 Paris',
+      phone: '+33 1 02',
+      socialLinks: [],
+      cuisines: [],
+      products: [],
+      features: [],
+    });
+
+    const { result } = renderHook(() => useOsmPlaceDetails(savedOsmPlace));
+
+    await waitFor(() => expect(result.current).toBe('ready'));
+    expect(fetchDetails).toHaveBeenCalledWith('uuid-1', 'Le Comptoir', 48.86, 2.35);
+    expect(useMapStore.getState().places[0]).toMatchObject({
+      id: 'uuid-1',
+      address: '12 Rue X, 75001 Paris',
+      phone: '+33 1 02',
+    });
+  });
+
+  it('looks a saved OSM place up by its OSM element, not by its name', async () => {
+    const savedOsmPlace: PlaceItem = {
+      ...tilePlace,
+      id: 'uuid-1',
+      source: 'osm',
+      osmTileId: 'osm-tile/18567387531',
+    };
+    useMapStore.setState({ places: [savedOsmPlace] });
+    fetchDetails.mockResolvedValue({
+      address: '12 Rue X, 75001 Paris',
+      socialLinks: [],
+      cuisines: [],
+      products: [],
+      features: [],
+    });
+
+    const { result } = renderHook(() => useOsmPlaceDetails(savedOsmPlace));
+
+    await waitFor(() => expect(result.current).toBe('ready'));
+    expect(fetchDetails).toHaveBeenCalledWith('osm-tile/18567387531', 'Le Comptoir', 48.86, 2.35);
+    expect(useMapStore.getState().places[0]).toMatchObject({
+      id: 'uuid-1',
+      address: '12 Rue X, 75001 Paris',
+    });
+  });
+
+  it('does nothing for a place that already has its details or is not an OSM place', () => {
     const osmDetails = { socialLinks: [], cuisines: [], products: [], features: [] };
     renderHook(() => useOsmPlaceDetails({ ...tilePlace, address: '12 Rue X', osmDetails }));
     renderHook(() => useOsmPlaceDetails({ ...tilePlace, id: 'uuid-1' }));
+    renderHook(() => useOsmPlaceDetails({ ...tilePlace, id: 'uuid-2', source: 'custom' }));
     renderHook(() => useOsmPlaceDetails(null));
     expect(fetchDetails).not.toHaveBeenCalled();
   });

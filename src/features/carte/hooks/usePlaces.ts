@@ -80,7 +80,9 @@ export interface UsePlacesReturn {
 /**
  * The selected place with the data just loaded for it: fresh database fields, and the Google
  * link it may have been given by the search. A tile place keeps its OpenStreetMap details,
- * which the tiles never carry.
+ * which the tiles never carry; so does a saved OSM place, whose row only holds its name,
+ * position and OSM id. The OSM details applied to the selected copy are more recent than any
+ * data an older row still stores, so they win over the loaded fields.
  *
  * @param selected - selected place, as shown on the map
  * @param loaded - the same place, as just loaded from the database or the tiles
@@ -88,10 +90,19 @@ export interface UsePlacesReturn {
  */
 function refreshSelectedPlace(selected: PlaceItem, loaded: PlaceItem): PlaceItem {
   if (loaded.id.startsWith(TILE_PLACE_ID_PREFIX)) return selected;
-  return {
+  const refreshed: PlaceItem = {
     ...loaded,
     googlePlaceId: loaded.googlePlaceId ?? selected.googlePlaceId,
     googleMapsUri: loaded.googleMapsUri ?? selected.googleMapsUri,
+  };
+  if (loaded.source !== 'osm' || !selected.osmDetails) return refreshed;
+  return {
+    ...refreshed,
+    address: selected.address,
+    openingHours: selected.openingHours,
+    phone: selected.phone,
+    website: selected.website,
+    osmDetails: selected.osmDetails,
   };
 }
 

@@ -6,6 +6,7 @@ import { useMapStore } from '../store/useMapStore';
 import { PlaceItem, placeToPlaceItem } from '../types/carte';
 import { PlaceSearchHit, SearchBias } from '../types/placeSearch';
 import { mergeSearchHits, searchLoadedPlaces } from '../utils/mergeSearchHits';
+import { roundSearchBias, SEARCH_BIAS_DECIMALS } from '../utils/searchBias';
 
 const SEARCH_DEBOUNCE_MS = 300;
 const MIN_QUERY_LENGTH = 2;
@@ -18,7 +19,7 @@ const toUserMessage = (error: unknown): string =>
   error instanceof PlaceSearchError ? error.userMessage : SEARCH_ERROR_MESSAGE;
 
 const cacheKeyOf = (query: string, bias: SearchBias): string =>
-  `${query.trim().toLowerCase()}@${bias.latitude.toFixed(1)},${bias.longitude.toFixed(1)}`;
+  `${query.trim().toLowerCase()}@${bias.latitude.toFixed(SEARCH_BIAS_DECIMALS)},${bias.longitude.toFixed(SEARCH_BIAS_DECIMALS)}`;
 
 /**
  * Search of the map search bar, bound to `useMapStore.searchQuery`: the places already on the
@@ -62,7 +63,7 @@ export function usePlaceSearch(
     if (!isFocused) return undefined;
 
     const { centerRegion } = useMapStore.getState();
-    const bias = { latitude: centerRegion.latitude, longitude: centerRegion.longitude };
+    const bias = roundSearchBias(centerRegion);
     const cacheKey = cacheKeyOf(searchQuery, bias);
     const cached = cacheRef.current.get(cacheKey);
     if (cached) {

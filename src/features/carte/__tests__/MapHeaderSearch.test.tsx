@@ -226,4 +226,48 @@ describe('MapHeaderSearch', () => {
       expect.any(AbortSignal),
     );
   });
+  test('searches around the map centre rounded to 2 decimals, and reuses the answer within the same area', async () => {
+    providerSearch.mockResolvedValue([vieilledentHit]);
+    useMapStore.setState({
+      centerRegion: { latitude: 43.604652, longitude: 1.444209, zoomLevel: 12 },
+    });
+    const { getByPlaceholderText, findByText } = render(<MapHeaderSearch />);
+    const input = getByPlaceholderText(PLACEHOLDER);
+
+    fireEvent.changeText(input, 'vieilledent');
+    await findByText('Brasserie Vieilledent');
+
+    expect(providerSearch).toHaveBeenLastCalledWith(
+      'vieilledent',
+      { latitude: 43.6, longitude: 1.44 },
+      expect.any(AbortSignal),
+    );
+    expect(mockSearchPlaces).toHaveBeenLastCalledWith(
+      expect.objectContaining({ lat: 43.6, lng: 1.44 }),
+    );
+
+    act(() => {
+      useMapStore.setState({
+        centerRegion: { latitude: 43.601, longitude: 1.4449, zoomLevel: 12 },
+      });
+    });
+    fireEvent.changeText(input, '');
+    fireEvent.changeText(input, 'vieilledent');
+    await findByText('Brasserie Vieilledent');
+    expect(providerSearch).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      useMapStore.setState({
+        centerRegion: { latitude: 43.62, longitude: 1.4449, zoomLevel: 12 },
+      });
+    });
+    fireEvent.changeText(input, '');
+    fireEvent.changeText(input, 'vieilledent');
+    await waitFor(() => expect(providerSearch).toHaveBeenCalledTimes(2));
+    expect(providerSearch).toHaveBeenLastCalledWith(
+      'vieilledent',
+      { latitude: 43.62, longitude: 1.44 },
+      expect.any(AbortSignal),
+    );
+  });
 });

@@ -71,6 +71,7 @@ const mockPlaceResult = {
   images: [],
   tags: [],
   source: 'custom' as const,
+  source_id: null,
   distance_m: 300,
 };
 
@@ -341,6 +342,58 @@ describe('usePlaces', () => {
     const shown = mockSetPlaces.mock.calls[mockSetPlaces.mock.calls.length - 1][0] as PlaceItem[];
     expect(shown).toHaveLength(1);
     expect(shown[0]).toMatchObject({ id: 'place-1', googlePlaceId: 'ChIJ_flore' });
+    mockStoreState.places = [];
+    mockStoreState.selectedPlaceId = null;
+  });
+
+  test('loadVisibleArea — garde les détails OSM d’un lieu OSM enregistré sélectionné', async () => {
+    const osmDetails = {
+      address: '172 Bd Saint-Germain, Paris',
+      phone: '+33 1 02',
+      socialLinks: [],
+      cuisines: [],
+      products: [],
+      features: [],
+    };
+    const selected: PlaceItem = {
+      id: 'place-1',
+      source: 'osm',
+      title: 'Café de Flore',
+      category: 'resto',
+      latitude: 48.854,
+      longitude: 2.332,
+      address: '172 Bd Saint-Germain, Paris',
+      phone: '+33 1 02',
+      rating: 0,
+      reviewsCount: 0,
+      osmDetails,
+    };
+    mockStoreState.places = [selected];
+    mockStoreState.selectedPlaceId = 'place-1';
+    mockFetchNearby.mockResolvedValueOnce([
+      { ...mockPlaceResult, source: 'osm' as const, address: null, city: null },
+    ]);
+    const { result } = renderHook(() => usePlaces());
+
+    act(() => {
+      result.current.loadVisibleArea({
+        latitude: 48.85,
+        longitude: 2.33,
+        zoomLevel: 15,
+        radiusM: 2_000,
+      });
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(400);
+    });
+
+    const shown = mockSetPlaces.mock.calls[mockSetPlaces.mock.calls.length - 1][0] as PlaceItem[];
+    expect(shown[0]).toMatchObject({
+      id: 'place-1',
+      address: '172 Bd Saint-Germain, Paris',
+      phone: '+33 1 02',
+      osmDetails,
+    });
     mockStoreState.places = [];
     mockStoreState.selectedPlaceId = null;
   });
