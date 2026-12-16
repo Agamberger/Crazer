@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { resetUserScopedStores } from '@/shared/store/sessionReset';
+import { resetUserScopedStores, runBeforeLogout } from '@/shared/store/sessionReset';
 import { authService } from '../services/authService';
 import { AUTH_EVENTS, AuthStore, SignInCredentials, SignUpCredentials } from '../types';
 
@@ -37,6 +37,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   logout: async () => {
     set({ isLoading: true, error: null });
     try {
+      await runBeforeLogout();
       await authService.signOut();
       resetUserScopedStores();
       set({ user: null, session: null, isLoading: false, error: null });

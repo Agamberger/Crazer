@@ -34,6 +34,32 @@ export type Database = {
   }
   public: {
     Tables: {
+      favorite_places: {
+        Row: {
+          created_at: string
+          place_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          place_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          place_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "favorite_places_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       friendships: {
         Row: {
           created_at: string
@@ -69,6 +95,76 @@ export type Database = {
           },
           {
             foreignKeyName: "friendships_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notification_preferences: {
+        Row: {
+          friends: boolean
+          outing_invites: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          friends?: boolean
+          outing_invites?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          friends?: boolean
+          outing_invites?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_preferences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          body: string
+          created_at: string
+          data: Json
+          id: string
+          sent_at: string | null
+          title: string
+          type: string
+          user_id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          data?: Json
+          id?: string
+          sent_at?: string | null
+          title: string
+          type: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          data?: Json
+          id?: string
+          sent_at?: string | null
+          title?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -884,6 +980,44 @@ export type Database = {
         }
         Relationships: []
       }
+      push_tokens: {
+        Row: {
+          created_at: string
+          device_name: string | null
+          id: string
+          platform: string
+          token: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          device_name?: string | null
+          id?: string
+          platform: string
+          token: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          device_name?: string | null
+          id?: string
+          platform?: string
+          token?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_tokens_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       spatial_ref_sys: {
         Row: {
           auth_name: string | null
@@ -1128,6 +1262,7 @@ export type Database = {
       }
       delete_place_photo: { Args: { p_photo_id: string }; Returns: undefined }
       disablelongtransactions: { Args: never; Returns: string }
+      display_name_of: { Args: { p_user_id: string }; Returns: string }
       draw_outing_activity: {
         Args: { p_day?: string; p_outing_id: string }
         Returns: string
@@ -1163,6 +1298,16 @@ export type Database = {
         | { Args: { schema_name: string; table_name: string }; Returns: string }
         | { Args: { table_name: string }; Returns: string }
       enablelongtransactions: { Args: never; Returns: string }
+      enqueue_notification: {
+        Args: {
+          p_body: string
+          p_data?: Json
+          p_title: string
+          p_type: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
       ensure_google_place: {
         Args: { p_google_place_id: string }
         Returns: string
@@ -1266,6 +1411,34 @@ export type Database = {
         Returns: boolean
       }
       geomfromewkt: { Args: { "": string }; Returns: unknown }
+      get_favorite_places: {
+        Args: never
+        Returns: {
+          address: string
+          category: Database["public"]["Enums"]["place_category"]
+          city: string
+          country_code: string
+          description: string
+          favorited_at: string
+          id: string
+          images: string[]
+          latitude: number
+          longitude: number
+          name: string
+          opening_hours: string
+          phone: string
+          postcode: string
+          price_range: string
+          rating: number
+          reviews_count: number
+          source: Database["public"]["Enums"]["place_source"]
+          source_id: string
+          source_url: string
+          street: string
+          tags: string[]
+          website: string
+        }[]
+      }
       get_place_contribution_summaries: {
         Args: { p_place_ids: string[] }
         Returns: {
@@ -1393,6 +1566,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      register_push_token: {
+        Args: { p_device_name?: string; p_platform: string; p_token: string }
+        Returns: undefined
       }
       reopen_outing_activities: {
         Args: { p_day?: string; p_outing_id: string }
