@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { renderHook } from '@testing-library/react-native';
 import { useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
@@ -57,5 +58,25 @@ describe('useNotificationNavigation', () => {
   it('does nothing without a notification response', () => {
     renderHook(() => useNotificationNavigation(true));
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  describe('on the web', () => {
+    const originalOS = Platform.OS;
+    beforeEach(() => {
+      Platform.OS = 'web';
+      // expo-notifications throws UnavailabilityError for this hook on the web.
+      (Notifications.useLastNotificationResponse as jest.Mock).mockImplementation(() => {
+        throw new Error('ExpoNotifications.getLastNotificationResponse is not available on web');
+      });
+    });
+    afterEach(() => {
+      Platform.OS = originalOS;
+    });
+
+    it('does not read the last notification response (not available on the web)', () => {
+      expect(() => renderHook(() => useNotificationNavigation(true))).not.toThrow();
+      expect(Notifications.useLastNotificationResponse).not.toHaveBeenCalled();
+      expect(router.push).not.toHaveBeenCalled();
+    });
   });
 });

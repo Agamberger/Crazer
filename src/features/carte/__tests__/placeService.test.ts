@@ -574,6 +574,44 @@ describe('placeService.upsertPlace — rapprochement et validation', () => {
     expect(insert).not.toHaveBeenCalled();
   });
 
+  test('returns the row of a custom address another user saved first when the insert hits the unique key', async () => {
+    // The name search misses the first row, so the insert is tried and refused (23505).
+    mockRpc.mockResolvedValue({ data: [], error: null });
+    const maybeSingle = jest.fn().mockResolvedValue({ data: { id: 'first-uuid' }, error: null });
+    mockFrom.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        eq: jest.fn().mockReturnValue({ eq: jest.fn().mockReturnValue({ maybeSingle }) }),
+      }),
+      insert: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          single: jest.fn().mockResolvedValue({
+            data: null,
+            error: { code: '23505', message: 'duplicate key value' },
+          }),
+        }),
+      }),
+    });
+
+    await expect(
+      upsertPlace({ ...baseDto, name: '12 Rue de la Paix', source_id: 'address-node/42' }),
+    ).resolves.toBe('first-uuid');
+  });
+
+  test('a unique violation of a custom place without source id is still an error', async () => {
+    mockRpc.mockResolvedValue({ data: [], error: null });
+    mockFrom.mockReturnValue({
+      insert: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          single: jest.fn().mockResolvedValue({
+            data: null,
+            error: { code: '23505', message: 'duplicate key value' },
+          }),
+        }),
+      }),
+    });
+    await expect(upsertPlace(baseDto)).rejects.toThrow('duplicate key value');
+  });
+
   test('refuse d’enregistrer le contenu d’un lieu Google', async () => {
     const { insert } = buildPlacesTable({});
     await expect(

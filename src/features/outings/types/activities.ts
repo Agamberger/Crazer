@@ -9,6 +9,9 @@ export interface ActivityPlace {
   name: string | null;
   address: string | null;
   googlePlaceId: string | null;
+  /** Position of the place; `null` for a Google place (its position is fetched live). */
+  latitude: number | null;
+  longitude: number | null;
 }
 
 /** An activity of the outing's pool: proposed by an attendee, voted on, placed in the programme. */

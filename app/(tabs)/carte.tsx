@@ -50,7 +50,8 @@ export default function CarteScreen() {
     isInitialized.current = true;
 
     const initMapData = async () => {
-      const coords = await requestLocation();
+      // A place already selected (« Voir sur la carte » of an activity) keeps the map centred on it.
+      const coords = await requestLocation({ recenter: !useMapStore.getState().selectedPlaceId });
       if (coords) {
         await loadNearby(coords.latitude, coords.longitude);
       } else {

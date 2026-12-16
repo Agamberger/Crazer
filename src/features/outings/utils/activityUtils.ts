@@ -7,6 +7,8 @@ export const VOTE_POINTS: Record<ActivityVote, number> = { accepted: 2, maybe: 1
 /** Maximum lengths enforced by the database. */
 export const ACTIVITY_TITLE_MAX_LENGTH = 120;
 export const ACTIVITY_NOTE_MAX_LENGTH = 300;
+/** Longest text accepted when searching a place or an address (the text itself is not stored). */
+export const ACTIVITY_LOCATION_MAX_LENGTH = 120;
 
 /** Score, voters and current user's vote of one activity. */
 export const computeActivityResult = (

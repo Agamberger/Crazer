@@ -16,6 +16,11 @@ jest.setTimeout(20000);
 
 jest.mock('@/shared/lib/supabase', () => ({ supabase: {} }));
 
+const mockShowPlaceOnMap = jest.fn();
+jest.mock('../hooks/useShowPlaceOnMap', () => ({
+  useShowPlaceOnMap: () => mockShowPlaceOnMap,
+}));
+
 let mockUserId = 'alice';
 jest.mock('@/features/auth', () => ({
   useAuth: () => ({ user: { id: mockUserId } }),
@@ -256,5 +261,49 @@ describe('WhatPanel', () => {
     fireEvent.press(getByTestId('btn-what-planning'));
     expect(onClose).toHaveBeenCalled();
     expect(onOpenPlanning).toHaveBeenCalled();
+  });
+
+  describe('« Voir sur la carte »', () => {
+    const PLACE = {
+      id: 'p1',
+      name: 'Strike',
+      address: '1 rue X',
+      googlePlaceId: null,
+      latitude: 48.85,
+      longitude: 2.35,
+    };
+    beforeEach(() => {
+      votes.fetchActivities.mockResolvedValue([
+        {
+          id: 'a1',
+          outingId: 'o1',
+          title: 'Bowling',
+          note: null,
+          proposedBy: 'bob',
+          place: PLACE,
+          createdAt: '2026-11-01T10:00:00Z',
+        },
+      ]);
+    });
+
+    it('closes the panel once the place is shown on the map', async () => {
+      mockShowPlaceOnMap.mockResolvedValue(true);
+      const { findByTestId } = renderPanel();
+      await act(async () => {
+        fireEvent.press(await findByTestId('btn-show-on-map-a1'));
+      });
+      expect(mockShowPlaceOnMap).toHaveBeenCalledWith(PLACE);
+      expect(onClose).toHaveBeenCalled();
+    });
+
+    it('keeps the panel open when the place cannot be shown', async () => {
+      mockShowPlaceOnMap.mockResolvedValue(false);
+      const { findByTestId } = renderPanel();
+      await act(async () => {
+        fireEvent.press(await findByTestId('btn-show-on-map-a1'));
+      });
+      expect(mockShowPlaceOnMap).toHaveBeenCalledWith(PLACE);
+      expect(onClose).not.toHaveBeenCalled();
+    });
   });
 });

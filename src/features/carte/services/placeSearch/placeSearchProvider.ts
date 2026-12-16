@@ -1,4 +1,4 @@
-import { PlaceSearchHit, SearchBias } from '../../types/placeSearch';
+import { LocationSuggestion, PlaceSearchHit, SearchBias } from '../../types/placeSearch';
 
 /** A source of OpenStreetMap places and areas for the search bar (a geocoder). */
 export interface PlaceSearchProvider {
@@ -14,6 +14,17 @@ export interface PlaceSearchProvider {
    * @throws PlaceSearchError when the provider cannot answer
    */
   search(query: string, bias: SearchBias, signal: AbortSignal): Promise<PlaceSearchHit[]>;
+  /**
+   * Looks places **and addresses** up (a house number, a street, a town…) for a form field that
+   * asks where something happens.
+   *
+   * @param query - text typed by the user
+   * @param bias - map centre: results close to it come first
+   * @param signal - aborts the request when the text changed
+   * @returns the suggestions, best first, without duplicates
+   * @throws PlaceSearchError when the provider cannot answer
+   */
+  suggest(query: string, bias: SearchBias, signal: AbortSignal): Promise<LocationSuggestion[]>;
 }
 
 /** The search provider failed (network, refusal, unexpected answer). */

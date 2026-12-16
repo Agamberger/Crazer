@@ -6,6 +6,7 @@ import { useMapStore } from '@/features/carte/store/useMapStore';
 import { spacing } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
 import { useProgrammePlacement } from '../../hooks/useProgrammePlacement';
+import { useShowPlaceOnMap } from '../../hooks/useShowPlaceOnMap';
 import { ProgrammeDragProvider } from './what/ProgrammeDragContext';
 import { ProgrammeDragScrollView } from './what/ProgrammeDragParts';
 import { WhatActivitiesSection } from './what/WhatActivitiesSection';
@@ -36,6 +37,7 @@ export const WhatPanel: React.FC<WhatPanelProps> = ({
 }) => {
   const router = useRouter();
   const placement = useProgrammePlacement(outing);
+  const showPlaceOnMap = useShowPlaceOnMap();
 
   /** A screen pushed under a modal stays hidden: close the panel first. */
   const leave = (navigate: () => void) => {
@@ -78,6 +80,12 @@ export const WhatPanel: React.FC<WhatPanelProps> = ({
               })
             }
             onPlace={(activityId) => void placement.placeAtEnd(activityId)}
+            onShowOnMap={(place) => {
+              // The panel only closes once the map opened: on a failure the user stays here.
+              void showPlaceOnMap(place).then((isShown) => {
+                if (isShown) onClose();
+              });
+            }}
           />
 
           <SectionHeader title="Programme" />

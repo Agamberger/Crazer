@@ -4,6 +4,7 @@ import {
   createPhotonProvider,
   DEFAULT_PHOTON_URL,
   parsePhotonResponse,
+  parsePhotonSuggestions,
 } from '../services/placeSearch/photonProvider';
 import { PlaceSearchProvider } from '../services/placeSearch/placeSearchProvider';
 
@@ -130,6 +131,100 @@ describe('parsePhotonResponse', () => {
   it('refuses an answer that is not a feature collection', () => {
     expect(() => parsePhotonResponse({ nope: true })).toThrow('[place-search]');
     expect(() => parsePhotonResponse(null)).toThrow('[place-search]');
+  });
+});
+
+const HOUSE = feature({
+  osm_type: 'N',
+  osm_id: 42,
+  osm_key: 'place',
+  osm_value: 'house',
+  housenumber: '12',
+  street: 'Rue de la Paix',
+  postcode: '75002',
+  city: 'Paris',
+  type: 'house',
+});
+
+describe('parsePhotonSuggestions', () => {
+  it('keeps a place Crazer shows with its map id, and turns an address into an « all » place', () => {
+    const [place, address] = parsePhotonSuggestions({ features: [VIEILLEDENT, HOUSE] });
+
+    expect(place).toEqual({
+      key: 'node/1856738753',
+      place: expect.objectContaining({
+        id: 'osm-tile/18567387531',
+        title: 'Brasserie Vieilledent',
+        category: 'resto',
+      }),
+    });
+    expect(address).toEqual({
+      key: 'node/42',
+      place: {
+        id: 'address-node/42',
+        title: '12 Rue de la Paix',
+        category: 'all',
+        latitude: 43.5751,
+        longitude: 1.4517,
+        address: '12 Rue de la Paix, 75002 Paris',
+        rating: 0,
+        reviewsCount: 0,
+      },
+    });
+  });
+
+  it('suggests towns and streets too, named or not', () => {
+    const [town] = parsePhotonSuggestions({ features: [TOULOUSE] });
+    expect(town.place).toMatchObject({ id: 'address-relation/35738', title: 'Toulouse' });
+    expect(town.place.address).toBe('Adresse non renseignée');
+  });
+
+  it('keeps an element once and drops what has no name nor street, no position or no valid id', () => {
+    const nameless = feature({ osm_type: 'N', osm_id: 7, osm_key: 'place', osm_value: 'house' });
+    expect(
+      parsePhotonSuggestions({
+        features: [
+          HOUSE,
+          { ...HOUSE },
+          nameless,
+          null,
+          feature(HOUSE.properties, [500, 43]),
+          feature({ ...HOUSE.properties, osm_id: -3 }),
+          feature({ ...HOUSE.properties, osm_type: 'X' }),
+        ],
+      }),
+    ).toHaveLength(1);
+  });
+
+  it('refuses an answer that is not a feature collection', () => {
+    expect(() => parsePhotonSuggestions({ nope: true })).toThrow('[place-search]');
+  });
+
+  it('is what the Photon provider suggests, with the same request as a search', async () => {
+    const originalFetch = global.fetch;
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      json: jest.fn().mockResolvedValue({ features: [HOUSE] }),
+    });
+    global.fetch = fetchMock;
+    try {
+      const suggestions = await createPhotonProvider('https://photon.example').suggest(
+        '12 rue de la paix',
+        BIAS,
+        new AbortController().signal,
+      );
+      expect(suggestions).toHaveLength(1);
+      const url = new URL((fetchMock.mock.calls[0] as [string])[0]);
+      expect(url.searchParams.get('q')).toBe('12 rue de la paix');
+      expect(url.searchParams.get('lat')).toBe('43.6');
+
+      global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503 });
+      await expect(
+        createPhotonProvider().suggest('x', BIAS, new AbortController().signal),
+      ).rejects.toMatchObject({ name: 'PlaceSearchError' });
+    } finally {
+      global.fetch = originalFetch;
+    }
   });
 });
 
