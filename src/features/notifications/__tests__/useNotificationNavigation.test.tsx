@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { renderHook } from '@testing-library/react-native';
 import { useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
@@ -57,5 +58,25 @@ describe('useNotificationNavigation', () => {
   it('does nothing without a notification response', () => {
     renderHook(() => useNotificationNavigation(true));
     expect(router.push).not.toHaveBeenCalled();
+  });
+});
+
+describe('useNotificationNavigation on web', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'ios' });
+  });
+
+  it('does not call the native-only notification response hook', () => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'web' });
+    (Notifications.useLastNotificationResponse as jest.Mock).mockImplementation(() => {
+      throw new Error('ExpoNotifications.getLastNotificationResponse is not available on web');
+    });
+
+    expect(() => renderHook(() => useNotificationNavigation(true))).not.toThrow();
+    expect(Notifications.useLastNotificationResponse).not.toHaveBeenCalled();
   });
 });
