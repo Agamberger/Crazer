@@ -12,9 +12,10 @@ import {
 } from '@/shared/components';
 import { spacing } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
+import { AddToCalendarButton, CalendarAssistant } from '@/features/device-calendar';
 import { useWhenPanel } from '../../hooks/useWhenPanel';
 import { DayRecap, OutingScheduling } from '../../types/scheduling';
-import { formatDayLabel } from '../../utils/availabilityUtils';
+import { formatDayLabel, outingEndDate } from '../../utils/availabilityUtils';
 import { formatOutingDate } from '../../utils/hubSummaryUtils';
 import { DayRecapRow } from '../scheduling/DayRecapRow';
 import { MySlotsEditor } from './MySlotsEditor';
@@ -85,6 +86,14 @@ export const WhenPanel: React.FC<WhenPanelProps> = (props) => {
                 testID="btn-when-clear-day"
               />
             ) : null}
+            <AddToCalendarButton
+              event={{
+                title: outing.title,
+                start: new Date(outing.start_date),
+                end: outingEndDate(new Date(outing.start_date), recaps),
+                notes: outing.description ?? undefined,
+              }}
+            />
           </View>
         ) : null}
 
@@ -114,6 +123,9 @@ export const WhenPanel: React.FC<WhenPanelProps> = (props) => {
             onChangeAvailable={panel.setAvailable}
             onChangeSlot={panel.setSlot}
           />
+        ) : null}
+        {panel.days.length > 0 && panel.canGiveSlots && !outing.start_date ? (
+          <CalendarAssistant days={panel.days} onApply={panel.applySlots} />
         ) : null}
         {panel.days.length > 0 && !panel.canGiveSlots ? (
           <InlineAlert tone="info" message="Réponds à l’invitation pour donner tes dispos." />

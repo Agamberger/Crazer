@@ -36,6 +36,11 @@ export interface UseWhenPanelResult {
   mySlots: Record<DayKey, TimeRange>;
   setAvailable: (day: DayKey, available: boolean) => void;
   setSlot: (day: DayKey, range: TimeRange) => void;
+  /**
+   * Replaces my slot of each given day (`null` = not available that day), e.g. with the free
+   * time found in the device calendar. Days that are not listed are left as they are.
+   */
+  applySlots: (slots: Record<DayKey, TimeRange | null>) => void;
   canSave: boolean;
   isSaving: boolean;
   save: () => Promise<void>;
@@ -135,6 +140,23 @@ export const useWhenPanel = ({
     setDraftSlots((current) => ({ ...current, [day]: range }));
   };
 
+  const applySlots = (suggested: Record<DayKey, TimeRange | null>) => {
+    isEdited.current = true;
+    setDraftSlots((current) => {
+      const next = { ...current };
+      for (const day of days) {
+        const slot = suggested[day];
+        if (slot) next[day] = slot;
+        else if (slot === null) delete next[day];
+      }
+      return next;
+    });
+    setFeedback({
+      tone: 'success',
+      message: 'Tes dispos suivent ton agenda. Pense à enregistrer.',
+    });
+  };
+
   const save = async () => {
     try {
       if (daysChanged) await saveDays(outing, draftDays);
@@ -168,6 +190,7 @@ export const useWhenPanel = ({
     mySlots: draftSlots,
     setAvailable,
     setSlot,
+    applySlots,
     canSave:
       scheduling !== null &&
       (daysChanged || slotsChanged) &&

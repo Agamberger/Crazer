@@ -44,6 +44,7 @@ Crazer/
 │   │   ├── finances/           # Gestion financière de groupe (Tricount)
 │   │   ├── journal/            # Journal d'aventure (souvenirs, photos, notes)
 │   │   ├── gamification/       # Badges, achievements & rewind annuel
+│   │   ├── device-calendar/    # Agenda de l'appareil (dispos, meilleur créneau, ajout d'une sortie)
 │   │   ├── notifications/      # Notifications push (jeton d'appareil, préférences, navigation au toucher)
 │   │   └── profil/             # Profil utilisateur, amis, centres d'intérêt
 │   ├── shared/                 # Éléments réutilisables transversaux

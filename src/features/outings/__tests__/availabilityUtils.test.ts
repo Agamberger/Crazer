@@ -11,11 +11,12 @@ import {
   intersectTimeRanges,
   memberSlotsByDay,
   normalizeTime,
+  outingEndDate,
   slotsToPayload,
   syncSlotsWithDays,
   toDayKey,
 } from '../utils/availabilityUtils';
-import { MemberAvailability, OutingMember } from '../types/scheduling';
+import { DayRecap, MemberAvailability, OutingMember } from '../types/scheduling';
 
 const member = (userId: string, status: OutingMember['status'] = 'accepted'): OutingMember => ({
   userId,
@@ -174,5 +175,27 @@ describe('availabilityUtils', () => {
     expect(haveSameSlots(a, { d1: { start: '18:00', end: '23:00' } })).toBe(true);
     expect(haveSameSlots(a, { d1: { start: '19:00', end: '23:00' } })).toBe(false);
     expect(haveSameSlots(a, {})).toBe(false);
+  });
+});
+
+describe('outingEndDate', () => {
+  const start = new Date(2026, 10, 15, 19, 0);
+  const recap = (end: string | null): DayRecap => ({
+    day: '2026-11-15',
+    availableMembers: [],
+    commonSlot: end ? { start: '18:00', end } : null,
+  });
+
+  it('ends with the common slot of the day', () => {
+    expect(outingEndDate(start, [recap('23:00')])).toEqual(new Date(2026, 10, 15, 23, 0));
+  });
+
+  it('lasts 3 hours without a common slot', () => {
+    expect(outingEndDate(start, [recap(null)])).toEqual(new Date(2026, 10, 15, 22, 0));
+    expect(outingEndDate(start, [])).toEqual(new Date(2026, 10, 15, 22, 0));
+  });
+
+  it('ignores a common slot that ends before the outing starts', () => {
+    expect(outingEndDate(start, [recap('18:30')])).toEqual(new Date(2026, 10, 15, 22, 0));
   });
 });

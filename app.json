@@ -48,6 +48,12 @@
         }
       ],
       [
+        "expo-calendar",
+        {
+          "calendarPermission": "Crazer lit ton agenda pour trouver le meilleur moment pour tes sorties et y ajoute celles que tu choisis. Tes événements restent sur ton appareil."
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {
