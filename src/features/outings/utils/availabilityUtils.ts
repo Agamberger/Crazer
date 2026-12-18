@@ -45,6 +45,22 @@ export const buildStartDate = (day: DayKey, time: string): string => {
   return date.toISOString();
 };
 
+/** Length given to an outing in a calendar when its common slot is unknown. */
+export const DEFAULT_OUTING_DURATION_MINUTES = 180;
+
+/**
+ * End of a chosen outing, for the device calendar: the end of the common slot of its day,
+ * else `DEFAULT_OUTING_DURATION_MINUTES` after the start.
+ */
+export const outingEndDate = (start: Date, recaps: ReadonlyArray<DayRecap>): Date => {
+  const commonSlot = recaps.find((recap) => recap.day === toDayKey(start))?.commonSlot;
+  if (commonSlot) {
+    const end = new Date(buildStartDate(toDayKey(start), commonSlot.end));
+    if (end > start) return end;
+  }
+  return new Date(start.getTime() + DEFAULT_OUTING_DURATION_MINUTES * 60_000);
+};
+
 /** Intersection of several time ranges, `null` when empty. */
 export const intersectTimeRanges = (ranges: ReadonlyArray<TimeRange>): TimeRange | null => {
   if (ranges.length === 0) return null;
