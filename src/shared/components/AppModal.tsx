@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, radii, spacing } from '@/shared/theme';
+import { useIsKeyboardVisible } from '@/shared/hooks/useIsKeyboardVisible';
 import { AppModalHeader } from './AppModalHeader';
 import { SlideOverModal } from './SlideOverModal';
 import { IconName } from './types';
@@ -58,6 +59,7 @@ export const AppModal: React.FC<AppModalProps> = ({
   const styles = useStyles();
 
   const insets = useSafeAreaInsets();
+  const isKeyboardVisible = useIsKeyboardVisible();
   const isSheet = variant === 'sheet';
   const isSlideOver = variant === 'slideOver';
   const isFullScreen = variant === 'fullScreen' || isSlideOver;
@@ -95,15 +97,22 @@ export const AppModal: React.FC<AppModalProps> = ({
         testID={testID}
       >
         <KeyboardAvoidingView
-          style={[
-            styles.fullScreen,
-            { paddingBottom: Math.max(insets.bottom, spacing.md), paddingTop: insets.top },
-          ]}
+          style={styles.fullScreenKeyboardAvoiding}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          {header}
-          <View style={[styles.fullScreenBody, contentStyle]}>{children}</View>
-          {footerNode}
+          <View
+            style={[
+              styles.fullScreen,
+              {
+                paddingBottom: isKeyboardVisible ? spacing.md : Math.max(insets.bottom, spacing.md),
+                paddingTop: insets.top,
+              },
+            ]}
+          >
+            {header}
+            <View style={[styles.fullScreenBody, contentStyle]}>{children}</View>
+            {footerNode}
+          </View>
         </KeyboardAvoidingView>
       </Modal>
     );
@@ -172,6 +181,10 @@ const useStyles = makeStyles(({ colors }) => ({
     paddingHorizontal: spacing.md,
   },
   fullScreenBody: {
+    flex: 1,
+  },
+  fullScreenKeyboardAvoiding: {
+    backgroundColor: colors.background,
     flex: 1,
   },
   handle: {

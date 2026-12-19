@@ -148,6 +148,8 @@ toast.error("Impossible d'enregistrer l'étape.", { title: 'Erreur', duration: 5
 
 > N'utilisez plus `Alert.alert` : `ConfirmDialog` pour une confirmation, `toast` pour un retour.
 > Les toasts identiques déjà en file ne sont pas dupliqués.
+> ⚠️ Dans les variantes `fullScreen` et `slideOver`, le décalage de la safe area (bas : barre d'accueil de l'iPhone) est posé sur une vue **à l'intérieur** du `KeyboardAvoidingView` : sur iOS (`behavior="padding"`) celui-ci remplace son propre `paddingBottom` par la hauteur du clavier, ce qui collait le bouton du `footer` au bord de l'écran. Clavier ouvert (`useIsKeyboardVisible`, `@/shared/hooks`), seule la marge normale (`spacing.md`) est gardée sous le `footer` : la hauteur du clavier le remonte déjà, et garder la safe area l'éloignerait du clavier. Test : `AppModalSafeArea.test.tsx`.
+
 > ⚠️ Un toast s'affiche **sous** une `AppModal`/`Modal` ouverte (limite de React Native) : dans une modale, affichez l'erreur avec `InlineAlert`. Un toast de succès juste avant la fermeture de la modale reste visible.
 
 ---
