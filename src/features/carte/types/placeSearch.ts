@@ -12,8 +12,12 @@ export type PlaceSearchHit =
       longitude: number;
     };
 
-/** Where the search is centred: results close to it come first. */
+/**
+ * Where the search is centred: results close to it come first. `zoomLevel` is the zoom of the
+ * map; the more it is zoomed out, the wider the area searched first.
+ */
 export interface SearchBias {
   latitude: number;
   longitude: number;
+  zoomLevel?: number;
 }
