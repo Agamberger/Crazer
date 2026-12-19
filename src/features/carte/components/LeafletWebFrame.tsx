@@ -48,6 +48,7 @@ export const LeafletWebFrame: React.FC<LeafletWebFrameProps> = ({
   const onTilePlacesRef = useRef(onTilePlaces);
   onTilePlacesRef.current = onTilePlaces;
   const reportedViewRef = useRef<LeafletReportedView | null>(null);
+  const lastSentMessageRef = useRef<string | null>(null);
 
   // L'état initial est lu au moment du (re)chargement ; ensuite tout passe par postMessage.
   const { colors } = useTheme();
@@ -61,8 +62,17 @@ export const LeafletWebFrame: React.FC<LeafletWebFrameProps> = ({
     [mapStyle, colors],
   );
 
-  const pushState = useCallback(() => {
-    frameRef.current?.contentWindow?.postMessage(buildLeafletUpdateMessage(stateRef.current), '*');
+  /**
+   * Sends the map state to the frame, unless the frame already has exactly this state: a new
+   * array holding the same places must not make the frame parse and compare every pin again.
+   *
+   * @param isForced - send even an unchanged state (the frame has just been (re)loaded)
+   */
+  const pushState = useCallback((isForced: boolean = false) => {
+    const message = buildLeafletUpdateMessage(stateRef.current);
+    if (!isForced && message === lastSentMessageRef.current) return;
+    lastSentMessageRef.current = message;
+    frameRef.current?.contentWindow?.postMessage(message, '*');
   }, []);
 
   useEffect(() => {
@@ -100,7 +110,7 @@ export const LeafletWebFrame: React.FC<LeafletWebFrameProps> = ({
     title: 'Carte OpenStreetMap',
     style: FRAME_STYLE,
     // Rattrape une mise à jour arrivée pendant le chargement de l'iframe.
-    onLoad: pushState,
+    onLoad: () => pushState(true),
     'data-testid': 'leaflet-web-map',
   });
 };

@@ -76,6 +76,7 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
   const leafletStateRef = React.useRef(leafletState);
   leafletStateRef.current = leafletState;
   const reportedViewRef = React.useRef<LeafletReportedView | null>(null);
+  const lastInjectedScriptRef = React.useRef<string | null>(null);
 
   // Fallback Leaflet + OpenFreeMap vector tiles (Expo Go via WebView, web via iframe).
   // The HTML is only rebuilt when the map style or the app theme changes: otherwise each new
@@ -100,7 +101,10 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
   // Update WebView map markers & center position dynamically without reloading HTML
   React.useEffect(() => {
     if (!isMapLibreAvailable && webViewRef.current) {
-      webViewRef.current.injectJavaScript(buildLeafletUpdateScript(leafletState));
+      const script = buildLeafletUpdateScript(leafletState);
+      if (script === lastInjectedScriptRef.current) return;
+      lastInjectedScriptRef.current = script;
+      webViewRef.current.injectJavaScript(script);
     }
   }, [leafletState]);
 
@@ -163,7 +167,9 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
         style={styles.webView}
         onMessage={handleWebViewMessage}
         onLoadEnd={() => {
-          webViewRef.current?.injectJavaScript(buildLeafletUpdateScript(leafletStateRef.current));
+          const script = buildLeafletUpdateScript(leafletStateRef.current);
+          lastInjectedScriptRef.current = script;
+          webViewRef.current?.injectJavaScript(script);
         }}
         testID="leaflet-webview-map"
       />
