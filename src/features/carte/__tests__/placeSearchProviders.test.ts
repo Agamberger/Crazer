@@ -6,6 +6,8 @@ import {
   parsePhotonResponse,
 } from '../services/placeSearch/photonProvider';
 import { PlaceSearchProvider } from '../services/placeSearch/placeSearchProvider';
+import { PlaceSearchHit, SearchBias } from '../types/placeSearch';
+import { NEARBY_MIN_RADIUS_DEGREES } from '../utils/searchBias';
 
 const BIAS = { latitude: 43.6, longitude: 1.44 };
 
@@ -196,7 +198,7 @@ describe('Photon request and provider choice', () => {
     global.fetch = originalFetch;
   });
 
-  it('asks in French, biased on the map centre, with a limit', async () => {
+  it('asks in French, first inside a box around the map centre, with a limit', async () => {
     const fetchMock = jest
       .fn()
       .mockResolvedValue({ ok: true, json: jest.fn().mockResolvedValue({ features: [] }) });
@@ -210,13 +212,20 @@ describe('Photon request and provider choice', () => {
 
     const url = new URL((fetchMock.mock.calls[0] as [string])[0]);
     expect(url.origin + url.pathname).toBe('https://photon.example/api/');
-    expect(Object.fromEntries(url.searchParams)).toEqual({
+    const params = Object.fromEntries(url.searchParams);
+    expect(params).toEqual({
       q: 'brasserie vieilledent',
       lat: '43.6',
       lon: '1.44',
       lang: 'fr',
       limit: '10',
+      bbox: expect.any(String),
     });
+    const [west, south, east, north] = params.bbox.split(',').map(Number);
+    expect(south).toBeCloseTo(43.6 - NEARBY_MIN_RADIUS_DEGREES, 5);
+    expect(north).toBeCloseTo(43.6 + NEARBY_MIN_RADIUS_DEGREES, 5);
+    expect(west).toBeLessThan(1.44);
+    expect(east).toBeGreaterThan(1.44);
   });
 
   it('sends the map centre rounded to 2 decimals (about 1 km), never the exact position', async () => {
@@ -257,5 +266,168 @@ describe('Photon request and provider choice', () => {
       new AbortController().signal,
     );
     expect((fetchMock.mock.calls[0] as [string])[0]).toMatch(/^https:\/\/my-photon\.test\/api\/\?/);
+  });
+});
+
+describe('Photon searches around the user first', () => {
+  const originalFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  const answer = (features: unknown[]) => ({
+    ok: true,
+    json: jest.fn().mockResolvedValue({ features }),
+  });
+
+  const restaurant = (id: number, name: string) =>
+    feature({
+      osm_type: 'N',
+      osm_id: id,
+      osm_key: 'amenity',
+      osm_value: 'restaurant',
+      name,
+      type: 'house',
+    });
+
+  const city = (id: number, name: string) =>
+    feature({ osm_type: 'R', osm_id: id, osm_key: 'place', osm_value: 'city', name, type: 'city' });
+
+  const street = (id: number, name: string) =>
+    feature({
+      osm_type: 'W',
+      osm_id: id,
+      osm_key: 'highway',
+      osm_value: 'residential',
+      name,
+      type: 'street',
+    });
+
+  const namesOf = (hits: readonly { kind: string }[]): string[] =>
+    (hits as PlaceSearchHit[]).map((hit) => (hit.kind === 'place' ? hit.place.title : hit.name));
+
+  const searchWith = (
+    nearbyFeatures: unknown[],
+    worldwideFeatures: unknown[],
+    query: string,
+    bias: SearchBias = BIAS,
+  ) => {
+    global.fetch = jest.fn().mockImplementation((url: string) => {
+      const hasBox = new URL(url).searchParams.has('bbox');
+      return Promise.resolve(answer(hasBox ? nearbyFeatures : worldwideFeatures));
+    });
+    return createPhotonProvider().search(query, bias, new AbortController().signal);
+  };
+
+  it('sends the search near the user and the unrestricted one together, not one after the other', () => {
+    const fetchMock = jest.fn().mockReturnValue(new Promise(() => undefined));
+    global.fetch = fetchMock;
+
+    void createPhotonProvider().search('pizza', BIAS, new AbortController().signal);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(new URL((fetchMock.mock.calls[0] as [string])[0]).searchParams.has('bbox')).toBe(true);
+    expect(new URL((fetchMock.mock.calls[1] as [string])[0]).searchParams.has('bbox')).toBe(false);
+  });
+
+  it('shows the places near the user before the far ones', async () => {
+    const hits = await searchWith(
+      [restaurant(1, 'Pizza 1'), restaurant(2, 'Pizza 2')],
+      [restaurant(99, 'Pizza Lointaine'), restaurant(1, 'Pizza 1')],
+      'pizz',
+    );
+
+    expect(namesOf(hits)).toEqual(['Pizza 1', 'Pizza 2', 'Pizza Lointaine']);
+  });
+
+  it('still finds a far town named exactly as typed when the nearby box is full of partial matches', async () => {
+    const partialMatches = [1, 2, 3, 4, 5].map((id) => street(id, `Rue de Lyon ${id}`));
+
+    const hits = await searchWith(partialMatches, [city(35738, 'Lyon')], 'lyon');
+
+    expect(namesOf(hits)[0]).toBe('Lyon');
+    expect(hits).toHaveLength(6);
+  });
+
+  it('keeps the far hits when the search near the user fails', async () => {
+    global.fetch = jest
+      .fn()
+      .mockImplementation((url: string) =>
+        new URL(url).searchParams.has('bbox')
+          ? Promise.resolve({ ok: false, status: 503 })
+          : Promise.resolve(answer([restaurant(99, 'Pizza Lointaine')])),
+      );
+
+    const hits = await createPhotonProvider().search('pizza', BIAS, new AbortController().signal);
+
+    expect(namesOf(hits)).toEqual(['Pizza Lointaine']);
+  });
+
+  it('keeps the nearby hits when the unrestricted search fails', async () => {
+    global.fetch = jest
+      .fn()
+      .mockImplementation((url: string) =>
+        new URL(url).searchParams.has('bbox')
+          ? Promise.resolve(answer([restaurant(1, 'Pizza 1')]))
+          : Promise.resolve({ ok: false, status: 503 }),
+      );
+
+    const hits = await createPhotonProvider().search('pizza', BIAS, new AbortController().signal);
+
+    expect(namesOf(hits)).toEqual(['Pizza 1']);
+  });
+
+  it('fails when both searches fail', async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503 });
+
+    await expect(
+      createPhotonProvider().search('pizza', BIAS, new AbortController().signal),
+    ).rejects.toMatchObject({ name: 'PlaceSearchError' });
+  });
+
+  it('searches a wider box when the map is zoomed out', async () => {
+    const fetchMock = jest.fn().mockResolvedValue(answer([]));
+    global.fetch = fetchMock;
+    const boxWidth = (call: unknown[]): number => {
+      const [west, , east] = (new URL(call[0] as string).searchParams.get('bbox') as string)
+        .split(',')
+        .map(Number);
+      return east - west;
+    };
+
+    await createPhotonProvider().search('pizza', BIAS, new AbortController().signal);
+    await createPhotonProvider().search(
+      'pizza',
+      { ...BIAS, zoomLevel: 9 },
+      new AbortController().signal,
+    );
+
+    expect(boxWidth(fetchMock.mock.calls[2])).toBeGreaterThan(boxWidth(fetchMock.mock.calls[0]));
+  });
+
+  it('sends only the unrestricted search when the box would cross the date line', async () => {
+    const fetchMock = jest.fn().mockResolvedValue(answer([]));
+    global.fetch = fetchMock;
+
+    await createPhotonProvider().search(
+      'pizza',
+      { latitude: -17.7, longitude: 179.9 },
+      new AbortController().signal,
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(new URL((fetchMock.mock.calls[0] as [string])[0]).searchParams.has('bbox')).toBe(false);
+  });
+
+  it('throws when the only request fails because no box can be drawn near the date line', async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503 });
+
+    await expect(
+      createPhotonProvider().search(
+        'pizza',
+        { latitude: -17.7, longitude: 179.9 },
+        new AbortController().signal,
+      ),
+    ).rejects.toMatchObject({ name: 'PlaceSearchError' });
   });
 });

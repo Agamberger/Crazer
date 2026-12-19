@@ -2,7 +2,8 @@ import { UNKNOWN_PLACE_ADDRESS } from '../../types/carte';
 import { OsmElementRef, OsmElementType } from '../../types/osm';
 import { PlaceSearchHit, SearchBias } from '../../types/placeSearch';
 import { osmElementKey, tilePlaceIdOfOsmElement } from '../../utils/osmElement';
-import { roundSearchBias } from '../../utils/searchBias';
+import { nearbyBoundingBox, nearbyRadiusDegrees, roundSearchBias } from '../../utils/searchBias';
+import { rankNearbyAndWorldwide } from '../../utils/searchHitRanking';
 import { categoryOfOsmTags } from '../osmPlacesService';
 import { PlaceSearchError, PlaceSearchProvider } from './placeSearchProvider';
 
@@ -141,41 +142,66 @@ export function parsePhotonResponse(body: unknown): PlaceSearchHit[] {
 /**
  * Search provider backed by Photon (OpenStreetMap geocoder for search-as-you-type).
  *
- * The map centre is sent rounded to 2 decimals (about 1 km): Photon is a third-party service.
+ * Two requests are sent together: one inside a box around the map centre (2 widths of the map,
+ * 33 to 220 km), one unrestricted. Hits named exactly what was typed come first, then the
+ * nearby hits, then the far ones (see `rankNearbyAndWorldwide`). When one request fails the
+ * other still answers; only when both fail is `PlaceSearchError` thrown. Where a box cannot be
+ * drawn (date line, poles) only the unrestricted request is sent. The map centre is sent
+ * rounded to 2 decimals (about 1 km): Photon is a third-party service.
  *
  * @param baseUrl - Photon instance, the public one by default
  * @returns the provider
  */
 export function createPhotonProvider(baseUrl: string = DEFAULT_PHOTON_URL): PlaceSearchProvider {
+  const requestHits = async (
+    params: URLSearchParams,
+    signal: AbortSignal,
+  ): Promise<PlaceSearchHit[]> => {
+    const timeout = new AbortController();
+    const timer = setTimeout(() => timeout.abort(), PHOTON_TIMEOUT_MS);
+    const abortOnCaller = () => timeout.abort();
+    signal.addEventListener('abort', abortOnCaller);
+    try {
+      const response = await fetch(`${baseUrl.replace(/\/$/, '')}/api/?${params.toString()}`, {
+        signal: timeout.signal,
+      });
+      if (!response.ok) throw new PlaceSearchError(`Photon HTTP ${response.status}`);
+      return parsePhotonResponse(await response.json());
+    } catch (error: unknown) {
+      if (error instanceof PlaceSearchError) throw error;
+      if (signal.aborted) throw error;
+      throw new PlaceSearchError(error instanceof Error ? error.message : 'Photon unreachable');
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', abortOnCaller);
+    }
+  };
+
   return {
     id: 'photon',
     async search(query: string, bias: SearchBias, signal: AbortSignal): Promise<PlaceSearchHit[]> {
       const coarseBias = roundSearchBias(bias);
-      const params = new URLSearchParams({
+      const baseParams = {
         q: query,
         lat: String(coarseBias.latitude),
         lon: String(coarseBias.longitude),
         lang: 'fr',
         limit: String(PHOTON_RESULT_LIMIT),
-      });
-      const timeout = new AbortController();
-      const timer = setTimeout(() => timeout.abort(), PHOTON_TIMEOUT_MS);
-      const abortOnCaller = () => timeout.abort();
-      signal.addEventListener('abort', abortOnCaller);
-      try {
-        const response = await fetch(`${baseUrl.replace(/\/$/, '')}/api/?${params.toString()}`, {
-          signal: timeout.signal,
-        });
-        if (!response.ok) throw new PlaceSearchError(`Photon HTTP ${response.status}`);
-        return parsePhotonResponse(await response.json());
-      } catch (error: unknown) {
-        if (error instanceof PlaceSearchError) throw error;
-        if (signal.aborted) throw error;
-        throw new PlaceSearchError(error instanceof Error ? error.message : 'Photon unreachable');
-      } finally {
-        clearTimeout(timer);
-        signal.removeEventListener('abort', abortOnCaller);
+      };
+      const box = nearbyBoundingBox(coarseBias, nearbyRadiusDegrees(bias.zoomLevel));
+      if (!box) {
+        const hits = await requestHits(new URLSearchParams(baseParams), signal);
+        return rankNearbyAndWorldwide(query, [], hits);
       }
+      const nearbyRequest = requestHits(new URLSearchParams({ ...baseParams, bbox: box }), signal);
+      const worldwideRequest = requestHits(new URLSearchParams(baseParams), signal);
+      const [nearby, worldwide] = await Promise.allSettled([nearbyRequest, worldwideRequest]);
+      if (nearby.status === 'rejected' && worldwide.status === 'rejected') throw worldwide.reason;
+      return rankNearbyAndWorldwide(
+        query,
+        nearby.status === 'fulfilled' ? nearby.value : [],
+        worldwide.status === 'fulfilled' ? worldwide.value : [],
+      );
     },
   };
 }
