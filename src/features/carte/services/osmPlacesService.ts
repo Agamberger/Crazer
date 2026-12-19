@@ -45,6 +45,15 @@ export const KEPT_OSM_VALUES: readonly string[] = Array.from(
   new Set(CATEGORY_TAGS.flatMap(([, , values]) => values)),
 );
 
+/** Category of each kept OSM value (the first group listing a value wins). */
+const CATEGORY_OF_VALUE: ReadonlyMap<string, PlaceCategoryFilter> = new Map(
+  [...CATEGORY_TAGS]
+    .reverse()
+    .flatMap(([category, , values]) =>
+      values.map((value): [string, PlaceCategoryFilter] => [value, category]),
+    ),
+);
+
 /**
  * Crazer category of an OSM element.
  *
@@ -64,8 +73,7 @@ export function categoryOfOsmTags(tags: Record<string, string>): PlaceCategoryFi
  * @returns the category, or `null` when the place is not kept
  */
 export function categoryOfOsmValue(value: string): PlaceCategoryFilter | null {
-  const match = CATEGORY_TAGS.find(([, , values]) => values.includes(value));
-  return match ? match[0] : null;
+  return CATEGORY_OF_VALUE.get(value) ?? null;
 }
 
 const detailsCache = createSessionMemoryCache<OsmPlaceDetails | 'not_found'>(

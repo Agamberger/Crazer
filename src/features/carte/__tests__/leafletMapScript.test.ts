@@ -386,6 +386,68 @@ describe('Carte Leaflet — lieux des tuiles', () => {
     expect(poiMessages().at(-1)?.[0]).not.toHaveProperty('isOffscreen');
   });
 
+  test('n’envoie pas deux fois les mêmes lieux : l’app n’a rien à retraiter', () => {
+    const { gl, fireGl, moveTo, poiMessages } = loadMap(baseState);
+    moveTo(43.6, 1.44, 16);
+    const feature = (id: number, lat: number) => ({
+      id,
+      properties: { name: `Lieu ${id}`, subclass: 'restaurant', class: 'restaurant' },
+      geometry: { type: 'Point', coordinates: [1.44, lat] },
+    });
+    gl.querySourceFeatures.mockReturnValue([feature(1, 43.6), feature(2, 43.61)]);
+
+    fireGl('idle');
+    jest.advanceTimersByTime(300);
+    fireGl('idle');
+    jest.advanceTimersByTime(300);
+
+    expect(poiMessages()).toHaveLength(1);
+  });
+
+  test('renvoie les lieux dès qu’ils changent, et aussi quand on revient à un ensemble déjà envoyé', () => {
+    const { gl, fireGl, moveTo, poiMessages } = loadMap(baseState);
+    moveTo(43.6, 1.44, 16);
+    const feature = (id: number) => ({
+      id,
+      properties: { name: `Lieu ${id}`, subclass: 'restaurant', class: 'restaurant' },
+      geometry: { type: 'Point', coordinates: [1.44, 43.6] },
+    });
+    const readOnIdle = (features: unknown[]) => {
+      gl.querySourceFeatures.mockReturnValue(features);
+      fireGl('idle');
+      jest.advanceTimersByTime(300);
+    };
+
+    readOnIdle([feature(1)]);
+    readOnIdle([feature(1), feature(2)]);
+    readOnIdle([feature(1)]);
+
+    expect(poiMessages().map((pois) => pois.length)).toEqual([1, 2, 1]);
+  });
+
+  test('renvoie les lieux quand le même ensemble réapparaît après un dézoom', () => {
+    const { gl, fireGl, moveTo, poiMessages } = loadMap(baseState);
+    gl.querySourceFeatures.mockReturnValue([
+      {
+        id: 1,
+        properties: { name: 'Lieu 1', subclass: 'restaurant', class: 'restaurant' },
+        geometry: { type: 'Point', coordinates: [1.44, 43.6] },
+      },
+    ]);
+
+    moveTo(43.6, 1.44, 16);
+    fireGl('idle');
+    jest.advanceTimersByTime(300);
+    moveTo(43.6, 1.44, 10);
+    fireGl('idle');
+    jest.advanceTimersByTime(300);
+    moveTo(43.6, 1.44, 16);
+    fireGl('idle');
+    jest.advanceTimersByTime(300);
+
+    expect(poiMessages().map((pois) => pois.length)).toEqual([1, 0, 1]);
+  });
+
   test('n’envoie aucun lieu quand la carte est trop dézoomée', () => {
     const { gl, fireGl, poiMessages } = loadMap(baseState);
     gl.querySourceFeatures.mockReturnValue([

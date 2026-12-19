@@ -20,7 +20,7 @@ export interface NativePlaceMarkerProps {
  * Small category pin of a place on the native MapLibre map, with its name underneath. A Google
  * place shows no name on the map (Google Maps Platform EEA terms). The pin fades in and out.
  */
-export const NativePlaceMarker: React.FC<NativePlaceMarkerProps> = ({
+const NativePlaceMarkerView: React.FC<NativePlaceMarkerProps> = ({
   place,
   isSelected,
   isVisible,
@@ -76,6 +76,9 @@ export const NativePlaceMarker: React.FC<NativePlaceMarkerProps> = ({
     </MapLibreMarker>
   );
 };
+
+/** Memoized: a reload that brings the same place must not redraw the pins already shown. */
+export const NativePlaceMarker = React.memo(NativePlaceMarkerView);
 
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 

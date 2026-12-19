@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -64,17 +64,24 @@ export default function CarteScreen() {
   const selectedPlace = places.find((p) => p.id === selectedPlaceId) || null;
   const placeSheet = usePlaceSheet(selectedPlace);
   useOsmPlaceDetails(selectedPlace);
-  const mapPins = filteredPlaces.map(toMapPinPlace);
+  const mapPins = useMemo(() => filteredPlaces.map(toMapPinPlace), [filteredPlaces]);
   const targetOuting = targetOutingId ? outings.find((o) => o.id === targetOutingId) || null : null;
 
-  const handleSelectPlace = (place: PlaceItem) => {
-    setSelectedPlaceId(place.id);
-    setCenterRegion({
-      latitude: place.latitude,
-      longitude: place.longitude,
-      zoomLevel: selectedPlaceZoom(mapZoomRef.current),
-    });
-  };
+  // Stable: the map pins are memoized on it, so a re-render of the screen must not change it.
+  const handleSelectPlace = useCallback(
+    (place: PlaceItem) => {
+      setSelectedPlaceId(place.id);
+      setCenterRegion({
+        latitude: place.latitude,
+        longitude: place.longitude,
+        zoomLevel: selectedPlaceZoom(mapZoomRef.current),
+      });
+    },
+    [setSelectedPlaceId, setCenterRegion],
+  );
+  const handleZoomChange = useCallback((zoom: number) => {
+    mapZoomRef.current = zoom;
+  }, []);
 
   /** In « proposer une activité » mode the place is saved first, then proposed with a day. */
   const handleAddToOuting = async (place: PlaceItem) => {
@@ -130,9 +137,7 @@ export default function CarteScreen() {
         onSelectPlace={handleSelectPlace}
         onRegionChange={loadVisibleArea}
         onTilePlaces={showTilePlaces}
-        onZoomChange={(zoom) => {
-          mapZoomRef.current = zoom;
-        }}
+        onZoomChange={handleZoomChange}
       />
 
       {/* Header Search & Category Filter Overlay positioned taking safe area into account */}

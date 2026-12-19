@@ -108,9 +108,33 @@ export const serializeForScript = (value: unknown): string =>
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029');
 
+/** What the map draws of a place: nothing else is sent, so each update stays small. */
+export type LeafletPin = Pick<
+  PlaceItem,
+  'id' | 'title' | 'category' | 'latitude' | 'longitude' | 'googlePlaceId'
+>;
+
+/**
+ * Reduces a place to the fields the Leaflet map draws a pin with.
+ *
+ * @param place - place of the map
+ * @returns the pin; `googlePlaceId` is only present for a Google place
+ */
+export const toLeafletPin = (place: PlaceItem): LeafletPin => {
+  const pin: LeafletPin = {
+    id: place.id,
+    title: place.title,
+    category: place.category,
+    latitude: place.latitude,
+    longitude: place.longitude,
+  };
+  if (place.googlePlaceId) pin.googlePlaceId = place.googlePlaceId;
+  return pin;
+};
+
 const stateArgs = (state: LeafletMapState): string =>
   [
-    serializeForScript(state.places),
+    serializeForScript(state.places.map(toLeafletPin)),
     serializeForScript(state.selectedPlaceId),
     serializeForScript(state.center),
     serializeForScript(state.userLocation),
@@ -262,6 +286,7 @@ export const buildLeafletHtml = (
           var POI_KINDS = {};
           ${serializeForScript(KEPT_OSM_VALUES)}.forEach(function (kind) { POI_KINDS[kind] = true; });
           var poiTimer = null;
+          var lastPoisSignature = null;
           var LABEL_MIN_ZOOM = ${serializeForScript(MARKER_LABEL_MIN_ZOOM)};
           var PIN_MIN_ZOOM = ${serializeForScript(MARKER_MIN_ZOOM)};
           var PIN_FADE_MS = ${serializeForScript(MARKER_FADE_MS)};
@@ -432,7 +457,12 @@ export const buildLeafletHtml = (
           function schedulePois(gl) {
             if (poiTimer) clearTimeout(poiTimer);
             poiTimer = setTimeout(function () {
-              notify({ type: ${serializeForScript(LEAFLET_POIS_MESSAGE)}, pois: collectPois(gl) });
+              var pois = collectPois(gl);
+              // Same places as the last message: the app has nothing to process again.
+              var signature = pois.map(function (poi) { return poi.id + (poi.offscreen ? '*' : ''); }).join('|');
+              if (signature === lastPoisSignature) return;
+              lastPoisSignature = signature;
+              notify({ type: ${serializeForScript(LEAFLET_POIS_MESSAGE)}, pois: pois });
             }, 300);
           }
           var gl = glLayer && glLayer.getMaplibreMap ? glLayer.getMaplibreMap() : null;
@@ -452,7 +482,11 @@ export const buildLeafletHtml = (
 
 /** Message de mise à jour envoyé à l'iframe (web). */
 export const buildLeafletUpdateMessage = (state: LeafletMapState): string =>
-  JSON.stringify({ type: LEAFLET_UPDATE_MESSAGE, ...state });
+  JSON.stringify({
+    type: LEAFLET_UPDATE_MESSAGE,
+    ...state,
+    places: state.places.map(toLeafletPin),
+  });
 
 /** Extrait l'id du lieu cliqué d'un message de la carte, ou `null` si le message est invalide. */
 export const parseLeafletSelection = (data: unknown): string | null => {
