@@ -42,6 +42,7 @@ Pour chaque service : ce qu'il **reçoit**, **pourquoi**, et une **base légale 
 
 Autres points techniques :
 
+- **Agenda de l'appareil** (`expo-calendar`) : si tu l'autorises, Crazer lit les événements de ton agenda autour des jours proposés pour une sortie et peut y ajouter la sortie choisie. **Les événements restent sur ton appareil** : ils ne sont envoyés ni à Supabase ni à un tiers ; seules les disponibilités que tu enregistres le sont.
 - **Position GPS** (`expo-location`) : lue sur l'appareil pour centrer la carte. Elle est envoyée **non arrondie à Supabase** (chargement des lieux Crazer autour de l'utilisateur et de la zone affichée, `search_places`). Elle n'est envoyée ni à Google, ni à Photon, ni à Overpass. Seul le **centre de la carte** peut en découler pour eux : arrondi à 1 km pour Photon, sous forme de tuiles pour OpenFreeMap. Arrondir aussi l'envoi à Supabase reste possible (décision à prendre).
 - **Photos Google** : jamais stockées par Crazer (seul le place ID l'est) ; l'URL d'affichage contient la clé d'API et n'est pas enregistrée.
 - **Données OpenStreetMap** : les détails (adresse, téléphone, site, horaires…) d'un lieu OSM restent dans la table dédiée `osm_place_details` et ne sont pas recopiés dans `places` (licence ODbL). Crédit affiché : « Données © OpenStreetMap contributors ».

@@ -44,6 +44,17 @@ jest.mock('expo-notifications', () => ({
   clearLastNotificationResponse: jest.fn(),
 }));
 
+// Mock expo-calendar (native module: no device calendar in Jest)
+jest.mock('expo-calendar', () => ({
+  Availability: { FREE: 'free', BUSY: 'busy' },
+  EntityTypes: { EVENT: 'event' },
+  getCalendarPermissions: jest.fn(async () => ({ granted: false, status: 'undetermined' })),
+  requestCalendarPermissions: jest.fn(async () => ({ granted: false, status: 'denied' })),
+  getCalendars: jest.fn(async () => []),
+  listEvents: jest.fn(async () => []),
+  ExpoCalendar: { get: jest.fn() },
+}));
+
 // Mock AsyncStorage
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock')
