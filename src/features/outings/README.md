@@ -63,7 +63,21 @@ Everything follows in one thread (`components/thread/`, hook `useOutingThread`, 
 - **Ideas** (`IdeaSheet`, `usePlaceIdeas`): general ideas, free text, or a place found by name (Crazer's places around the user, and the map's search provider, which only gets the centre of the map rounded to about 1 km, never the user's position). While the map shows a whole country, Crazer's places are searched everywhere.
 - **Data** (`outing_step_choices` migration): `outing_step_options` and `outing_step_votes` are read by the members and written only through RPCs: `propose_step_option`, `choose_step_option` (attendees), `decide_outing_step`, `reopen_outing_step` (organizer). `planned_outings.choice_status` is `NULL`, `open`, `decided` or `split`; `place_id` is the place of the decided option, `NULL` while open or split. `outing_map_places` returns the places with their coordinates.
 - Live: `stepChoicesService.subscribeToSteps` (outing, steps, options, choices), besides the scheduling and activities subscriptions.
-- Known limits: one continuous slot per day and per member; the live view of the day itself (done / now / next) is not built yet.
+- Known limits: one continuous slot per day and per member.
+
+#### On the day (`useOutingLive`, `utils/liveUtils.ts`, `outing_live` migration)
+
+The same thread lives the outing; nothing starts or ends by itself.
+
+- **« C'est parti ! »** (`StartCard`): offered to any attendee on the day of the outing (and until 12 h after its time, for a late start). `outings.status` becomes `ongoing` and the first step begins.
+- **« Fait » / « En cours » / « À venir »** (`ThreadSteps`): from `planned_outings.started_at` / `finished_at` (`stepPhase`). A started step takes the real time as its `scheduled_for`, so the planning, the agenda and the home agree. The hours say how long is left, or how late the group is (`useNow`, every 30 s). The page is also reloaded at that pace and when the app comes back, for a phone that missed live updates in a pocket (`refreshOuting`, silent: a form being edited keeps its state and its error).
+- **In progress**: who is there, on the way or gone home (`outing_presences`), « J'y suis » (names the step on screen: refused, then refreshed, when the group has already left it), « Itinéraire » (opens the maps app; the place of the user's own group after a split).
+- **To come**: « On y va » on any step (it finishes the one in progress, everybody is on the way again), « +30 min » (from now when the step is already late; pushes the next steps only as much as needed), another idea, or removing it. « Et après ? » adds a step on the spot, never in the past.
+- **« Je rentre » / « Je reviens »** for oneself; **« Finir la sortie »** for everybody: the organizer, or any attendee once the organizer went home or forgot the outing (`isForgottenOuting`: 24 h after its start, 14 days for holidays; the home stops putting it forward too). « En fait, on continue » (from the day of the outing) goes back to the step it ended with (`planned_outings.ended_outing`), however it was ended: here or from its status.
+- **Over** (`EndCard`): only what the group did is kept on the page; the steps not started stay in the database. « Détails de la sortie » still opens the « Quoi ? » panel: description and status (editable by the organizer), steps to read.
+- **« Planifier la journée » during the outing**: what has started stays where it is, only the steps to come are moved, after the one in progress and never in the past.
+- Any attendee moves the outing forward; writes go through the RPCs `start_outing`, `start_outing_step`, `delay_outing_step`, `set_outing_presence`, `finish_outing`, `resume_outing` (`outingLiveService`, `useOutingLiveStore`). Presences are declared by hand: no position is read or shared.
+- Known limits: nobody is notified outside the page; an « On y va » tapped by mistake cannot be undone; there is no « on sort maintenant » creation yet.
 
 ### Hub shell (`useOutingHub`)
 
@@ -165,7 +179,8 @@ src/features/outings/
 │   │   └── what/                  # WhatQuestionsSection, WhatActivitiesSection, WhatDetailsSection, WhatStepsSection,
 │   │                              # ProgrammeDragContext / ProgrammeDragParts (pool → programme drag-and-drop)
 │   ├── thread/                    # Outing page: OutingThread, its cards (When, Wishes, Step, Next),
-│   │                              # its sheets (ThreadSheets), OutingMap, AnswerBar
+│   │                              # its sheets (ThreadSheets), OutingMap, AnswerBar;
+│   │                              # on the day: ThreadSteps, DoneStepCard, LiveCards, PresenceLines
 │   ├── creation/                  # WhoWhenStep (FriendPicker, DayMomentsPicker), WishesStep, InvitationStep
 │   ├── scheduling/                # Invitations, days, availabilities
 │   │   ├── InviteFriendsStep.tsx, WizardHeader.tsx
@@ -178,15 +193,15 @@ src/features/outings/
 │   ├── OutingCard.tsx, PlannedOutingCard.tsx, PlannedOutingsTimeline.tsx, TimelineStep.tsx
 │   └── PlannedOutingEditForm.tsx, PlannedOutingFormActions.tsx, DurationField.tsx
 ├── hooks/                         # useOutingHub, useCreateOuting, useWhenPanel, useDayChoice, useMyAnswer,
-│                                  # useInviteFriends, useOutingScheduling, useOutingThread, usePlaceIdeas, useOutingQuestions,
+│                                  # useInviteFriends, useOutingScheduling, useOutingThread, useOutingLive, useNow, usePlaceIdeas, useOutingQuestions,
 │                                  # useActivityVotes, useProgrammePlacement, useOutingPlanning, useOutingPlannedOutings, …
 ├── services/                      # outingService, outingSchedulingService, outingAnswersService,
-│                                  # activityVotesService, stepChoicesService, outingPlanningService, stepBaseDate
+│                                  # activityVotesService, stepChoicesService, outingLiveService, outingPlanningService, stepBaseDate
 ├── store/                         # useOutingsStore, useOutingSchedulingStore, useOutingAnswersStore,
-│                                  # useActivityVotesStore, useStepChoicesStore, useOutingPlanningStore
-├── types/                         # creation, hub, scheduling, questions, activities, planning, thread
+│                                  # useActivityVotesStore, useStepChoicesStore, useOutingLiveStore, useOutingPlanningStore
+├── types/                         # creation, hub, scheduling, questions, activities, planning, thread, live
 ├── utils/                         # hubSummaryUtils, availabilityUtils, answersUtils, activityUtils, planningUtils,
-│                                  # programmeUtils, dragUtils, momentUtils, wishUtils, threadUtils
+│                                  # programmeUtils, dragUtils, momentUtils, wishUtils, threadUtils, liveUtils
 ├── constants.ts, questionOptions.ts
 ├── __tests__/
 └── index.ts                       # Public API (barrel)

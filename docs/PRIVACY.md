@@ -22,6 +22,8 @@ Ce brouillon sert de base à la future page « Confidentialité » de l'applicat
 >
 > Ta position GPS est lue sur ton appareil pour centrer la carte. Elle est envoyée **à notre base de données (Supabase)** pour trouver les lieux Crazer autour de toi ; elle n'est envoyée ni à Google, ni à Photon, ni à Overpass, ni à OpenFreeMap (ces services ne reçoivent que la zone de carte affichée, ou une position arrondie à environ 1 km pour la recherche).
 >
+> Pendant une sortie, « J'y suis », « En route » et « Je rentre » sont des états que tu indiques toi-même : ils sont visibles des membres de la sortie et aucune position n'est lue. « Itinéraire » ouvre Google Maps avec le lieu de l'étape (pas ta position).
+>
 > *(Droits d'accès, de rectification, d'effacement, durée de conservation, contact : section à rédiger avec le juriste.)*
 
 ---

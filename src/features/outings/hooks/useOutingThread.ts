@@ -90,8 +90,7 @@ export const useOutingThread = (
     () =>
       stepChoicesService.subscribeToSteps(outing.id, () => {
         void choices().fetchStepChoices(outing.id);
-        void useOutingsStore.getState().fetchOutingById(outing.id);
-        void useOutingsStore.getState().fetchPlannedOutings(outing.id);
+        void useOutingsStore.getState().refreshOuting(outing.id);
       }),
     [outing.id, choices],
   );
@@ -132,8 +131,24 @@ export const useOutingThread = (
     }
   };
 
+  /** A wish the group already has, at the same place. */
+  const findWish = (title: string, placeId: string | null) =>
+    votes.pool.find(
+      ({ activity }) =>
+        isSameWish(activity.title, title) && (activity.place?.id ?? null) === placeId,
+    );
+
   const addWish = async (title: string, placeId: string | null) => {
     if (!userId) return false;
+    const known = findWish(title, placeId);
+    if (known) {
+      if (known.myVote === 'accepted') return true;
+      return attempt(
+        () =>
+          useActivityVotesStore.getState().vote(outing.id, known.activity.id, userId, 'accepted'),
+        'Impossible d’enregistrer ton vote.',
+      );
+    }
     return attempt(async () => {
       const store = useActivityVotesStore.getState();
       return (await store.proposeWishes(outing.id, userId, [{ title, placeId }])).length === 0;
@@ -144,8 +159,10 @@ export const useOutingThread = (
     attempt(() => placement.placeAllAtEnd(activityIds), 'Impossible d’ajouter cette étape.');
 
   const addNext = async (title: string, placeId: string | null) => {
-    const wanted = votes.pool.find(({ activity }) => isSameWish(activity.title, title));
-    if (wanted && !placeId) return addSteps([wanted.activity.id]);
+    const wanted =
+      findWish(title, placeId) ??
+      (placeId ? undefined : votes.pool.find(({ activity }) => isSameWish(activity.title, title)));
+    if (wanted) return addSteps([wanted.activity.id]);
     const known = () =>
       useActivityVotesStore.getState().activitiesByOutingId[outing.id]?.activities ?? [];
     const before = new Set(known().map((activity) => activity.id));

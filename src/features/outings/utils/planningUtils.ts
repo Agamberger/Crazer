@@ -228,19 +228,55 @@ export const buildSchedule = (
   return { reschedule, placements };
 };
 
-const stepItems = (planning: DayPlanning): ScheduleItem[] =>
-  planning.steps.map((view) => ({ kind: 'step', id: view.step.id, durationMin: view.durationMin }));
+/** What has started stays where it is: only the steps to come are ordered. */
+const upcomingViews = (planning: DayPlanning): PlanningStepView[] =>
+  planning.steps.filter(({ step }) => !step.started_at);
 
-/** Start of the current day plan: its first step, else the suggested start. */
+const stepItems = (planning: DayPlanning): ScheduleItem[] =>
+  upcomingViews(planning).map((view) => ({
+    kind: 'step',
+    id: view.step.id,
+    durationMin: view.durationMin,
+  }));
+
+/**
+ * `start`, or later when the outing is in progress: after the current step, and never in the past.
+ * @param liveNow the current time during the outing, `null` before it.
+ */
+const notBefore = (
+  planning: DayPlanning,
+  start: string,
+  travelMin: number,
+  liveNow: Date | null,
+): string => {
+  const current = planning.steps.find(({ step }) => step.started_at && !step.finished_at);
+  const free = current ? toMinutes(current.start) + current.durationMin + travelMin : 0;
+  const now =
+    liveNow && toDayKey(liveNow) === planning.day
+      ? liveNow.getHours() * 60 + liveNow.getMinutes()
+      : 0;
+  return fromMinutes(Math.min(Math.max(toMinutes(start), free, now), LAST_START_MINUTE));
+};
+
+/** Start of the current day plan: its first step to come, else the suggested start. */
 const currentStart = (planning: DayPlanning): string =>
-  planning.steps[0]?.start ?? planning.suggestedStart;
+  upcomingViews(planning)[0]?.start ?? planning.suggestedStart;
 
 /**
  * Suggestion: keeps the order of the day's steps and packs them from the suggested start.
  * Activities of the pool are placed one by one (« Placer », drag-and-drop), never all at once.
  */
-export const suggestPlanning = (planning: DayPlanning, travelMin: number): PlanningChanges =>
-  buildSchedule(planning.day, stepItems(planning), planning.suggestedStart, travelMin);
+export const suggestPlanning = (
+  planning: DayPlanning,
+  travelMin: number,
+  liveNow: Date | null = null,
+): PlanningChanges =>
+  buildSchedule(
+    planning.day,
+    stepItems(planning),
+    notBefore(planning, planning.suggestedStart, travelMin, liveNow),
+    travelMin,
+  );
 
 /** Moves a step up or down and re-packs the day from its current start. `null` when it cannot move. */
 export const moveStep = (
@@ -248,36 +284,48 @@ export const moveStep = (
   stepId: string,
   direction: MoveDirection,
   travelMin: number,
+  liveNow: Date | null = null,
 ): PlanningChanges | null => {
   const items = stepItems(planning);
   const index = items.findIndex((item) => item.kind === 'step' && item.id === stepId);
   const target = direction === 'up' ? index - 1 : index + 1;
   if (index < 0 || target < 0 || target >= items.length) return null;
   [items[index], items[target]] = [items[target], items[index]];
-  return buildSchedule(planning.day, items, currentStart(planning), travelMin);
+  const start = notBefore(planning, currentStart(planning), travelMin, liveNow);
+  return buildSchedule(planning.day, items, start, travelMin);
 };
 
-/** Changes a step's duration and re-packs the day from its current start. */
+/** Changes a step's duration (not once it is over) and re-packs the steps to come. */
 export const changeStepDuration = (
   planning: DayPlanning,
   stepId: string,
   durationMin: number,
   travelMin: number,
-): PlanningChanges =>
-  buildSchedule(
+  liveNow: Date | null = null,
+): PlanningChanges => {
+  const changed = planning.steps.find(({ step }) => step.id === stepId);
+  if (!changed || changed.step.finished_at) return { reschedule: [], placements: [] };
+  const next: DayPlanning = {
+    ...planning,
+    steps: planning.steps.map((view) => (view === changed ? { ...view, durationMin } : view)),
+  };
+  const { reschedule, placements } = buildSchedule(
     planning.day,
-    stepItems(planning).map((item) =>
-      item.kind === 'step' && item.id === stepId ? { ...item, durationMin } : item,
-    ),
-    currentStart(planning),
+    stepItems(next),
+    notBefore(next, currentStart(next), travelMin, liveNow),
     travelMin,
   );
+  if (!changed.step.started_at) return { reschedule, placements };
+  const { scheduled_for: scheduledFor } = changed.step;
+  return { reschedule: [{ id: stepId, scheduledFor, durationMin }, ...reschedule], placements };
+};
 
 /** Places one activity after the last step (or at the suggested start of an empty day). */
 export const appendActivity = (
   planning: DayPlanning,
   activityId: string,
   travelMin: number,
+  liveNow: Date | null = null,
 ): ActivityPlacement => {
   const last = planning.steps[planning.steps.length - 1];
   const start = last
@@ -285,7 +333,10 @@ export const appendActivity = (
     : toMinutes(planning.suggestedStart);
   return {
     activityId,
-    scheduledFor: dateAtMinutes(planning.day, start),
+    scheduledFor: dateAtMinutes(
+      planning.day,
+      toMinutes(notBefore(planning, fromMinutes(start), travelMin, liveNow)),
+    ),
     durationMin: DEFAULT_STEP_DURATION_MIN,
   };
 };

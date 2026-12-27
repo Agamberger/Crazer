@@ -1,11 +1,12 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppModal, InlineAlert, SectionHeader } from '@/shared/components';
 import { useMapStore } from '@/features/carte/store/useMapStore';
 import { spacing } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
 import { useProgrammePlacement } from '../../hooks/useProgrammePlacement';
+import { PlannedOutingsTimeline } from '../PlannedOutingsTimeline';
 import { ProgrammeDragProvider } from './what/ProgrammeDragContext';
 import { ProgrammeDragScrollView } from './what/ProgrammeDragParts';
 import { WhatActivitiesSection } from './what/WhatActivitiesSection';
@@ -24,7 +25,7 @@ export interface WhatPanelProps {
 
 /**
  * « Quoi ? » panel of the hub: type and guided questions, description and status, activity
- * votes, steps of the outing.
+ * votes, steps of the outing. Once the outing is over: its details, and its steps to read.
  */
 export const WhatPanel: React.FC<WhatPanelProps> = ({
   visible,
@@ -42,6 +43,26 @@ export const WhatPanel: React.FC<WhatPanelProps> = ({
     onClose();
     navigate();
   };
+
+  // What the group did does not change any more.
+  if (outing.status === 'done') {
+    return (
+      <AppModal
+        visible={visible}
+        onClose={onClose}
+        variant="slideOver"
+        title="Quoi ?"
+        testID="hub-what-panel"
+      >
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <SectionHeader title="Détails" />
+          <WhatDetailsSection outing={outing} isOrganizer={isOrganizer} />
+          <SectionHeader title="Programme" />
+          <PlannedOutingsTimeline plannedOutings={placement.steps} canEdit={false} />
+        </ScrollView>
+      </AppModal>
+    );
+  }
 
   return (
     <AppModal

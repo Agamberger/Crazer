@@ -507,6 +507,42 @@ export type Database = {
           },
         ]
       }
+      outing_presences: {
+        Row: {
+          outing_id: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          outing_id: string
+          status: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          outing_id?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outing_presences_outing_id_fkey"
+            columns: ["outing_id"]
+            isOneToOne: false
+            referencedRelation: "outings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outing_presences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       outing_step_options: {
         Row: {
           created_at: string
@@ -983,12 +1019,15 @@ export type Database = {
           decided_option_id: string | null
           description: string | null
           duration_min: number | null
+          ended_outing: boolean
+          finished_at: string | null
           id: string
           notes: string | null
           outing_id: string
           place_id: string | null
           question_title: string | null
           scheduled_for: string
+          started_at: string | null
           status: Database["public"]["Enums"]["planned_outing_status"]
           title: string
           updated_at: string
@@ -1001,12 +1040,15 @@ export type Database = {
           decided_option_id?: string | null
           description?: string | null
           duration_min?: number | null
+          ended_outing?: boolean
+          finished_at?: string | null
           id?: string
           notes?: string | null
           outing_id: string
           place_id?: string | null
           question_title?: string | null
           scheduled_for: string
+          started_at?: string | null
           status?: Database["public"]["Enums"]["planned_outing_status"]
           title: string
           updated_at?: string
@@ -1019,12 +1061,15 @@ export type Database = {
           decided_option_id?: string | null
           description?: string | null
           duration_min?: number | null
+          ended_outing?: boolean
+          finished_at?: string | null
           id?: string
           notes?: string | null
           outing_id?: string
           place_id?: string | null
           question_title?: string | null
           scheduled_for?: string
+          started_at?: string | null
           status?: Database["public"]["Enums"]["planned_outing_status"]
           title?: string
           updated_at?: string
@@ -1359,6 +1404,10 @@ export type Database = {
         Args: { p_outing_id: string; p_placements: Json; p_steps: Json }
         Returns: undefined
       }
+      assert_can_end_outing: {
+        Args: { p_outing: Database["public"]["Tables"]["outings"]["Row"] }
+        Returns: undefined
+      }
       can_view_profile_email: { Args: { p_target: string }; Returns: boolean }
       choose_outing_activity: {
         Args: { p_activity_id: string }
@@ -1380,6 +1429,10 @@ export type Database = {
       }
       decide_outing_step: {
         Args: { p_option_id?: string; p_step_id: string }
+        Returns: undefined
+      }
+      delay_outing_step: {
+        Args: { p_minutes: number; p_step_id: string }
         Returns: undefined
       }
       delete_place_photo: { Args: { p_photo_id: string }; Returns: undefined }
@@ -1435,6 +1488,7 @@ export type Database = {
         Returns: string
       }
       equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      finish_outing: { Args: { p_outing_id: string }; Returns: undefined }
       geometry: { Args: { "": string }; Returns: unknown }
       geometry_above: {
         Args: { geom1: unknown; geom2: unknown }
@@ -1614,6 +1668,30 @@ export type Database = {
         }
         Returns: undefined
       }
+      lock_live_outing: {
+        Args: {
+          p_outing_id: string
+          p_status: Database["public"]["Enums"]["outing_status"]
+        }
+        Returns: {
+          cover_image: string | null
+          created_at: string
+          created_by: string
+          description: string | null
+          id: string
+          outing_type: Database["public"]["Enums"]["outing_type"] | null
+          start_date: string | null
+          status: Database["public"]["Enums"]["outing_status"]
+          title: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "outings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       lock_outing_step: {
         Args: { p_organizer_only: boolean; p_step_id: string }
         Returns: {
@@ -1624,12 +1702,14 @@ export type Database = {
           decided_option_id: string | null
           description: string | null
           duration_min: number | null
+          finished_at: string | null
           id: string
           notes: string | null
           outing_id: string
           place_id: string | null
           question_title: string | null
           scheduled_for: string
+          started_at: string | null
           status: Database["public"]["Enums"]["planned_outing_status"]
           title: string
           updated_at: string
@@ -1644,6 +1724,10 @@ export type Database = {
       longtransactionsenabled: { Args: never; Returns: boolean }
       lower_outing_start_date: {
         Args: { p_earliest: string; p_outing_id: string }
+        Returns: undefined
+      }
+      move_outing_to_step: {
+        Args: { p_outing_id: string; p_step_id: string }
         Returns: undefined
       }
       osm_place_detail_tag_keys: { Args: never; Returns: string[] }
@@ -1761,6 +1845,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      resume_outing: { Args: { p_outing_id: string }; Returns: undefined }
       scrub_google_image_ref: { Args: { p_image: string }; Returns: string }
       scrub_osm_places: { Args: never; Returns: undefined }
       search_places: {
@@ -1818,6 +1903,10 @@ export type Database = {
       }
       set_outing_days: {
         Args: { p_days: string[]; p_outing_id: string }
+        Returns: undefined
+      }
+      set_outing_presence: {
+        Args: { p_outing_id: string; p_status: string; p_step_id?: string }
         Returns: undefined
       }
       st_3dclosestpoint: {
@@ -2401,6 +2490,8 @@ export type Database = {
         Args: { geom: unknown; move: number; wrap: number }
         Returns: unknown
       }
+      start_outing: { Args: { p_outing_id: string }; Returns: undefined }
+      start_outing_step: { Args: { p_step_id: string }; Returns: undefined }
       unaccent: { Args: { "": string }; Returns: string }
       unlockrows: { Args: { "": string }; Returns: number }
       updategeometrysrid: {

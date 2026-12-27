@@ -75,6 +75,27 @@ describe('getFeaturedOuting', () => {
   });
 });
 
+describe('getFeaturedOuting: forgotten outings', () => {
+  const next = outing({ id: 'next', start_date: new Date(2026, 9, 24, 18).toISOString() });
+  const live = (day: number, type: OutingRow['outing_type'] = null) =>
+    outing({
+      id: 'live',
+      status: 'ongoing',
+      outing_type: type,
+      start_date: new Date(2026, 9, day, 18).toISOString(),
+    });
+
+  it('an outing nobody finished no longer hides the next one', () => {
+    expect(getFeaturedOuting([live(22), next], NOW)?.id).toBe('live');
+    expect(getFeaturedOuting([live(20), next], NOW)?.id).toBe('next');
+    expect(getFeaturedOuting([live(20)], NOW)).toBeNull();
+  });
+
+  it('holidays last longer', () => {
+    expect(getFeaturedOuting([live(18, 'holidays'), next], NOW)?.id).toBe('live');
+  });
+});
+
 describe('getOutingProgress', () => {
   const steps = [
     step('a', 18, 60),
@@ -108,6 +129,21 @@ describe('getOutingProgress', () => {
     const planned = getOutingProgress(outing({ status: 'planned' }), steps, between);
     expect(planned.isLive).toBe(false);
     expect(planned.step?.id).toBe('c');
+  });
+
+  it('follows the group once started from its page, whatever the planned hours', () => {
+    const [a, b, c] = steps;
+    const started = new Date(2026, 9, 22, 18).toISOString();
+    const live = [
+      { ...a, started_at: started, finished_at: started },
+      { ...b, scheduled_for: started, started_at: started, finished_at: null },
+      { ...c, started_at: null, finished_at: null },
+    ];
+    const progress = getOutingProgress(outing({ status: 'ongoing' }), live, NOW);
+    expect(progress).toMatchObject({ stepNumber: 2, stepIsCurrent: true });
+    expect(progress.step?.id).toBe('b');
+    // Longer than planned: its planned end means nothing any more.
+    expect(progress.endsAt).toBeNull();
   });
 
   it('sans étape à venir ni en cours', () => {

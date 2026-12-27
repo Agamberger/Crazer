@@ -2,6 +2,7 @@ import { PlannedOutingRow } from '@/shared/types';
 import { OutingMember } from '../types/scheduling';
 import { OptionView, OutingPlace, StepChoicesData, StepGroup, ThreadStep } from '../types/thread';
 import { attendingMembers } from './availabilityUtils';
+import { stepPhase } from './liveUtils';
 import { sortProgrammeSteps } from './programmeUtils';
 import { isSameWish, normalizeText } from './wishUtils';
 
@@ -87,7 +88,13 @@ export const buildThreadSteps = (
   userId: string | null,
 ): ThreadStep[] => {
   const attending = attendingMembers(members);
-  const active = sortProgrammeSteps(steps.filter((step) => step.status !== 'cancelled'));
+  const planned = sortProgrammeSteps(steps.filter((step) => step.status !== 'cancelled'));
+  // On the day: what is done, the step in progress, then the ones to come, even if late.
+  const active = [
+    ...planned.filter((step) => stepPhase(step) === 'done'),
+    ...planned.filter((step) => stepPhase(step) === 'current'),
+    ...planned.filter((step) => stepPhase(step) === 'upcoming'),
+  ];
 
   return active.map((step, index): ThreadStep => {
     const base = { step, number: index + 1 };

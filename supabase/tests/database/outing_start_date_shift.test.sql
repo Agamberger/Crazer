@@ -5,7 +5,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
-SELECT plan(5);
+SELECT plan(6);
 
 INSERT INTO public.outings (id, title, created_by, status)
 VALUES ('caaaaaaa-0000-4000-8000-000000000001', 'Sans date',
@@ -50,6 +50,16 @@ SELECT pg_temp.set_date(NULL);
 SELECT pg_temp.set_date('2099-06-12T10:00Z');
 SELECT is(pg_temp.times(), 'Resto 12 10:00, Bar 12 11:00, Ciné 12 12:00',
   'changed for an earlier day : the programme follows');
+
+-- Adding something the day before (planning of the day) is not moving the outing.
+SELECT set_config('request.jwt.claims',
+  '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', true);
+INSERT INTO public.outing_activities (id, outing_id, title, proposed_by)
+VALUES ('daaaaaaa-0000-4000-8000-000000000001', 'caaaaaaa-0000-4000-8000-000000000001', 'Apéro',
+        '11111111-1111-1111-1111-111111111111');
+SELECT public.place_outing_activity('daaaaaaa-0000-4000-8000-000000000001', '2099-06-11T10:00Z', 60);
+SELECT is(pg_temp.times(), 'Apéro 11 10:00, Resto 12 10:00, Bar 12 11:00, Ciné 12 12:00',
+  'a step added the day before : the others stay on their day');
 
 SELECT * FROM finish();
 ROLLBACK;

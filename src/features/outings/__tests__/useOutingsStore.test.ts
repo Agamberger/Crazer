@@ -41,6 +41,34 @@ describe('useOutingsStore', () => {
     });
   });
 
+  it('refreshOuting updates the outing silently, even while a step is edited', async () => {
+    const outing = { id: 'o1', title: 'New' } as OutingRow;
+    useOutingsStore.setState({
+      outings: [{ ...outing, title: 'Old' }],
+      selectedOutingId: 'o1',
+      error: 'Enregistrement impossible',
+    });
+    const flags: boolean[] = [];
+    const stop = useOutingsStore.subscribe((state) =>
+      flags.push(state.isLoading || state.isLoadingPlannedOutings),
+    );
+    (outingService.getOutingById as jest.Mock).mockResolvedValue(outing);
+    (outingService.fetchPlannedOutings as jest.Mock).mockResolvedValue([{ id: 's1' }]);
+    await useOutingsStore.getState().refreshOuting('o1');
+    expect(useOutingsStore.getState()).toMatchObject({
+      outings: [{ title: 'New' }],
+      plannedOutings: [{ id: 's1' }],
+      error: 'Enregistrement impossible',
+    });
+    expect(flags).not.toContain(true);
+
+    // Without network: nothing changes, nothing is reported.
+    (outingService.getOutingById as jest.Mock).mockRejectedValue(new Error('offline'));
+    await useOutingsStore.getState().refreshOuting('o1');
+    expect(useOutingsStore.getState().plannedOutings).toEqual([{ id: 's1' }]);
+    stop();
+  });
+
   it('fetchOutings populates outings state', async () => {
     const mockOutings: OutingRow[] = [
       {
@@ -247,6 +275,9 @@ describe('useOutingsStore', () => {
           choice_status: null,
           decided_option_id: null,
           question_title: null,
+          started_at: null,
+          finished_at: null,
+          ended_outing: false,
           id: 'po-1',
           outing_id: 'out-1',
           title: 'Étape 1',
@@ -303,6 +334,9 @@ describe('useOutingsStore', () => {
           choice_status: null,
           decided_option_id: null,
           question_title: null,
+          started_at: null,
+          finished_at: null,
+          ended_outing: false,
           id: 'po-stale',
           outing_id: 'out-1',
           title: 'Étape périmée',
@@ -342,6 +376,9 @@ describe('useOutingsStore', () => {
         choice_status: null,
         decided_option_id: null,
         question_title: null,
+        started_at: null,
+        finished_at: null,
+        ended_outing: false,
         id: 'po-first',
         outing_id: 'out-1',
         title: 'Étape 1',
@@ -434,6 +471,9 @@ describe('useOutingsStore', () => {
         choice_status: null,
         decided_option_id: null,
         question_title: null,
+        started_at: null,
+        finished_at: null,
+        ended_outing: false,
         id: 'po-custom',
         ...payload,
         description: 'Dîner sympa',
@@ -474,6 +514,9 @@ describe('useOutingsStore', () => {
         choice_status: null,
         decided_option_id: null,
         question_title: null,
+        started_at: null,
+        finished_at: null,
+        ended_outing: false,
         id: 'po-1',
         outing_id: 'out-1',
         title: 'Étape 1',
@@ -498,6 +541,9 @@ describe('useOutingsStore', () => {
         choice_status: null,
         decided_option_id: null,
         question_title: null,
+        started_at: null,
+        finished_at: null,
+        ended_outing: false,
         id: 'po-2',
         outing_id: 'out-1',
         title: 'Étape 2',
@@ -535,6 +581,9 @@ describe('useOutingsStore', () => {
         choice_status: null,
         decided_option_id: null,
         question_title: null,
+        started_at: null,
+        finished_at: null,
+        ended_outing: false,
         id: 'po-1',
         outing_id: 'out-1',
         title: 'Ancien titre',
@@ -567,6 +616,9 @@ describe('useOutingsStore', () => {
         choice_status: null,
         decided_option_id: null,
         question_title: null,
+        started_at: null,
+        finished_at: null,
+        ended_outing: false,
         id: 'po-1',
         outing_id: 'out-1',
         title: 'Étape à supprimer',

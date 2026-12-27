@@ -55,8 +55,9 @@ export const OutingPlanning: React.FC<OutingPlanningProps> = ({ outingId, onClos
   }
 
   const { planning } = plan;
-  const canSuggest =
-    !!planning && (planning.steps.length > 0 || planning.unplacedActivities.length > 0);
+  /** The steps the organizer can still reorder. */
+  const upcoming = planning?.steps.filter(({ step }) => !step.started_at) ?? [];
+  const canSuggest = !!planning && (upcoming.length > 0 || planning.unplacedActivities.length > 0);
 
   return (
     <Screen
@@ -129,13 +130,13 @@ export const OutingPlanning: React.FC<OutingPlanningProps> = ({ outingId, onClos
             />
           ) : (
             <View testID="planning-steps">
-              {planning.steps.map((view, index) => (
+              {planning.steps.map((view) => (
                 <React.Fragment key={view.step.id}>
                   <PlanningGapRow gap={view.gapBefore} testID={`planning-gap-${view.step.id}`} />
                   <PlanningStepCard
                     view={view}
-                    isFirst={index === 0}
-                    isLast={index === planning.steps.length - 1}
+                    isFirst={view === upcoming[0]}
+                    isLast={view === upcoming[upcoming.length - 1]}
                     canEdit={plan.isOrganizer}
                     isSaving={plan.isSaving}
                     onMove={(id, direction) => void plan.move(id, direction)}

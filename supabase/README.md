@@ -116,6 +116,14 @@ Les données de test sont découpées de manière modulaire dans le dossier `sup
 - `outing_map_places(p_outing_id)` (`SECURITY INVOKER`): places of the steps, options and wishes with their coordinates.
 - Realtime: both tables and `outings` (date and name shown live on the outing page).
 
+### Outing in progress (`outing_live`)
+
+- `outings.status`: `ongoing` once started, `done` once finished. `planned_outings.started_at` / `finished_at`: done (both), in progress (started only, one per outing), to come. Not writable by the clients.
+- **`outing_presences`**: `on_the_way`, `here` or `left`, one row per attendee (`PRIMARY KEY (outing_id, user_id)`), read by the members (RLS), live through realtime. Declared by hand: no position is stored.
+- RPCs, for the attendees: `start_outing`, `start_outing_step` (finishes the step in progress), `delay_outing_step(p_step_id, p_minutes)`, `set_outing_presence(p_outing_id, p_status, p_step_id)` (refused when `p_step_id` is no longer in progress). For the organizer, or any attendee once the organizer has `left` or a day after the start (14 days for `holidays`): `finish_outing`, `resume_outing`.
+- The trigger `outings_follow_status` finishes the step in progress when the outing becomes `done` or `cancelled`, however it does (`planned_outings.ended_outing`), and reopens that same step when it is `ongoing` again.
+- `reschedule_outing_steps` leaves the started steps where they are, and `lower_outing_start_date` makes room for an earlier step without moving the others.
+
 ### Planning of the day (step 6)
 
 - **`planned_outings`** stays the single model of the day's steps (no parallel table): the order is `scheduled_for`, the length `duration_min`. New column **`activity_id`** (nullable): composite FK `(activity_id, outing_id)` → `outing_activities (id, outing_id)` `ON DELETE SET NULL (activity_id)` (deleting the activity keeps the step, unlinked), partial unique index (an activity is placed once; a `cancelled` step frees it). Clients cannot write `activity_id` (column-level `INSERT` grant without it, no `UPDATE` grant); members still insert manual steps.

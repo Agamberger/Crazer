@@ -126,42 +126,52 @@ export const useOutingPlanning = (outingId: string | undefined): UseOutingPlanni
     [outingId],
   );
 
+  /** During the outing, nothing is moved into the past. */
+  const isLive = outing?.status === 'ongoing';
+  const liveNow = useCallback(() => (isLive ? new Date() : null), [isLive]);
+
   const suggest = useCallback(async () => {
     if (!planning) return;
-    await apply(suggestPlanning(planning, travelMin), 'Impossible d’appliquer la suggestion.');
-  }, [planning, travelMin, apply]);
+    await apply(
+      suggestPlanning(planning, travelMin, liveNow()),
+      'Impossible d’appliquer la suggestion.',
+    );
+  }, [planning, travelMin, liveNow, apply]);
 
   const move = useCallback(
     async (stepId: string, direction: MoveDirection) => {
       if (!planning) return;
       await apply(
-        moveStep(planning, stepId, direction, travelMin),
+        moveStep(planning, stepId, direction, travelMin, liveNow()),
         'Impossible de déplacer l’étape.',
       );
     },
-    [planning, travelMin, apply],
+    [planning, travelMin, liveNow, apply],
   );
 
   const setDuration = useCallback(
     async (stepId: string, durationMin: number) => {
       if (!planning) return;
       await apply(
-        changeStepDuration(planning, stepId, durationMin, travelMin),
+        changeStepDuration(planning, stepId, durationMin, travelMin, liveNow()),
         'Impossible de modifier la durée.',
       );
     },
-    [planning, travelMin, apply],
+    [planning, travelMin, liveNow, apply],
   );
 
   const place = useCallback(
     async (activityId: string) => {
       if (!planning) return;
       await apply(
-        { reschedule: [], placements: [appendActivity(planning, activityId, travelMin)] },
+        {
+          reschedule: [],
+          placements: [appendActivity(planning, activityId, travelMin, liveNow())],
+        },
         'Impossible de placer cette activité.',
       );
     },
-    [planning, travelMin, apply],
+    [planning, travelMin, liveNow, apply],
   );
 
   const saveMyAvailability = useCallback(

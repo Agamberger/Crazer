@@ -1,3 +1,4 @@
+import { PlanningChanges } from '../types/planning';
 import { PlannedOutingRow } from '@/shared/types';
 import { OutingActivity } from '../types/activities';
 import { MemberAvailability, OutingMember } from '../types/scheduling';
@@ -58,6 +59,9 @@ const step = (
   choice_status: null,
   decided_option_id: null,
   question_title: null,
+  started_at: null,
+  finished_at: null,
+  ended_outing: false,
   place_id: null,
   title: id,
   description: null,
@@ -247,5 +251,55 @@ describe('planningUtils — day planning', () => {
     });
     const empty = buildDayPlanning(DAY, [], activities, AVAILABILITIES, MEMBERS);
     expect(appendActivity(empty, 'a-any', 15).scheduledFor).toBe(dateAtMinutes(DAY, 840));
+  });
+});
+
+describe('planningUtils — during the outing', () => {
+  const at = (time: string) => dateAtMinutes(DAY, toMinutes(time));
+  const steps = [
+    step('resto', '19:00', 60, { started_at: at('19:00'), finished_at: at('20:30') }),
+    step('bar', '20:30', 60, { started_at: at('20:30') }),
+    step('cine', '20:45', 60),
+    step('jeux', '22:30', 60),
+  ];
+  const planning = buildDayPlanning(DAY, steps, [], AVAILABILITIES, MEMBERS);
+  const now = new Date(at('21:00'));
+  const times = (changes: PlanningChanges | null) =>
+    changes?.reschedule.map(({ id, scheduledFor }) => [id, scheduledFor]);
+
+  it('the suggestion only moves what comes next, after the step in progress', () => {
+    expect(times(suggestPlanning(planning, 15, now))).toEqual([
+      ['cine', at('21:45')],
+      ['jeux', at('23:00')],
+    ]);
+    // It lasts longer than planned: not before now.
+    expect(times(suggestPlanning(planning, 15, new Date(at('22:00'))))?.[0]).toEqual([
+      'cine',
+      at('22:00'),
+    ]);
+  });
+
+  it('only the steps to come are reordered', () => {
+    expect(moveStep(planning, 'resto', 'down', 0, now)).toBeNull();
+    expect(moveStep(planning, 'cine', 'up', 0, now)).toBeNull();
+    expect(times(moveStep(planning, 'jeux', 'up', 0, now))).toEqual([
+      ['jeux', at('21:30')],
+      ['cine', at('22:30')],
+    ]);
+  });
+
+  it('the step in progress can last longer, a finished one does not change', () => {
+    const changes = changeStepDuration(planning, 'bar', 120, 0, now);
+    expect(changes.reschedule).toEqual([
+      { id: 'bar', scheduledFor: at('20:30'), durationMin: 120 },
+      { id: 'cine', scheduledFor: at('22:30'), durationMin: 60 },
+      { id: 'jeux', scheduledFor: at('23:30'), durationMin: 60 },
+    ]);
+    expect(changeStepDuration(planning, 'resto', 120, 0, now).reschedule).toEqual([]);
+  });
+
+  it('an activity is not placed in the past', () => {
+    const early = buildDayPlanning(DAY, [steps[0]], [], AVAILABILITIES, MEMBERS);
+    expect(appendActivity(early, 'a', 0, now).scheduledFor).toBe(at('21:00'));
   });
 });

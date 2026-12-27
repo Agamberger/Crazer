@@ -52,6 +52,9 @@ const STEP: PlannedOutingRow = {
   choice_status: 'open',
   decided_option_id: null,
   question_title: null,
+  started_at: null,
+  finished_at: null,
+  ended_outing: false,
   place_id: null,
   title: 'Resto',
   description: null,
@@ -348,6 +351,19 @@ describe('OutingThread: options of a step', () => {
     expect(queryByTestId('next-idea-Resto')).toBeNull();
   });
 
+  it('a wish the group already has gets my vote instead of a second row', async () => {
+    mockUserId = 'bob';
+    setSteps([]);
+    votes.fetchActivities.mockResolvedValue([wish('a1', 'Resto')]);
+    votes.castVote.mockResolvedValue(undefined);
+    const { getByTestId } = await renderPage();
+    fireEvent.press(getByTestId('btn-thread-add-wish'));
+    fireEvent.changeText(getByTestId('input-idea'), ' resto ');
+    await act(async () => fireEvent.press(getByTestId('btn-propose-idea')));
+    expect(votes.proposeActivity).not.toHaveBeenCalled();
+    expect(votes.castVote).toHaveBeenCalledWith('o1', 'a1', 'bob', 'accepted');
+  });
+
   it('tapping a quick idea twice adds it once', async () => {
     votes.proposeActivity.mockImplementation(async () => {
       votes.fetchActivities.mockResolvedValue([wish('a9', 'Bar')]);
@@ -414,12 +430,12 @@ describe('OutingThread: options of a step', () => {
 describe('OutingThread: live', () => {
   it('reloads the outing (date chosen elsewhere), its steps and choices on a change', async () => {
     await renderPage();
-    const { fetchOutingById, fetchPlannedOutings } = useOutingsStore.getState();
+    const refreshOuting = jest.fn();
+    useOutingsStore.setState({ refreshOuting });
     choices.fetchStepChoices.mockClear();
     const [, onChange] = choices.subscribeToSteps.mock.calls[0];
     await act(async () => onChange());
-    expect(fetchOutingById).toHaveBeenCalledWith('o1');
-    expect(fetchPlannedOutings).toHaveBeenCalledTimes(2);
+    expect(refreshOuting).toHaveBeenCalledWith('o1');
     expect(choices.fetchStepChoices).toHaveBeenCalledWith('o1');
   });
 });

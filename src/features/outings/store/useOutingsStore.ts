@@ -28,6 +28,11 @@ interface OutingsState {
 
   fetchOutings: () => Promise<OutingRow[]>;
   fetchOutingById: (id: string) => Promise<OutingRow | null>;
+  /**
+   * Reloads an outing and its steps without any loading or error state, for what the user did
+   * not ask for (live updates): nothing changes when it fails.
+   */
+  refreshOuting: (id: string) => Promise<void>;
   createOuting: (userId: string) => Promise<OutingRow>;
   updateOuting: (id: string, updates: OutingUpdate) => Promise<OutingRow | null>;
   deleteOuting: (id: string) => Promise<boolean>;
@@ -96,6 +101,26 @@ export const useOutingsStore = create<OutingsState>((set, get) => ({
       const message = err instanceof Error ? err.message : 'Erreur lors du chargement de la sortie';
       setLive({ error: message, isLoading: false });
       return null;
+    }
+  },
+
+  refreshOuting: async (id: string) => {
+    // Ignore les réponses arrivées après une déconnexion (compte suivant).
+    const setLive = bindSetToSession(set);
+    try {
+      const [outing, steps] = await Promise.all([
+        outingService.getOutingById(id),
+        outingService.fetchPlannedOutings(id),
+      ]);
+      setLive((state) => ({
+        outings: outing ? state.outings.map((o) => (o.id === id ? outing : o)) : state.outings,
+        plannedOutings:
+          state.selectedOutingId === id || state.selectedOutingId === null
+            ? steps
+            : state.plannedOutings,
+      }));
+    } catch {
+      // The outing stays as it was; the next update loads it again.
     }
   },
 

@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { AppText, Card } from '@/shared/components';
 import { makeStyles, radii, spacing } from '@/shared/theme';
 
-export type ThreadCardTone = 'question' | 'done' | 'next';
+export type ThreadCardTone = 'question' | 'done' | 'next' | 'past';
 
 export interface ThreadCardProps {
   /** « ? », « ✓ », « + » or the number of the step. */
@@ -14,6 +14,8 @@ export interface ThreadCardProps {
   title: string;
   /** Button on the right of the title. */
   action?: React.ReactNode;
+  /** Where the group is right now: stands out from the other cards. */
+  isHighlighted?: boolean;
   children?: React.ReactNode;
   testID?: string;
 }
@@ -25,12 +27,13 @@ export const ThreadCard: React.FC<ThreadCardProps> = ({
   status,
   title,
   action,
+  isHighlighted = false,
   children,
   testID,
 }) => {
   const styles = useStyles();
   return (
-    <Card style={styles.card} testID={testID}>
+    <Card style={[styles.card, isHighlighted && styles.highlighted]} testID={testID}>
       <View style={styles.header}>
         <View style={[styles.mark, styles[tone]]} accessibilityElementsHidden>
           <AppText weight="bold" style={styles[`${tone}Text`]}>
@@ -67,6 +70,10 @@ const useStyles = makeStyles(({ colors }) => ({
     flexDirection: 'row',
     gap: spacing.sm + 4,
   },
+  highlighted: {
+    borderColor: colors.primary,
+    borderWidth: 2,
+  },
   mark: {
     alignItems: 'center',
     borderRadius: radii.full,
@@ -79,6 +86,12 @@ const useStyles = makeStyles(({ colors }) => ({
   },
   nextText: {
     color: colors.textPrimary,
+  },
+  past: {
+    backgroundColor: colors.surfaceLight,
+  },
+  pastText: {
+    color: colors.primaryText,
   },
   question: {
     backgroundColor: colors.secondary,

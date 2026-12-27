@@ -52,7 +52,11 @@ export const useProgrammePlacement = (outing: OutingRow): UseProgrammePlacementR
         outing.created_by,
       );
       const start = defaultProgrammeStart(outing, days, new Date(), slots);
-      const placement = placementAt(current, index, start);
+      const planned = placementAt(current, index, start);
+      // During the outing, nothing can be added in the past.
+      const now = new Date().toISOString();
+      const isLate = outing.status === 'ongoing' && planned.scheduledFor < now;
+      const placement = isLate ? { ...planned, scheduledFor: now } : planned;
       try {
         await placeActivity({ outingId: outing.id, activityId, ...placement });
         return true;

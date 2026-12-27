@@ -1,5 +1,6 @@
 import { UNDATED_OUTING_LABEL } from '@/shared/constants/outings';
 import { OutingRow, PlannedOutingRow } from '@/shared/types';
+import { isForgottenOuting } from '@/shared/utils/outingUtils';
 import { OutingInvitation } from '@/features/outings/types/scheduling';
 import { getNextOuting, isActiveOuting } from './homeUtils';
 
@@ -65,9 +66,17 @@ export const getDateTile = (value: string | null): { weekday: string; day: strin
   };
 };
 
-/** The outing to put forward: the one in progress, else the next one (see `getNextOuting`). */
-export const getFeaturedOuting = (outings: OutingRow[], now: Date = new Date()): OutingRow | null =>
-  outings.find((o) => o.status === 'ongoing') ?? getNextOuting(outings, now);
+/**
+ * The outing to put forward: the one in progress, else the next one (see `getNextOuting`).
+ * One started long ago that nobody finished is ignored.
+ */
+export const getFeaturedOuting = (
+  outings: OutingRow[],
+  now: Date = new Date(),
+): OutingRow | null => {
+  const current = outings.filter((outing) => !isForgottenOuting(outing, now));
+  return current.find((o) => o.status === 'ongoing') ?? getNextOuting(current, now);
+};
 
 /** Where an outing stands: which step is happening now (or comes next). */
 export interface OutingProgress {
@@ -81,7 +90,7 @@ export interface OutingProgress {
   step: PlannedOutingRow | null;
   /** The step is in progress right now (otherwise it is the next one). */
   stepIsCurrent: boolean;
-  /** End of `step`. */
+  /** End of `step`; `null` when the group stays longer than planned. */
   endsAt: Date | null;
 }
 
@@ -100,12 +109,20 @@ export const getOutingProgress = (
     .sort((a, b) => new Date(a.scheduled_for).getTime() - new Date(b.scheduled_for).getTime());
   const nowTime = now.getTime();
 
-  const currentIndex = ordered.findIndex(
-    (step) => new Date(step.scheduled_for).getTime() <= nowTime && nowTime < stepEnd(step),
+  // Started from its page, the outing goes at the pace of the group, not of the clock.
+  const isFollowed = outing.status === 'ongoing' && ordered.some((step) => step.started_at);
+  const currentIndex = ordered.findIndex((step) =>
+    isFollowed
+      ? step.started_at && !step.finished_at
+      : new Date(step.scheduled_for).getTime() <= nowTime && nowTime < stepEnd(step),
   );
-  const nextIndex = ordered.findIndex((step) => new Date(step.scheduled_for).getTime() > nowTime);
+  const nextIndex = ordered.findIndex((step) =>
+    isFollowed ? !step.started_at : new Date(step.scheduled_for).getTime() > nowTime,
+  );
   const index = currentIndex >= 0 ? currentIndex : nextIndex;
   const step = index >= 0 ? ordered[index] : null;
+  /** The group stays longer than planned. */
+  const isOvertime = isFollowed && currentIndex >= 0 && step !== null && stepEnd(step) < nowTime;
 
   return {
     isLive: currentIndex >= 0 || outing.status === 'ongoing',
@@ -113,7 +130,7 @@ export const getOutingProgress = (
     stepNumber: index >= 0 ? index + 1 : 0,
     step,
     stepIsCurrent: currentIndex >= 0,
-    endsAt: step ? new Date(stepEnd(step)) : null,
+    endsAt: step && !isOvertime ? new Date(stepEnd(step)) : null,
   };
 };
 

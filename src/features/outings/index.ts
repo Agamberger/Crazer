@@ -62,3 +62,5 @@ export * from './hooks/useOutingHub';
 export * from './hooks/useInviteFriends';
 export * from './components/hub/CreateOutingScreen';
 export * from './components/hub/OutingHub';
+export * from './store/useOutingLiveStore';
+export * from './types/live';
