@@ -38,6 +38,7 @@ export const useOutingHub = (outingId: string): UseOutingHubResult => {
   const updateOuting = useOutingsStore((state) => state.updateOuting);
   const selectOuting = useOutingsStore((state) => state.selectOuting);
   const fetchPlannedOutings = useOutingsStore((state) => state.fetchPlannedOutings);
+  const refreshOuting = useOutingsStore((state) => state.refreshOuting);
   const fetchAnswers = useOutingAnswersStore((state) => state.fetchAnswers);
   const fetchActivities = useActivityVotesStore((state) => state.fetchActivities);
 
@@ -52,9 +53,11 @@ export const useOutingHub = (outingId: string): UseOutingHubResult => {
     useCallback(() => {
       selectOuting(outingId);
       void fetchPlannedOutings(outingId);
+      // The one known from the list may be old: a date chosen, or the outing started since.
+      void refreshOuting(outingId);
       void fetchAnswers(outingId);
       void fetchActivities(outingId);
-    }, [outingId, selectOuting, fetchPlannedOutings, fetchAnswers, fetchActivities]),
+    }, [outingId, selectOuting, fetchPlannedOutings, refreshOuting, fetchAnswers, fetchActivities]),
   );
 
   const members = useMemo(() => scheduling?.members ?? [], [scheduling]);

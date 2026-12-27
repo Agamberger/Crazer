@@ -41,6 +41,10 @@ export const WhatStepsSection: React.FC<WhatStepsSectionProps> = ({
 
   const saveStep = async (updates: PlannedOutingUpdate) => {
     if (!editedStep) return;
+    if (Object.keys(updates).length === 0) {
+      closeEdition();
+      return;
+    }
     const updated = await updatePlannedOuting(editedStep.id, updates);
     if (updated) closeEdition();
   };

@@ -66,4 +66,14 @@ describe('useStepBaseDate', () => {
     await act(async () => release(new Date('2026-11-20T18:00:00.000Z')));
     expect(result.current?.toISOString()).toBe('2026-11-20T18:00:00.000Z');
   });
+
+  it('starts now for an outing in progress', () => {
+    const before = Date.now();
+    const live = makeOuting({ status: 'ongoing', start_date: '2020-01-01T18:00:00.000Z' });
+    const { result, rerender } = renderHook(() => useStepBaseDate(live));
+    const date = result.current;
+    expect(date?.getTime()).toBeGreaterThanOrEqual(before);
+    rerender({});
+    expect(result.current?.getTime()).toBe(date?.getTime());
+  });
 });

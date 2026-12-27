@@ -1,7 +1,9 @@
 import { PlannedOutingRow } from '@/shared/types';
+import { isKeptStep } from '@/shared/utils/outingUtils';
 import { OutingMember } from '../types/scheduling';
 import { OptionView, OutingPlace, StepChoicesData, StepGroup, ThreadStep } from '../types/thread';
 import { attendingMembers } from './availabilityUtils';
+import { isSameDay } from './calendarUtils';
 import { stepPhase } from './liveUtils';
 import { sortProgrammeSteps } from './programmeUtils';
 import { isSameWish, normalizeText } from './wishUtils';
@@ -75,7 +77,7 @@ export const buildGroups = (
 };
 
 /**
- * Steps of an outing as shown in the thread, in chronological order (cancelled ones excluded).
+ * Steps of an outing as shown in the thread, in chronological order (cancelled and skipped ones excluded).
  * @param steps steps of the outing.
  * @param data options, choices and places of the outing.
  * @param members participants of the outing (only attendees count).
@@ -88,7 +90,7 @@ export const buildThreadSteps = (
   userId: string | null,
 ): ThreadStep[] => {
   const attending = attendingMembers(members);
-  const planned = sortProgrammeSteps(steps.filter((step) => step.status !== 'cancelled'));
+  const planned = sortProgrammeSteps(steps.filter(isKeptStep));
   // On the day: what is done, the step in progress, then the ones to come, even if late.
   const active = [
     ...planned.filter((step) => stepPhase(step) === 'done'),
@@ -129,6 +131,16 @@ export const buildThreadSteps = (
 /** `HH:mm` local time of a step. */
 export const stepTime = (step: Pick<PlannedOutingRow, 'scheduled_for'>): string =>
   new Date(step.scheduled_for).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+/** « dim. 15 nov. » for a step on another day than `previous`, `undefined` on the same day. */
+export const stepDayLabel = (
+  step: Pick<PlannedOutingRow, 'scheduled_for'>,
+  previous: string,
+): string | undefined => {
+  const date = new Date(step.scheduled_for);
+  if (isSameDay(date, new Date(previous))) return undefined;
+  return date.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+};
 
 /** A place that can be drawn on a map. */
 export type LocatedPlace = OutingPlace & { latitude: number; longitude: number };

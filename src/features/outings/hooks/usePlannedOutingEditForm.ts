@@ -17,6 +17,8 @@ export function usePlannedOutingEditForm(
   plannedOuting: PlannedOutingRow,
   { onSubmit, onDelete, isLoading, isDeleting, error }: UsePlannedOutingEditFormOptions,
 ) {
+  /** The step as the form opened: the group may change it meanwhile. */
+  const [opened] = useState(plannedOuting);
   const [title, setTitle] = useState(plannedOuting.title);
   const [description, setDescription] = useState(plannedOuting.description || '');
   const [notes, setNotes] = useState(plannedOuting.notes || '');
@@ -29,6 +31,21 @@ export function usePlannedOutingEditForm(
   const [isDeletingInternal, setIsDeletingInternal] = useState(false);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
 
+  /** Only what the user changed, so as not to undo what the group did to the rest. */
+  const changedFields = (): PlannedOutingUpdate => {
+    const updates: PlannedOutingUpdate = {};
+    const texts = { description: description.trim() || null, notes: notes.trim() || null };
+    if (title.trim() !== opened.title) updates.title = title.trim();
+    if (texts.description !== (opened.description || null)) updates.description = texts.description;
+    if (texts.notes !== (opened.notes || null)) updates.notes = texts.notes;
+    if (scheduledFor.getTime() !== new Date(opened.scheduled_for).getTime()) {
+      updates.scheduled_for = scheduledFor.toISOString();
+    }
+    if (durationMin !== opened.duration_min) updates.duration_min = durationMin;
+    if (status !== opened.status) updates.status = status;
+    return updates;
+  };
+
   const handleSubmit = async () => {
     if (!title.trim()) {
       setFormError("Le nom de l'étape est obligatoire.");
@@ -38,14 +55,7 @@ export function usePlannedOutingEditForm(
     setIsSubmittingInternal(true);
 
     try {
-      await onSubmit({
-        title: title.trim(),
-        description: description.trim() || null,
-        notes: notes.trim() || null,
-        scheduled_for: scheduledFor.toISOString(),
-        duration_min: durationMin,
-        status,
-      });
+      await onSubmit(changedFields());
     } finally {
       setIsSubmittingInternal(false);
     }

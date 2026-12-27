@@ -146,6 +146,12 @@ describe('getOutingProgress', () => {
     expect(progress.endsAt).toBeNull();
   });
 
+  it('ignores a step the group skips', () => {
+    const skipped = [step('a', 20, 90, 'skipped'), step('b', 23, 60)];
+    const progress = getOutingProgress(outing({ status: 'ongoing' }), skipped, NOW);
+    expect(progress).toMatchObject({ stepCount: 1, stepNumber: 1, stepIsCurrent: false });
+  });
+
   it('sans étape à venir ni en cours', () => {
     const progress = getOutingProgress(outing({}), [step('a', 8, 60)], NOW);
     expect(progress).toMatchObject({ isLive: false, stepNumber: 0, step: null, endsAt: null });

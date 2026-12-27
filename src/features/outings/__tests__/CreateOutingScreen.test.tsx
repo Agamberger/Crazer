@@ -38,7 +38,7 @@ describe('CreateOutingScreen', () => {
     useToastStore.getState().clear();
     createOutingWithInvites.mockResolvedValue('o1');
     inviteFriends.mockResolvedValue(1);
-    proposeWishes.mockResolvedValue([]);
+    proposeWishes.mockResolvedValue({ addedIds: [], failed: [] });
     useOutingSchedulingStore.setState({ createOutingWithInvites, inviteFriends });
     useActivityVotesStore.setState({ proposeWishes });
     useFriendsStore.setState({
@@ -294,7 +294,7 @@ describe('CreateOutingScreen', () => {
   });
 
   it('opens the created outing with a warning when a wish or the invitations failed', async () => {
-    proposeWishes.mockResolvedValue(['Bar']);
+    proposeWishes.mockResolvedValue({ addedIds: [], failed: ['Bar'] });
     inviteFriends.mockRejectedValue(new Error('network'));
     const { getByTestId } = renderScreen();
     fireEvent.press(getByTestId('friend-bob'));

@@ -495,6 +495,20 @@ describe('useOutingsStore', () => {
       expect(useOutingsStore.getState().plannedOutings).toEqual([createdStep]);
     });
 
+    it('createPlannedOuting does not add a step in the past during the outing', async () => {
+      const outing = { id: 'out-1', status: 'ongoing', start_date: '2020-01-01T18:00:00Z' };
+      const last = { id: 'po-1', scheduled_for: '2020-01-01T20:00:00Z', duration_min: 60 };
+      useOutingsStore.setState({
+        outings: [outing as OutingRow],
+        plannedOutings: [last as PlannedOutingRow],
+      });
+      (outingService.createPlannedOuting as jest.Mock).mockResolvedValue({ id: 'po-2' });
+      const before = new Date().toISOString();
+      await useOutingsStore.getState().createPlannedOuting('out-1', { userId: 'user-1' });
+      const [payload] = (outingService.createPlannedOuting as jest.Mock).mock.calls[0];
+      expect(payload.scheduled_for >= before).toBe(true);
+    });
+
     it('createPlannedOuting increments time based on previous step', async () => {
       const parentOuting: OutingRow = {
         id: 'out-1',

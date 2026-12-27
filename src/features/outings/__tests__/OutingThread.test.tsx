@@ -3,6 +3,7 @@ import { act, fireEvent, render, waitFor, within } from '@testing-library/react-
 import { useToastStore } from '@/shared/store/useToastStore';
 import { OutingRow, PlannedOutingRow } from '@/shared/types';
 import { OutingHub } from '../components/hub/OutingHub';
+import { IdeaSheet } from '../components/thread/IdeaSheet';
 import { activityVotesService } from '../services/activityVotesService';
 import { outingSchedulingService } from '../services/outingSchedulingService';
 import { stepChoicesService } from '../services/stepChoicesService';
@@ -266,6 +267,18 @@ describe('OutingThread: options of a step', () => {
     expect(choices.proposeOption).toHaveBeenCalledWith('s1', 'Tacos', null);
   });
 
+  it('a save that ends after its sheet was dismissed does not close the next one', async () => {
+    const onClose = jest.fn();
+    let endSave: (saved: boolean) => void = () => undefined;
+    const onSubmit = () => new Promise<boolean>((resolve) => (endSave = resolve));
+    const sheet = render(<IdeaSheet title="On mange où ?" onClose={onClose} onSubmit={onSubmit} />);
+    fireEvent.changeText(sheet.getByTestId('input-idea'), 'Tacos');
+    await act(async () => fireEvent.press(sheet.getByTestId('btn-propose-idea')));
+    sheet.unmount();
+    await act(async () => endSave(true));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('the organizer sends everybody to the same place', async () => {
     const { getByTestId } = await renderPage();
     fireEvent.press(getByTestId('thread-step-s1-decide'));
@@ -377,6 +390,18 @@ describe('OutingThread: options of a step', () => {
     });
     expect(votes.proposeActivity).toHaveBeenCalledTimes(1);
     expect(placeActivity).toHaveBeenCalledTimes(1);
+  });
+
+  it('a quick idea is placed even when the wishes cannot be reloaded', async () => {
+    setSteps([STEP]);
+    votes.proposeActivity.mockImplementation(async () => {
+      votes.fetchActivities.mockRejectedValue(new Error('offline'));
+      return wish('a9', 'Bar');
+    });
+    votes.castVote.mockResolvedValue(undefined);
+    const { getByTestId } = await renderPage();
+    await act(async () => fireEvent.press(getByTestId('next-idea-Bar')));
+    expect(placeActivity).toHaveBeenCalledWith(expect.objectContaining({ activityId: 'a9' }));
   });
 
   it('offers to retry, and nothing to propose, when the options cannot be loaded', async () => {

@@ -114,7 +114,6 @@ describe('PlannedOutingEditForm Component', () => {
         expect.objectContaining({
           title: 'Super Bowling',
           duration_min: 120,
-          status: 'confirmed',
           notes: 'Pistes 4 et 5',
         }),
       );

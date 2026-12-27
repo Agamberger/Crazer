@@ -123,9 +123,14 @@ export const useWhenPanel = ({
   const setAvailable = (day: DayKey, available: boolean) => {
     isEdited.current = true;
     setFeedback(null);
+    // My saved hours, else those the organizer proposed, so that the answers overlap.
+    const proposed =
+      savedSlots[day] ??
+      memberSlotsByDay(scheduling?.availabilities ?? [], outing.created_by)[day] ??
+      DEFAULT_TIME_RANGE;
     setDraftSlots((current) => {
       const { [day]: removed, ...others } = current;
-      return available ? { ...others, [day]: removed ?? DEFAULT_TIME_RANGE } : others;
+      return available ? { ...others, [day]: removed ?? proposed } : others;
     });
   };
 

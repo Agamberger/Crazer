@@ -9,7 +9,7 @@ import { useOutingLive } from '../../hooks/useOutingLive';
 import { useOutingThread } from '../../hooks/useOutingThread';
 import { HubSection } from '../../types/hub';
 import { ParticipantAvatars } from '../scheduling/ParticipantAvatars';
-import { EndCard, LiveExit, StartCard } from './LiveCards';
+import { CancelledCard, EndCard, LiveExit, StartCard } from './LiveCards';
 import { NextCard } from './NextCard';
 import { OutingMap } from './OutingMap';
 import { ThreadSheet, ThreadSheets } from './ThreadSheets';
@@ -34,8 +34,10 @@ export const OutingThread: React.FC<OutingThreadProps> = ({ outing, hub, onOpenS
   const thread = useOutingThread(outing, scheduling, userId);
   const { steps, wishes, members, canTakePart, isSaving } = thread;
   const live = useOutingLive(outing, members, userId);
+  const isCancelled = outing.status === 'cancelled';
+  const isClosed = live.isOver || isCancelled;
   /** The programme can still change. */
-  const isOpen = canTakePart && !live.isOver;
+  const isOpen = canTakePart && !isClosed;
   // The people who have not answered are shown in the sheet: no second confirmation.
   const { chooseDay } = useDayChoice(outing.id, 0, () => undefined);
   const [sheet, setSheet] = useState<ThreadSheet | null>(null);
@@ -59,7 +61,9 @@ export const OutingThread: React.FC<OutingThreadProps> = ({ outing, hub, onOpenS
       {live.canStart && canTakePart ? <StartCard live={live} steps={steps} /> : null}
       {live.isOver ? <EndCard live={live} steps={steps} /> : null}
 
-      {live.isLive || live.isOver ? null : (
+      {isCancelled ? <CancelledCard startDate={outing.start_date} /> : null}
+
+      {live.isLive || isClosed ? null : (
         <WhenCard
           outing={outing}
           recaps={recaps}
@@ -73,7 +77,7 @@ export const OutingThread: React.FC<OutingThreadProps> = ({ outing, hub, onOpenS
         />
       )}
 
-      {steps.length === 0 && !live.isOver ? (
+      {steps.length === 0 && !isClosed ? (
         <WishesCard
           wishes={wishes}
           members={members}
@@ -87,11 +91,11 @@ export const OutingThread: React.FC<OutingThreadProps> = ({ outing, hub, onOpenS
       ) : null}
 
       <ThreadSteps
-        thread={thread}
+        thread={isCancelled ? { ...thread, canTakePart: false } : thread}
         live={live}
         userId={userId}
-        isOrganizer={isOrganizer}
-        hasDate={outing.start_date !== null}
+        isOrganizer={isOrganizer && !isCancelled}
+        startDate={outing.start_date}
         onOpenSheet={setSheet}
       />
 
@@ -106,10 +110,10 @@ export const OutingThread: React.FC<OutingThreadProps> = ({ outing, hub, onOpenS
         />
       ) : null}
 
-      {isOpen || live.isOver ? (
+      {isOpen || isClosed ? (
         <Button
           title={
-            live.isOver
+            isClosed
               ? 'Détails de la sortie'
               : steps.length > 0
                 ? 'Changer le programme'

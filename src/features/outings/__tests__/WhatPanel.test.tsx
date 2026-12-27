@@ -2,6 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { OutingRow, PlannedOutingRow } from '@/shared/types';
 import { WhatPanel, WhatPanelProps } from '../components/hub/WhatPanel';
+import { WhatDetailsSection } from '../components/hub/what/WhatDetailsSection';
 import { activityVotesService } from '../services/activityVotesService';
 import { outingAnswersService } from '../services/outingAnswersService';
 import { outingSchedulingService } from '../services/outingSchedulingService';
@@ -206,6 +207,23 @@ describe('WhatPanel', () => {
     expect(getByTestId('what-details-feedback')).toHaveTextContent(/Les détails sont enregistrés/);
   });
 
+  it('saving the description alone does not send the status, which may have changed', async () => {
+    outings.updateOuting.mockResolvedValue({ ...OUTING, description: 'Gare de Lyon' });
+    const { getByTestId } = renderPanel();
+    fireEvent.changeText(getByTestId('input-what-description'), 'Gare de Lyon');
+    await act(async () => fireEvent.press(getByTestId('btn-what-save-details')));
+    expect(outings.updateOuting).toHaveBeenCalledWith('o1', { description: 'Gare de Lyon' });
+  });
+
+  it('keeps the description being typed when the outing starts', () => {
+    const { getByTestId, rerender } = render(
+      <WhatDetailsSection outing={{ ...OUTING, status: 'planned' }} isOrganizer />,
+    );
+    fireEvent.changeText(getByTestId('input-what-description'), 'Gare de');
+    rerender(<WhatDetailsSection outing={{ ...OUTING, status: 'ongoing' }} isOrganizer />);
+    expect(getByTestId('input-what-description').props.value).toBe('Gare de');
+  });
+
   it('un membre lit la description sans pouvoir la modifier', () => {
     mockUserId = 'bob';
     const { getByTestId, queryByTestId } = renderPanel();
@@ -228,6 +246,15 @@ describe('WhatPanel', () => {
       's1',
       expect.objectContaining({ title: 'Karting indoor' }),
     );
+    expect(useOutingsStore.getState().selectedPlannedOutingId).toBeNull();
+  });
+
+  it('closes the step without saving when nothing was changed', async () => {
+    const { findByLabelText, getByTestId, findByTestId } = renderPanel();
+    fireEvent.press(await findByLabelText("Modifier l'étape Karting"));
+    await findByTestId('planned-outing-edit-form');
+    await act(async () => fireEvent.press(getByTestId('btn-submit-planned')));
+    expect(outings.updatePlannedOuting).not.toHaveBeenCalled();
     expect(useOutingsStore.getState().selectedPlannedOutingId).toBeNull();
   });
 

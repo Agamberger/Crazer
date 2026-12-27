@@ -138,6 +138,16 @@ export const useOutingThread = (
         isSameWish(activity.title, title) && (activity.place?.id ?? null) === placeId,
     );
 
+  /** Adds a wish; resolves with its id, `null` when it failed (reported). */
+  const insertWish = async (title: string, placeId: string | null): Promise<string | null> => {
+    if (!userId) return null;
+    const store = useActivityVotesStore.getState();
+    const { addedIds } = await store.proposeWishes(outing.id, userId, [{ title, placeId }]);
+    if (addedIds.length > 0) return addedIds[0];
+    toast.error('Impossible d’ajouter cette envie.', { title: 'Erreur' });
+    return null;
+  };
+
   const addWish = async (title: string, placeId: string | null) => {
     if (!userId) return false;
     const known = findWish(title, placeId);
@@ -149,10 +159,7 @@ export const useOutingThread = (
         'Impossible d’enregistrer ton vote.',
       );
     }
-    return attempt(async () => {
-      const store = useActivityVotesStore.getState();
-      return (await store.proposeWishes(outing.id, userId, [{ title, placeId }])).length === 0;
-    }, 'Impossible d’ajouter cette envie.');
+    return (await insertWish(title, placeId)) !== null;
   };
 
   const addSteps = (activityIds: ReadonlyArray<string>) =>
@@ -163,14 +170,8 @@ export const useOutingThread = (
       findWish(title, placeId) ??
       (placeId ? undefined : votes.pool.find(({ activity }) => isSameWish(activity.title, title)));
     if (wanted) return addSteps([wanted.activity.id]);
-    const known = () =>
-      useActivityVotesStore.getState().activitiesByOutingId[outing.id]?.activities ?? [];
-    const before = new Set(known().map((activity) => activity.id));
-    if (!(await addWish(title, placeId))) return false;
-    const added = known().find(
-      (activity) => !before.has(activity.id) && isSameWish(activity.title, title),
-    );
-    return added ? addSteps([added.id]) : false;
+    const addedId = await insertWish(title, placeId);
+    return addedId !== null && addSteps([addedId]);
   };
 
   return {

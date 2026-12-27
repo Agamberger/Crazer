@@ -76,6 +76,14 @@ describe('placementAt', () => {
     expect(placementAt(steps, 2, 'unused').scheduledFor).toBe(buildStartDate(DAY, '15:30'));
   });
 
+  it('ignores a step the group skips', () => {
+    const steps = sortProgrammeSteps([
+      step('karting', DAY, '14:00', 90),
+      step('resto', DAY, '20:00', 120, { status: 'skipped' }),
+    ]);
+    expect(placementAt(steps, 2, 'unused').scheduledFor).toBe(buildStartDate(DAY, '15:30'));
+  });
+
   it('ignores a cancelled first step when dropped first', () => {
     const steps = sortProgrammeSteps([
       step('bowling', DAY, '12:00', 60, { status: 'cancelled' }),

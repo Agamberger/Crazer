@@ -44,8 +44,8 @@ export const WhatPanel: React.FC<WhatPanelProps> = ({
     navigate();
   };
 
-  // What the group did does not change any more.
-  if (outing.status === 'done') {
+  // What the group did, or called off, does not change any more.
+  if (outing.status === 'done' || outing.status === 'cancelled') {
     return (
       <AppModal
         visible={visible}

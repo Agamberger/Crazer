@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { toast } from '@/shared/store/useToastStore';
 import { OutingRow } from '@/shared/types';
-import { isForgottenOuting } from '@/shared/utils/outingUtils';
+import { isForgottenOuting, isLongPast } from '@/shared/utils/outingUtils';
 import { outingLiveService } from '../services/outingLiveService';
 import { useOutingLiveStore } from '../store/useOutingLiveStore';
 import { useOutingsStore } from '../store/useOutingsStore';
@@ -24,7 +24,7 @@ export interface UseOutingLiveResult {
   myStatus: PresenceStatus | null;
   /** The organizer; any attendee once they went home, or forgot the outing. */
   canEnd: boolean;
-  /** Finished on its day: the outing can go on after all. */
+  /** Finished recently (same period as a forgotten outing): the outing can go on after all. */
   canResume: boolean;
   isSaving: boolean;
   /** The actions below report their failure with a toast. */
@@ -101,7 +101,11 @@ export const useOutingLive = (
     myStatus,
     canEnd,
     // Ended by mistake before its day, it is not in progress for all that.
-    canResume: canEnd && !!outing.start_date && new Date(outing.start_date) <= now,
+    canResume:
+      canEnd &&
+      !!outing.start_date &&
+      new Date(outing.start_date) <= now &&
+      !isLongPast(outing, now),
     isSaving,
     start: () => run(() => outingLiveService.start(outing.id), 'Impossible de lancer la sortie.'),
     goToStep: (stepId) =>

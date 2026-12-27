@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useAuth } from '@/features/auth';
 import { ensurePlaceExists } from '@/features/carte/services/placeService';
@@ -31,6 +31,14 @@ export const IdeaSheet: React.FC<IdeaSheetProps> = ({
   const [hasFailed, setHasFailed] = useState(false);
   const { places, isSearching } = usePlaceIdeas(query);
   const typed = query.trim();
+  const isMounted = useRef(true);
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
 
   const submit = async (idea: string, place: PlaceItem | null) => {
     if (isSaving) return;
@@ -43,6 +51,8 @@ export const IdeaSheet: React.FC<IdeaSheetProps> = ({
     } catch {
       saved = false;
     }
+    // Dismissed during the save: another sheet may be open by now.
+    if (!isMounted.current) return;
     if (saved) {
       onClose();
       return;

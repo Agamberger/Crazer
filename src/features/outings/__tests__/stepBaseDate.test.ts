@@ -63,4 +63,16 @@ describe('resolveStepBaseDate', () => {
       jest.useRealTimers();
     }
   });
+
+  it('is never in the past during the outing', async () => {
+    const live = { ...outing, status: 'ongoing' as const };
+    const before = Date.now();
+    const date = await resolveStepBaseDate({ ...live, start_date: '2020-01-01T18:00:00.000Z' });
+    expect(date.getTime()).toBeGreaterThanOrEqual(before);
+    const later = await resolveStepBaseDate({ ...live, start_date: '2099-01-01T18:00:00.000Z' });
+    expect(later.toISOString()).toBe('2099-01-01T18:00:00.000Z');
+    steps.mockResolvedValue([]);
+    days.mockResolvedValue(['2020-01-04']);
+    expect((await resolveStepBaseDate(live)).getTime()).toBeGreaterThanOrEqual(before);
+  });
 });

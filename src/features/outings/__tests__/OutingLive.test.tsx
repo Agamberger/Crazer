@@ -374,6 +374,16 @@ describe('OutingThread: once it is over', () => {
     expect(live.resume).toHaveBeenCalledWith('o1');
   });
 
+  it('cannot go on days later', async () => {
+    setOuting({ status: 'done', start_date: fromNow(-25 * 60) });
+    const page = await renderPage();
+    expect(page.getByTestId('thread-end')).toBeTruthy();
+    expect(page.queryByTestId('btn-resume-outing')).toBeNull();
+    page.unmount();
+    setOuting({ status: 'done', start_date: fromNow(-25 * 60), outing_type: 'holidays' });
+    expect((await renderPage()).getByTestId('btn-resume-outing')).toBeTruthy();
+  });
+
   it('its details stay readable, without what changes the programme', async () => {
     mockUserId = 'bob';
     setOuting({ status: 'done', description: 'Pense au pull' });
@@ -393,5 +403,49 @@ describe('OutingThread: once it is over', () => {
     expect(queryByTestId('btn-resume-outing')).toBeNull();
     fireEvent.press(getByTestId('hub-row-what'));
     expect(getByTestId('what-status-planned')).toBeTruthy();
+  });
+});
+
+describe('OutingThread: cancelled', () => {
+  it('says so, and the programme does not change any more', async () => {
+    setOuting({ status: 'cancelled' });
+    setSteps([STEP, { ...CINE, scheduled_for: fromNow(60) }]);
+    const { getByTestId, getByText, queryByTestId } = await renderPage();
+    expect(getByText('Sortie annulée')).toBeTruthy();
+    expect(getByTestId('thread-step-cine')).toBeTruthy();
+    for (const id of [
+      'thread-when',
+      'thread-next',
+      'thread-step-s1-propose',
+      'thread-step-s1-decide',
+      'thread-step-cine-remove',
+      'option-pizza-toggle',
+    ]) {
+      expect(queryByTestId(id)).toBeNull();
+    }
+    fireEvent.press(getByTestId('hub-row-what'));
+    expect(getByTestId('what-status-planned')).toBeTruthy();
+    expect(queryByTestId('btn-what-planning')).toBeNull();
+  });
+
+  it('has no wishes to add either', async () => {
+    setOuting({ status: 'cancelled' });
+    expect((await renderPage()).queryByTestId('btn-thread-add-wish')).toBeNull();
+  });
+});
+
+describe('OutingThread: several days', () => {
+  it('says the day of a step that is not on the same day as the one before', async () => {
+    const at = (day: number, hour: number) => new Date(2099, 10, day, hour).toISOString();
+    setOuting({ status: 'planned', start_date: at(14, 20) });
+    setSteps([
+      { ...CINE, id: 'resto', scheduled_for: at(14, 20) },
+      { ...CINE, id: 'brunch', scheduled_for: at(15, 11) },
+      { ...CINE, id: 'expo', scheduled_for: at(15, 14) },
+    ]);
+    const { getByTestId } = await renderPage();
+    expect(getByTestId('thread-step-brunch')).toHaveTextContent(/15 nov\. · 11:00/);
+    expect(getByTestId('thread-step-resto')).not.toHaveTextContent(/14 nov/);
+    expect(getByTestId('thread-step-expo')).not.toHaveTextContent(/15 nov/);
   });
 });

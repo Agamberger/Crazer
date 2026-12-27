@@ -147,7 +147,7 @@ export const useCreateOuting = (
   /** The outing exists from here on: a failure is reported without hiding it. */
   const saveWishes = async (outingId: string, organizerId: string) => {
     if (wishes.length === 0) return;
-    const failed = await proposeWishes(outingId, organizerId, wishes);
+    const { failed } = await proposeWishes(outingId, organizerId, wishes);
     if (failed.length > 0) {
       toast.warning(`La sortie est créée, mais pas ces envies : ${failed.join(', ')}.`);
     }

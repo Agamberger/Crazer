@@ -8,6 +8,7 @@ import {
   PlannedOutingRow,
   PlannedOutingUpdate,
 } from '@/shared/types';
+import { notInThePast } from '@/shared/utils/outingUtils';
 import { outingService } from '../services/outingService';
 import { resolveStepBaseDate } from '../services/stepBaseDate';
 
@@ -243,7 +244,9 @@ export const useOutingsStore = create<OutingsState>((set, get) => ({
         const lastDate = new Date(lastStep.scheduled_for);
         const durationMin = lastStep.duration_min || 60;
         lastDate.setMinutes(lastDate.getMinutes() + durationMin);
-        scheduledFor = lastDate.toISOString();
+        scheduledFor = (
+          parentOuting ? notInThePast(parentOuting, lastDate) : lastDate
+        ).toISOString();
       }
 
       let createdBy: string | undefined = opts.userId || opts.created_by;

@@ -1,6 +1,6 @@
 import { UNDATED_OUTING_LABEL } from '@/shared/constants/outings';
 import { OutingRow, PlannedOutingRow } from '@/shared/types';
-import { isForgottenOuting } from '@/shared/utils/outingUtils';
+import { isForgottenOuting, isKeptStep } from '@/shared/utils/outingUtils';
 import { OutingInvitation } from '@/features/outings/types/scheduling';
 import { getNextOuting, isActiveOuting } from './homeUtils';
 
@@ -82,7 +82,7 @@ export const getFeaturedOuting = (
 export interface OutingProgress {
   /** The outing is happening (a step is in progress, or its status says so). */
   isLive: boolean;
-  /** Number of steps (cancelled ones excluded). */
+  /** Number of steps (cancelled and skipped ones excluded). */
   stepCount: number;
   /** 1-based rank of `step`, `0` when there is none. */
   stepNumber: number;
@@ -98,14 +98,14 @@ const stepEnd = (step: PlannedOutingRow): number =>
   new Date(step.scheduled_for).getTime() +
   (step.duration_min ?? DEFAULT_STEP_DURATION_MIN) * MINUTE_MS;
 
-/** Computes the progress of an outing from its steps (cancelled steps are ignored). */
+/** Computes the progress of an outing from its steps (cancelled and skipped steps are ignored). */
 export const getOutingProgress = (
   outing: OutingRow,
   steps: ReadonlyArray<PlannedOutingRow>,
   now: Date = new Date(),
 ): OutingProgress => {
   const ordered = steps
-    .filter((step) => step.status !== 'cancelled' && toTime(step.scheduled_for) !== null)
+    .filter((step) => isKeptStep(step) && toTime(step.scheduled_for) !== null)
     .sort((a, b) => new Date(a.scheduled_for).getTime() - new Date(b.scheduled_for).getTime());
   const nowTime = now.getTime();
 

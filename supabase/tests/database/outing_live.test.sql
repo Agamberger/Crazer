@@ -6,7 +6,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
-SELECT plan(42);
+SELECT plan(61);
 
 CREATE FUNCTION pg_temp.login(p_user UUID) RETURNS VOID LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claims',
@@ -166,6 +166,106 @@ UPDATE public.outings SET start_date = now() - INTERVAL '25 hours' WHERE id = pg
 SELECT pg_temp.login('22222222-2222-2222-2222-222222222222');
 SELECT lives_ok($$ SELECT public.finish_outing(pg_temp.outing()) $$,
   'finish : anybody once it was forgotten');
+
+-- ============================================================
+-- Status changed by hand, and steps the group skips
+-- ============================================================
+SELECT set_config('role', 'postgres', true);
+CREATE FUNCTION pg_temp.other_steps() RETURNS TEXT LANGUAGE sql AS $$
+  SELECT string_agg(title || ':' || CASE WHEN finished_at IS NOT NULL THEN 'done'
+    WHEN started_at IS NOT NULL THEN 'now' ELSE 'next' END, ' ' ORDER BY id)
+  FROM public.planned_outings WHERE outing_id = 'faaaaaaa-0000-4000-8000-000000000000';
+$$;
+INSERT INTO public.outings (id, title, created_by, status, start_date)
+VALUES ('faaaaaaa-0000-4000-8000-000000000000', 'Demain', '11111111-1111-1111-1111-111111111111',
+        'planned', now() + INTERVAL '1 day');
+INSERT INTO public.planned_outings
+  (id, outing_id, title, scheduled_for, duration_min, status, created_by)
+VALUES
+  ('faaaaaaa-0000-4000-8000-000000000001', 'faaaaaaa-0000-4000-8000-000000000000', 'Apéro',
+   now() + INTERVAL '1 day', 60, 'skipped', '11111111-1111-1111-1111-111111111111'),
+  ('faaaaaaa-0000-4000-8000-000000000002', 'faaaaaaa-0000-4000-8000-000000000000', 'Resto',
+   now() + INTERVAL '25 hours', 60, 'pending', '11111111-1111-1111-1111-111111111111'),
+  ('faaaaaaa-0000-4000-8000-000000000003', 'faaaaaaa-0000-4000-8000-000000000000', 'Bar',
+   now() + INTERVAL '26 hours', 60, 'pending', '11111111-1111-1111-1111-111111111111');
+
+SELECT pg_temp.login('11111111-1111-1111-1111-111111111111');
+UPDATE public.outings SET status = 'ongoing' WHERE id = 'faaaaaaa-0000-4000-8000-000000000000';
+SELECT lives_ok(
+  $$ SELECT public.start_outing_step('faaaaaaa-0000-4000-8000-000000000002') $$,
+  'status : « en cours » before its date, its steps can start');
+SELECT is(pg_temp.other_steps(), 'Apéro:next Resto:now Bar:next', 'status : and the step began');
+SELECT is((SELECT scheduled_for FROM public.planned_outings
+  WHERE id = 'faaaaaaa-0000-4000-8000-000000000003'), now() + INTERVAL '26 hours',
+  'status : the next steps keep their time');
+
+SELECT public.set_outing_presence('faaaaaaa-0000-4000-8000-000000000000', 'left');
+UPDATE public.outings SET status = 'planned' WHERE id = 'faaaaaaa-0000-4000-8000-000000000000';
+SELECT is(pg_temp.other_steps(), 'Apéro:next Resto:next Bar:next',
+  'status : « planifiée » again, nothing is in progress');
+SELECT is((SELECT count(*)::int FROM public.outing_presences
+  WHERE outing_id = 'faaaaaaa-0000-4000-8000-000000000000'), 0,
+  'status : and nobody has gone home');
+SELECT is((SELECT start_date FROM public.outings
+  WHERE id = 'faaaaaaa-0000-4000-8000-000000000000'), now() + INTERVAL '1 day',
+  'false start : the outing gets its planned date back');
+SELECT is((SELECT scheduled_for FROM public.planned_outings
+  WHERE id = 'faaaaaaa-0000-4000-8000-000000000002'), now() + INTERVAL '25 hours',
+  'false start : and so does its step');
+SELECT public.start_outing('faaaaaaa-0000-4000-8000-000000000000');
+SELECT is(pg_temp.other_steps(), 'Apéro:next Resto:now Bar:next',
+  'start : the same first step, without the one the group skips');
+SELECT throws_ok(
+  $$ SELECT public.start_outing_step('faaaaaaa-0000-4000-8000-000000000001') $$,
+  '22023', NULL, 'step : a skipped one does not start');
+SELECT lives_ok($$ UPDATE public.outings SET status = 'planned', start_date = now() + INTERVAL '3 days'
+  WHERE id = 'faaaaaaa-0000-4000-8000-000000000000' $$,
+  'false start : another day can be chosen at the same time');
+SELECT is((SELECT start_date FROM public.outings
+  WHERE id = 'faaaaaaa-0000-4000-8000-000000000000'), now() + INTERVAL '3 days',
+  'false start : and it is the one kept');
+
+-- Without a date, a step the group skips, and its wish.
+SELECT set_config('role', 'postgres', true);
+INSERT INTO public.outings (id, title, created_by, status)
+VALUES ('fbbbbbbb-0000-4000-8000-000000000000', 'Un jour', '11111111-1111-1111-1111-111111111111', 'draft');
+INSERT INTO public.outing_activities (id, outing_id, title, proposed_by)
+VALUES ('fbbbbbbb-0000-4000-8000-00000000000a', 'fbbbbbbb-0000-4000-8000-000000000000', 'Resto',
+        '11111111-1111-1111-1111-111111111111');
+INSERT INTO public.planned_outings
+  (id, outing_id, activity_id, place_id, title, scheduled_for, duration_min, status, created_by)
+VALUES
+  ('fbbbbbbb-0000-4000-8000-000000000001', 'fbbbbbbb-0000-4000-8000-000000000000',
+   'fbbbbbbb-0000-4000-8000-00000000000a', (SELECT id FROM public.places LIMIT 1), 'Resto',
+   now() + INTERVAL '2 hours', 60, 'skipped', '11111111-1111-1111-1111-111111111111');
+SELECT pg_temp.login('11111111-1111-1111-1111-111111111111');
+SELECT is((SELECT count(*)::int FROM public.outing_map_places('fbbbbbbb-0000-4000-8000-000000000000')),
+  0, 'skipped : its place leaves the map');
+SELECT lives_ok($$ SELECT public.place_outing_activity('fbbbbbbb-0000-4000-8000-00000000000a',
+  now() + INTERVAL '90 min', 60) $$, 'skipped : its wish can be placed again');
+SELECT is((SELECT scheduled_for FROM public.planned_outings
+  WHERE id = 'fbbbbbbb-0000-4000-8000-000000000001'), now() + INTERVAL '2 hours',
+  'skipped : and it is not pushed by the new step');
+UPDATE public.outings SET status = 'ongoing' WHERE id = 'fbbbbbbb-0000-4000-8000-000000000000';
+SELECT is((SELECT start_date FROM public.outings WHERE id = 'fbbbbbbb-0000-4000-8000-000000000000'),
+  now(), 'undated : set « en cours » by hand, it begins now');
+UPDATE public.outings SET status = 'draft' WHERE id = 'fbbbbbbb-0000-4000-8000-000000000000';
+SELECT is((SELECT start_date FROM public.outings WHERE id = 'fbbbbbbb-0000-4000-8000-000000000000'),
+  NULL, 'undated : set back, it has no date again');
+
+-- « En fait, on continue » : only while the outing is recent.
+SELECT set_config('role', 'postgres', true);
+UPDATE public.outings SET status = 'done', start_date = now() - INTERVAL '25 hours'
+  WHERE id = pg_temp.outing();
+SELECT pg_temp.login('11111111-1111-1111-1111-111111111111');
+SELECT throws_ok($$ SELECT public.resume_outing(pg_temp.outing()) $$, '22023', NULL,
+  'resume : not the next day');
+SELECT set_config('role', 'postgres', true);
+UPDATE public.outings SET outing_type = 'holidays' WHERE id = pg_temp.outing();
+SELECT pg_temp.login('11111111-1111-1111-1111-111111111111');
+SELECT lives_ok($$ SELECT public.resume_outing(pg_temp.outing()) $$, 'resume : but holidays go on');
+SELECT is((SELECT has_table_privilege('authenticated', 'public.outing_planned_times', 'select')),
+  false, 'the planned times kept aside are closed');
 
 SELECT set_config('role', 'postgres', true);
 SELECT * FROM finish();

@@ -507,6 +507,39 @@ export type Database = {
           },
         ]
       }
+      outing_planned_times: {
+        Row: {
+          outing_id: string
+          planned_at: string | null
+          step_id: string | null
+        }
+        Insert: {
+          outing_id: string
+          planned_at?: string | null
+          step_id?: string | null
+        }
+        Update: {
+          outing_id?: string
+          planned_at?: string | null
+          step_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outing_planned_times_outing_id_fkey"
+            columns: ["outing_id"]
+            isOneToOne: false
+            referencedRelation: "outings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outing_planned_times_step_id_fkey"
+            columns: ["step_id"]
+            isOneToOne: false
+            referencedRelation: "planned_outings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       outing_presences: {
         Row: {
           outing_id: string
@@ -1702,6 +1735,7 @@ export type Database = {
           decided_option_id: string | null
           description: string | null
           duration_min: number | null
+          ended_outing: boolean
           finished_at: string | null
           id: string
           notes: string | null

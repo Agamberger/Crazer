@@ -79,7 +79,7 @@ describe('useActivityVotesStore', () => {
         { title: 'Bar', placeId: null },
         { title: 'Ciné', placeId: null },
       ]),
-    ).resolves.toEqual(['Bar']);
+    ).resolves.toEqual({ addedIds: ['a1', 'a3'], failed: ['Bar'] });
     expect(service.proposeActivity).toHaveBeenNthCalledWith(1, {
       outingId: 'o1',
       userId: 'alice',

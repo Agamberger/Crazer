@@ -6,6 +6,7 @@ import { UseOutingLiveResult } from '../../hooks/useOutingLive';
 import { UseOutingThreadResult } from '../../hooks/useOutingThread';
 import { ThreadStep } from '../../types/thread';
 import { destinationOf, directionsUrl, liveStatus, stepPhase } from '../../utils/liveUtils';
+import { stepDayLabel } from '../../utils/threadUtils';
 import { CardActions } from './CardActions';
 import { DoneStepCard } from './DoneStepCard';
 import { PresenceLines } from './PresenceLines';
@@ -17,8 +18,8 @@ export interface ThreadStepsProps {
   live: UseOutingLiveResult;
   userId: string | null;
   isOrganizer: boolean;
-  /** The outing has a date: the hours mean something. */
-  hasDate: boolean;
+  /** Date of the outing: without one, the hours and days of the steps mean nothing. */
+  startDate: string | null;
   onOpenSheet: (sheet: ThreadSheet) => void;
 }
 
@@ -37,7 +38,7 @@ export const ThreadSteps: React.FC<ThreadStepsProps> = ({
   live,
   userId,
   isOrganizer,
-  hasDate,
+  startDate,
   onOpenSheet,
 }) => {
   const { canTakePart } = thread;
@@ -109,6 +110,8 @@ export const ThreadSteps: React.FC<ThreadStepsProps> = ({
         const isFirstOfPhase = index === 0 || phases[index - 1] !== phase;
         // Once it is over, the outing is what the group did.
         if (live.isOver && phase === 'upcoming' && phases[0] === 'done') return null;
+        const previousDate = thread.steps[index - 1]?.step.scheduled_for ?? startDate;
+        const day = startDate && previousDate ? stepDayLabel(step, previousDate) : undefined;
         const heading =
           live.isLive && isFirstOfPhase ? (
             <AppText variant="bodySmall" weight="bold" color="secondary" accessibilityRole="header">
@@ -126,11 +129,12 @@ export const ThreadSteps: React.FC<ThreadStepsProps> = ({
           <React.Fragment key={step.id}>
             {heading}
             {phase === 'done' ? (
-              <DoneStepCard item={item} now={live.now} />
+              <DoneStepCard item={item} day={day} now={live.now} />
             ) : (
               <StepCard
                 item={item}
-                showTime={hasDate}
+                showTime={startDate !== null}
+                day={day}
                 liveStatus={live.isLive ? liveStatus(step, live.now) : undefined}
                 isCurrent={live.isLive && phase === 'current'}
                 isOrganizer={isOrganizer}

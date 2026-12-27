@@ -279,6 +279,20 @@ describe('planningUtils — during the outing', () => {
     ]);
   });
 
+  it('the suggestion after midnight does not wait for the evening', () => {
+    const night = buildDayPlanning(DAY, [step('club', '00:30', 60)], [], [], MEMBERS);
+    expect(times(suggestPlanning(night, 15, new Date(at('00:15'))))).toEqual([
+      ['club', at('00:30')],
+    ]);
+  });
+
+  it('a skipped step takes no room, and its wish can be placed again', () => {
+    const skipped = step('resto', '20:00', 60, { status: 'skipped', activity_id: 'a' });
+    const day = buildDayPlanning(DAY, [skipped], [activity('a')], AVAILABILITIES, MEMBERS);
+    expect(day.steps).toEqual([]);
+    expect(day.unplacedActivities.map(({ id }) => id)).toEqual(['a']);
+  });
+
   it('only the steps to come are reordered', () => {
     expect(moveStep(planning, 'resto', 'down', 0, now)).toBeNull();
     expect(moveStep(planning, 'cine', 'up', 0, now)).toBeNull();
@@ -301,5 +315,26 @@ describe('planningUtils — during the outing', () => {
   it('an activity is not placed in the past', () => {
     const early = buildDayPlanning(DAY, [steps[0]], [], AVAILABILITIES, MEMBERS);
     expect(appendActivity(early, 'a', 0, now).scheduledFor).toBe(at('21:00'));
+  });
+
+  it('after midnight, late steps go after now, on the next day', () => {
+    const night = new Date(dateAtMinutes(DAY, 24 * 60 + 30));
+    const late = buildDayPlanning(
+      DAY,
+      [step('bar', '23:15', 30), step('club', '23:45', 60)],
+      [],
+      AVAILABILITIES,
+      MEMBERS,
+    );
+    expect(times(moveStep(late, 'club', 'up', 0, night))).toEqual([
+      ['club', dateAtMinutes(DAY, 24 * 60 + 30)],
+      ['bar', dateAtMinutes(DAY, 25 * 60 + 30)],
+    ]);
+    expect(appendActivity(late, 'a', 0, night).scheduledFor).toBe(dateAtMinutes(DAY, 24 * 60 + 45));
+    // Before the outing, everything stays on the planned day.
+    expect(times(moveStep(late, 'club', 'up', 0))?.[1]).toEqual([
+      'bar',
+      dateAtMinutes(DAY, 24 * 60 - 1),
+    ]);
   });
 });

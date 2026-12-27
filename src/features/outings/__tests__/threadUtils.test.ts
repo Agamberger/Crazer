@@ -215,4 +215,10 @@ describe('map', () => {
     expect(both.latitude).toBeCloseTo(47.305);
     expect(both.zoomLevel).toBeLessThan(6);
   });
+
+  it('leaves out a step the group skips', () => {
+    const steps = [step('apero', { status: 'skipped' }), step('resto')];
+    const thread = buildThreadSteps(steps, NO_STEP_CHOICES, MEMBERS, 'alice');
+    expect(thread.map((item) => item.step.id)).toEqual(['resto']);
+  });
 });

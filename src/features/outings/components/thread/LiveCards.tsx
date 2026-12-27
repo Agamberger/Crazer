@@ -4,6 +4,7 @@ import { AppText, Button } from '@/shared/components';
 import { spacing } from '@/shared/theme';
 import { UseOutingLiveResult } from '../../hooks/useOutingLive';
 import { ThreadStep } from '../../types/thread';
+import { formatOutingDate } from '../../utils/hubSummaryUtils';
 import { outingSummary } from '../../utils/liveUtils';
 import { ThreadCard } from './ThreadCard';
 
@@ -56,6 +57,21 @@ export const EndCard: React.FC<LiveCardsProps> = ({ live, steps }) => (
         onPress={() => void live.resume()}
         testID="btn-resume-outing"
       />
+    ) : null}
+  </ThreadCard>
+);
+
+/** The organizer called the outing off. */
+export const CancelledCard: React.FC<{ startDate: string | null }> = ({ startDate }) => (
+  <ThreadCard
+    mark="✕"
+    tone="past"
+    status="Elle n’aura pas lieu"
+    title="Sortie annulée"
+    testID="thread-cancelled"
+  >
+    {startDate ? (
+      <AppText color="secondary">{`Elle était prévue ${formatOutingDate(startDate)}.`}</AppText>
     ) : null}
   </ThreadCard>
 );

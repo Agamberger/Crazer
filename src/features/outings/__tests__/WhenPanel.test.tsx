@@ -123,6 +123,20 @@ describe('WhenPanel', () => {
     expect(saveMySlots).toHaveBeenCalledWith(OUTING, [{ day: DAY_2, ...DEFAULT_TIME_RANGE }]);
   });
 
+  it('a ticked day takes the hours the organizer proposed', async () => {
+    const morning = { start: '09:00', end: '12:00' };
+    const scheduling = {
+      ...SCHEDULING,
+      availabilities: [{ userId: 'alice', day: DAY_1, ...morning }],
+    };
+    const { getByTestId } = renderPanel({ scheduling, userId: 'bob', isOrganizer: false });
+    fireEvent.press(getByTestId(`my-day-${DAY_1}`));
+    await act(async () => {
+      fireEvent.press(getByTestId('btn-when-save'));
+    });
+    expect(saveMySlots).toHaveBeenCalledWith(OUTING, [{ day: DAY_1, ...morning }]);
+  });
+
   it('un invité qui n’a pas répondu ne donne pas de dispos', () => {
     const { getByText, queryByTestId } = renderPanel({ userId: 'charlie', isOrganizer: false });
     expect(getByText('Réponds à l’invitation pour donner tes dispos.')).toBeTruthy();

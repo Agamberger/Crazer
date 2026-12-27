@@ -11,6 +11,8 @@ export interface StepCardProps {
   item: ThreadStep;
   /** The time is only shown once the outing has a date. */
   showTime: boolean;
+  /** Its day, when it is not the one of the step before. */
+  day?: string;
   /** On the day: replaces the planned time and the state. */
   liveStatus?: string;
   /** The group is there right now. */
@@ -43,6 +45,7 @@ const STATES: Record<ThreadStep['kind'], string> = {
 export const StepCard: React.FC<StepCardProps> = ({
   item,
   showTime,
+  day,
   liveStatus,
   isCurrent = false,
   isOrganizer,
@@ -63,6 +66,7 @@ export const StepCard: React.FC<StepCardProps> = ({
   const title = item.kind === 'fixed' ? item.title : item.question;
   const isDone = item.kind === 'fixed' || item.kind === 'split';
   const state = STATES[item.kind];
+  const status = liveStatus ?? (showTime ? `${stepTime(step)} · ${state}` : state);
   const button = (label: string, onPress: () => void, id: string, primary = false) => (
     <Button
       title={label}
@@ -78,7 +82,7 @@ export const StepCard: React.FC<StepCardProps> = ({
     <ThreadCard
       mark={isDone ? String(item.number) : '?'}
       tone={isDone ? 'done' : 'question'}
-      status={liveStatus ?? (showTime ? `${stepTime(step)} · ${state}` : state)}
+      status={day ? `${day} · ${status}` : status}
       title={title}
       isHighlighted={isCurrent}
       action={

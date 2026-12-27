@@ -118,6 +118,13 @@ describe('OutingHub', () => {
     expect(fetchActivities).toHaveBeenCalledWith('o1');
   });
 
+  it('reloads the outing itself when it gets the focus: it may have changed since the list', async () => {
+    const refreshOuting = jest.fn();
+    useOutingsStore.setState({ refreshOuting });
+    renderHub();
+    await waitFor(() => expect(refreshOuting).toHaveBeenCalledWith('o1'));
+  });
+
   it('se ferme depuis l’en-tête', () => {
     const { getByTestId } = renderHub();
     fireEvent.press(getByTestId('btn-hub-close'));

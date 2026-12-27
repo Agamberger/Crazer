@@ -1,5 +1,6 @@
 import { OutingRow, PlannedOutingRow } from '@/shared/types';
 import { TimeRange } from '@/shared/components';
+import { isKeptStep } from '@/shared/utils/outingUtils';
 import { DayKey } from '../types/scheduling';
 import { buildStartDate, DEFAULT_TIME_RANGE, toDayKey } from './availabilityUtils';
 import { DEFAULT_STEP_DURATION_MIN } from './planningUtils';
@@ -46,8 +47,8 @@ export const defaultProgrammeStart = (
 
 /**
  * Placement of an activity dropped at `index` of the programme (0 = before the first step,
- * `steps.length` = after the last one). It starts when the closest non-cancelled step above it
- * ends (or at the next non-cancelled step's time when nothing is above). The database moves the
+ * `steps.length` = after the last one). It starts when the closest kept step (`isKeptStep`)
+ * above it ends (or at the next kept step's time when nothing is above). The database moves the
  * steps it overlaps (`place_outing_activity`).
  * @param steps steps of the outing, in programme order (`sortProgrammeSteps`).
  * @param index drop position.
@@ -59,9 +60,8 @@ export const placementAt = (
   emptyStart: string,
 ): ProgrammePlacement => {
   const position = Math.max(0, Math.min(index, steps.length));
-  const isActive = (step: PlannedOutingRow) => step.status !== 'cancelled';
-  const before = steps.slice(0, position).filter(isActive).pop();
-  const after = steps.slice(position).find(isActive);
+  const before = steps.slice(0, position).filter(isKeptStep).pop();
+  const after = steps.slice(position).find(isKeptStep);
   const start = before
     ? stepEnd(before)
     : after
