@@ -12,9 +12,16 @@ const poolLabel = (count: number): string =>
     ? 'Aucune activité dans la pool'
     : `${count} activité${count > 1 ? 's' : ''} dans la pool`;
 
-/** Summary of « Quoi ? »: type, answers progress, the programme's activities and the pool. */
+/** Summary of « Quoi ? »: the wishes while the outing has no type, then type, answers progress, the programme's activities and the pool. */
 export const WhatSummaryView: React.FC<WhatSummaryViewProps> = ({ summary }) => {
   const type = OUTING_TYPE_OPTIONS.find((option) => option.value === summary?.outingType);
+  if (summary && !type && summary.poolTitles.length + summary.placedTitles.length > 0) {
+    return (
+      <AppText color="secondary" testID="hub-what-wishes">
+        💡 {[...summary.placedTitles, ...summary.poolTitles].join(', ')}
+      </AppText>
+    );
+  }
   if (!summary || !type) {
     return (
       <AppText color="secondary" testID="hub-what-empty">
@@ -33,7 +40,7 @@ export const WhatSummaryView: React.FC<WhatSummaryViewProps> = ({ summary }) => 
       </AppText>
       <AppText variant="caption" color="secondary" testID="hub-what-activities">
         {summary.placedTitles.length > 0 ? `📅 ${summary.placedTitles.join(', ')} · ` : ''}
-        {poolLabel(summary.poolCount)}
+        {poolLabel(summary.poolTitles.length)}
       </AppText>
     </>
   );

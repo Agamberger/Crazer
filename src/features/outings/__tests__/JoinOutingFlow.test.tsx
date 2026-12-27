@@ -84,6 +84,8 @@ describe('JoinOutingFlow', () => {
     );
 
     expect(await findByText('Invité par ALICE')).toBeTruthy();
+    // The guest sees when the organizer is free before answering.
+    expect(getByTestId('proposed-days')).toHaveTextContent(/12:00 – 21:00/);
     expect(service.subscribeToOutingScheduling).toHaveBeenCalledWith('o1', expect.any(Function));
 
     fireEvent.press(getByTestId('btn-join'));
@@ -96,7 +98,8 @@ describe('JoinOutingFlow', () => {
 
     await waitFor(() =>
       expect(service.respondToInvitation).toHaveBeenCalledWith('o1', 'accepted', [
-        { day: '2026-11-10', start: '18:00', end: '23:00' },
+        // Prefilled with the organizer's slot, so that the answers overlap.
+        { day: '2026-11-10', start: '12:00', end: '21:00' },
       ]),
     );
     expect(await findByText('Qui vient ?')).toBeTruthy();

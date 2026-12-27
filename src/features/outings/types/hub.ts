@@ -15,8 +15,8 @@ export interface WhatSummary {
   outingType: OutingType | null;
   answeredCount: number;
   attendingCount: number;
-  /** Activities of the pool not placed in the programme yet. */
-  poolCount: number;
+  /** Titles of the activities of the pool not placed in the programme yet. */
+  poolTitles: string[];
   /** Titles of the activities already placed in the programme. */
   placedTitles: string[];
 }

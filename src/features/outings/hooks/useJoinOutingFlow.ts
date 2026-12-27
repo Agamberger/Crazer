@@ -4,7 +4,12 @@ import { useAuth } from '@/features/auth';
 import { toast } from '@/shared/store/useToastStore';
 import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
 import { DayKey } from '../types/scheduling';
-import { areSlotsValid, slotsToPayload, syncSlotsWithDays } from '../utils/availabilityUtils';
+import {
+  areSlotsValid,
+  memberSlotsByDay,
+  slotsToPayload,
+  syncSlotsWithDays,
+} from '../utils/availabilityUtils';
 import { useOutingScheduling } from './useOutingScheduling';
 
 /** Stages of « Les invités rejoignent »: Rejoindre ? → Quel jour ? → Dispos → Qui vient ? */
@@ -22,13 +27,18 @@ export const useJoinOutingFlow = (outingId: string, onDeclined: () => void) => {
   const [slots, setSlots] = useState<Record<DayKey, TimeRange>>({});
 
   const members = scheduling?.members ?? [];
-  const organizerName = members.find((m) => m.isOrganizer)?.displayName ?? null;
+  const organizer = members.find((m) => m.isOrganizer);
+  const organizerName = organizer?.displayName ?? null;
+  /** When the organizer is free: shown to the guest, and the slots they start from. */
+  const proposedSlots = organizer
+    ? memberSlotsByDay(scheduling?.availabilities ?? [], organizer.userId)
+    : {};
   const myStatus = members.find((m) => m.userId === user?.id)?.status ?? null;
 
   const setDays = (next: DayKey[]) => {
     const sorted = [...next].sort();
     setDaysState(sorted);
-    setSlots((current) => syncSlotsWithDays(sorted, current));
+    setSlots((current) => syncSlotsWithDays(sorted, current, proposedSlots));
   };
   const setSlot = (day: DayKey, range: TimeRange) =>
     setSlots((current) => ({ ...current, [day]: range }));
@@ -78,6 +88,7 @@ export const useJoinOutingFlow = (outingId: string, onDeclined: () => void) => {
   return {
     outing,
     candidateDays,
+    proposedSlots,
     members,
     organizerName,
     myStatus,

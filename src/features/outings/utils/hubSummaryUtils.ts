@@ -44,7 +44,7 @@ export const summarizeWhen = (
  * @param answers saved answers of the group.
  * @param activities activities of the pool, `null` while not loaded.
  * @param steps steps of the outing (an activity linked by a step is in the programme).
- * @returns type, answers progress, size of the pool and activities placed in the programme.
+ * @returns type, answers progress, activities of the pool and activities placed in the programme.
  */
 export const summarizeWhat = (
   outing: Pick<OutingRow, 'outing_type'>,
@@ -68,7 +68,9 @@ export const summarizeWhat = (
     outingType,
     answeredCount,
     attendingCount: attendingIds.size,
-    poolCount: proposals.length - placed.length,
+    poolTitles: proposals
+      .filter((activity) => !placedIds.has(activity.id))
+      .map((activity) => activity.title),
     placedTitles: placed.map((activity) => activity.title),
   };
 };

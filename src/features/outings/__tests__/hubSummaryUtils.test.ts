@@ -74,7 +74,7 @@ describe('summarizeWhat', () => {
       outingType: 'one_day',
       answeredCount: 1,
       attendingCount: 2,
-      poolCount: 0,
+      poolTitles: [],
       placedTitles: [],
     });
   });
@@ -94,7 +94,7 @@ describe('summarizeWhat', () => {
         { activity_id: 'a2', status: 'cancelled' },
       ],
     );
-    expect(summary.poolCount).toBe(1);
+    expect(summary.poolTitles).toEqual(['Bowling']);
     expect(summary.placedTitles).toEqual(['Karting']);
   });
 });

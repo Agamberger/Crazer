@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText, Button, EmptyState, Loader, Screen } from '@/shared/components';
 import { spacing } from '@/shared/theme';
 import { JOIN_STAGES, useJoinOutingFlow } from '../../hooks/useJoinOutingFlow';
+import { formatDayLabel } from '../../utils/availabilityUtils';
 import { AvailabilityStep } from './AvailabilityStep';
 import { MembersList } from './MembersList';
 import { OutingDaysStep } from './OutingDaysStep';
@@ -92,6 +93,18 @@ export const JoinOutingFlow: React.FC<JoinOutingFlowProps> = ({
         <>
           <AppText color="secondary">Invité par {flow.organizerName ?? 'un ami'}</AppText>
           <AppText variant="h2">{flow.outing.title}</AppText>
+          {flow.candidateDays.length > 0 ? (
+            <View testID="proposed-days">
+              {flow.candidateDays.map((day) => (
+                <AppText key={day} weight="semibold">
+                  {formatDayLabel(day)}
+                  {flow.proposedSlots[day]
+                    ? ` · ${flow.proposedSlots[day].start} – ${flow.proposedSlots[day].end}`
+                    : ''}
+                </AppText>
+              ))}
+            </View>
+          ) : null}
           <AppText>Rejoindre ?</AppText>
         </>
       ) : null}

@@ -3,6 +3,7 @@ import { bindSetToSession, registerUserScopedStore } from '@/shared/store/sessio
 import { ActivityVote } from '@/shared/types';
 import { activityVotesService, ProposeActivityPayload } from '../services/activityVotesService';
 import { OutingActivities } from '../types/activities';
+import { OutingWish } from '../types/creation';
 import { useOutingsStore } from './useOutingsStore';
 
 interface ActivityVotesState {
@@ -16,6 +17,11 @@ interface ActivityVotesState {
   /** Every action below throws on failure and refreshes the outing's activities on success. */
   proposeActivity: (payload: ProposeActivityPayload) => Promise<void>;
   deleteActivity: (outingId: string, activityId: string) => Promise<void>;
+  /**
+   * Adds the organizer's first wishes to the pool, already voted « Partant » by them.
+   * Never throws: resolves with the titles that could not be added.
+   */
+  proposeWishes: (outingId: string, userId: string, wishes: OutingWish[]) => Promise<string[]>;
   /** Sets the user's vote on an activity; `null` removes it. */
   vote: (
     outingId: string,
@@ -94,6 +100,27 @@ export const useActivityVotesStore = create<ActivityVotesState>((set, get) => {
       await mutate(payload.outingId, 'Erreur lors de la proposition', async () => {
         await activityVotesService.proposeActivity(payload);
       });
+    },
+
+    proposeWishes: async (outingId, userId, wishes) => {
+      const failed: string[] = [];
+      // One after the other, so that the pool keeps the order the wishes were ticked in.
+      for (const { title, placeId } of wishes) {
+        let activityId: string;
+        try {
+          const payload = { outingId, userId, title, note: null, placeId };
+          activityId = (await activityVotesService.proposeActivity(payload)).id;
+        } catch {
+          failed.push(title);
+          continue;
+        }
+        // The wish is saved: without its vote it is still in the pool, where the user can vote.
+        await activityVotesService
+          .castVote(outingId, activityId, userId, 'accepted')
+          .catch(() => undefined);
+      }
+      await get().fetchActivities(outingId);
+      return failed;
     },
 
     deleteActivity: (outingId, activityId) =>

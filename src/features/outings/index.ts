@@ -46,7 +46,10 @@ export * from './store/useOutingPlanningStore';
 export * from './hooks/useOutingPlanning';
 export * from './components/planning/OutingPlanning';
 
-// Outing hub: creation from a name, then « Quand ? » / « Qui ? » / « Quoi ? »
+// Outing creation (who and when, wishes, invitation), then the outing hub
+export * from './types/creation';
+export * from './utils/momentUtils';
+export * from './utils/wishUtils';
 export * from './types/hub';
 export * from './utils/hubSummaryUtils';
 export * from './hooks/useCreateOuting';

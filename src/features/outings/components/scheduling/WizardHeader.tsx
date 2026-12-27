@@ -11,6 +11,8 @@ export interface WizardHeaderProps {
   /** Back on the previous step, or close on the first one. */
   onBack: () => void;
   onClose: () => void;
+  /** Neither back nor close while something is being saved. */
+  disabled?: boolean;
 }
 
 /** Header of a flow: back / close, title and « Étape x/n » (hidden for a single step). */
@@ -20,6 +22,7 @@ export const WizardHeader: React.FC<WizardHeaderProps> = ({
   stepCount,
   onBack,
   onClose,
+  disabled = false,
 }) => {
   const isFirst = stepIndex === 0;
   return (
@@ -28,6 +31,7 @@ export const WizardHeader: React.FC<WizardHeaderProps> = ({
         icon={isFirst ? 'close' : 'arrow-back'}
         accessibilityLabel={isFirst ? 'Fermer' : 'Étape précédente'}
         variant="ghost"
+        disabled={disabled}
         onPress={isFirst ? onClose : onBack}
         testID="btn-wizard-back"
       />

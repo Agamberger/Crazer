@@ -124,9 +124,13 @@ export const areSlotsValid = (
 ): boolean =>
   days.length > 0 && days.every((day) => slots[day] && slots[day].end > slots[day].start);
 
-/** Keeps the slots of kept days and gives the default slot to newly selected days. */
+/**
+ * Keeps the slots of kept days and gives a slot to newly selected days.
+ * @param proposed slot to start from for each day (the organizer's), else the default evening.
+ */
 export const syncSlotsWithDays = (
   days: ReadonlyArray<DayKey>,
   slots: Record<DayKey, TimeRange>,
+  proposed: Record<DayKey, TimeRange> = {},
 ): Record<DayKey, TimeRange> =>
-  Object.fromEntries(days.map((day) => [day, slots[day] ?? DEFAULT_TIME_RANGE]));
+  Object.fromEntries(days.map((day) => [day, slots[day] ?? proposed[day] ?? DEFAULT_TIME_RANGE]));
