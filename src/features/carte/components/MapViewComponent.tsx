@@ -2,7 +2,7 @@ import React from 'react';
 import { Platform, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { makeStyles, useTheme } from '@/shared/theme';
-import { PlaceItem } from '../types/carte';
+import { MapRegion, PlaceItem } from '../types/carte';
 import { useMapStyle } from '../hooks/useMapStyle';
 import { useMapStore } from '../store/useMapStore';
 import {
@@ -21,6 +21,12 @@ import { parseLeafletPois, tilePoisToPlaces } from '../utils/tilePois';
 import { LeafletWebFrame } from './LeafletWebFrame';
 import { NativeMapLibreView } from './NativeMapLibreView';
 
+/** View of a map that does not follow the map tab. Its pins are shown at any zoom. */
+export interface MapCamera {
+  center: MapRegion;
+  selectedPlaceId: string | null;
+}
+
 export interface MapViewComponentProps {
   places?: PlaceItem[];
   pois?: PlaceItem[];
@@ -32,7 +38,13 @@ export interface MapViewComponentProps {
   onTilePlaces?: (places: PlaceItem[]) => void;
   /** Zoom of the map after each move (every map implementation). */
   onZoomChange?: (zoom: number) => void;
+  /** Own centre and selection, instead of those of the map tab (`useMapStore`). */
+  camera?: MapCamera;
 }
+
+/** Changes with the centre, so that the map only moves when it is given a new one. */
+const cameraVersion = ({ latitude, longitude, zoomLevel }: MapRegion): number =>
+  Math.round(latitude * 1e5) * 1e4 + Math.round(longitude * 1e5) + zoomLevel / 100;
 
 export const MapViewComponent: React.FC<MapViewComponentProps> = ({
   places,
@@ -42,6 +54,7 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
   onRegionChange,
   onTilePlaces,
   onZoomChange,
+  camera,
 }) => {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -54,9 +67,13 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
   const handleSelect = onSelectPlace || onSelectPoi || (() => {});
 
   const mapStyleMode = useMapStore((state) => state.mapStyleMode);
-  const selectedPlaceId = useMapStore((state) => state.selectedPlaceId);
-  const centerRegion = useMapStore((state) => state.centerRegion);
-  const centerVersion = useMapStore((state) => state.centerVersion);
+  const storeSelectedPlaceId = useMapStore((state) => state.selectedPlaceId);
+  const storeCenterRegion = useMapStore((state) => state.centerRegion);
+  const storeCenterVersion = useMapStore((state) => state.centerVersion);
+  const selectedPlaceId = camera ? camera.selectedPlaceId : storeSelectedPlaceId;
+  const centerRegion = camera?.center ?? storeCenterRegion;
+  const hasOwnCamera = camera !== undefined;
+  const centerVersion = camera ? cameraVersion(camera.center) : storeCenterVersion;
   const userLocation = useMapStore((state) => state.userLocation);
 
   const mapStyle = useMapStyle(mapStyleMode);
@@ -70,8 +87,9 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
       center: centerRegion,
       centerVersion,
       userLocation,
+      alwaysShowPins: hasOwnCamera,
     }),
-    [activePlaces, selectedPlaceId, centerRegion, centerVersion, userLocation],
+    [activePlaces, selectedPlaceId, centerRegion, centerVersion, userLocation, hasOwnCamera],
   );
   const leafletStateRef = React.useRef(leafletState);
   leafletStateRef.current = leafletState;
@@ -149,6 +167,7 @@ export const MapViewComponent: React.FC<MapViewComponentProps> = ({
           onSelectPlace={handleSelect}
           onTilePlaces={onTilePlaces}
           onZoomChange={onZoomChange}
+          alwaysShowPins={hasOwnCamera}
         />
       </View>
     );

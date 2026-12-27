@@ -65,7 +65,7 @@ export default function HomeScreen() {
     router.push({ pathname: '/outing/[id]', params: { id: outing.id } });
   };
   const openInvitation = (invitation: OutingInvitation) => {
-    router.push({ pathname: '/outing/[id]/join', params: { id: invitation.outing.id } });
+    router.push({ pathname: '/outing/[id]', params: { id: invitation.outing.id } });
   };
   const createOuting = () => router.push('/outing/create');
 

@@ -184,7 +184,7 @@ describe('HomeScreen (Accueil)', () => {
     fireEvent.press(getByTestId('home-agenda-invited-outing'));
 
     expect(router.push).toHaveBeenCalledWith({
-      pathname: '/outing/[id]/join',
+      pathname: '/outing/[id]',
       params: { id: 'invited-outing' },
     });
   });

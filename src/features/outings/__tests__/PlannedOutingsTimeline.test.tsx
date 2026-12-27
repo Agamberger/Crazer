@@ -8,6 +8,9 @@ describe('PlannedOutingsTimeline Component', () => {
   const mockPlannedOutings: PlannedOutingRow[] = [
     {
       activity_id: null,
+      choice_status: null,
+      decided_option_id: null,
+      question_title: null,
       id: 'po-2',
       outing_id: 'out-1',
       title: 'Dîner Burger',
@@ -23,6 +26,9 @@ describe('PlannedOutingsTimeline Component', () => {
     },
     {
       activity_id: null,
+      choice_status: null,
+      decided_option_id: null,
+      question_title: null,
       id: 'po-1',
       outing_id: 'out-1',
       title: 'Apéro Bar',
@@ -38,6 +44,9 @@ describe('PlannedOutingsTimeline Component', () => {
     },
     {
       activity_id: null,
+      choice_status: null,
+      decided_option_id: null,
+      question_title: null,
       id: 'po-3',
       outing_id: 'out-1',
       title: 'Soirée Dansante',

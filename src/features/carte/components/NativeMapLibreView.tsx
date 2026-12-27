@@ -40,6 +40,8 @@ export interface NativeMapLibreViewProps {
   onTilePlaces?: (places: PlaceItem[]) => void;
   /** Zoom of the map after each camera move. */
   onZoomChange?: (zoom: number) => void;
+  /** Pins stay visible when zoomed out (map of a few places). */
+  alwaysShowPins?: boolean;
 }
 
 /**
@@ -56,6 +58,7 @@ export const NativeMapLibreView: React.FC<NativeMapLibreViewProps> = ({
   onSelectPlace,
   onTilePlaces,
   onZoomChange,
+  alwaysShowPins = false,
 }) => {
   const mapRef = useRef<TilePoisMapRef | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -141,7 +144,7 @@ export const NativeMapLibreView: React.FC<NativeMapLibreViewProps> = ({
             key={place.id}
             place={place}
             isSelected={isSelected}
-            isVisible={!isLeaving && (isSelected || zoom >= MARKER_MIN_ZOOM)}
+            isVisible={!isLeaving && (isSelected || alwaysShowPins || zoom >= MARKER_MIN_ZOOM)}
             onSelect={onSelectPlace}
           />
         );

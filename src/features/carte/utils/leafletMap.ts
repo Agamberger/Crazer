@@ -37,6 +37,8 @@ export interface LeafletMapState {
    * ou de la sélection ne la ramène donc pas en arrière après un déplacement manuel.
    */
   centerVersion: number;
+  /** Pins stay visible when zoomed out (map of a few places, read once with the page). */
+  alwaysShowPins?: boolean;
   userLocation: { latitude: number; longitude: number } | null;
 }
 
@@ -263,7 +265,7 @@ export const buildLeafletHtml = (
           ${serializeForScript(KEPT_OSM_VALUES)}.forEach(function (kind) { POI_KINDS[kind] = true; });
           var poiTimer = null;
           var LABEL_MIN_ZOOM = ${serializeForScript(MARKER_LABEL_MIN_ZOOM)};
-          var PIN_MIN_ZOOM = ${serializeForScript(MARKER_MIN_ZOOM)};
+          var PIN_MIN_ZOOM = ${serializeForScript(state.alwaysShowPins ? 0 : MARKER_MIN_ZOOM)};
           var PIN_FADE_MS = ${serializeForScript(MARKER_FADE_MS)};
           // Pins shown, by place id: only added or removed places fade in / out.
           var pinsById = {};

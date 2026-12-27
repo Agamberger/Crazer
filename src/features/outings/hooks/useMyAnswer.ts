@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { toast } from '@/shared/store/useToastStore';
 import { OutingRow, ParticipantStatus } from '@/shared/types';
 import { InvitationResponse, useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
 import { OutingScheduling } from '../types/scheduling';
@@ -15,23 +16,27 @@ export interface UseMyAnswerResult {
 }
 
 const SUCCESS_MESSAGES: Record<InvitationResponse, string> = {
-  accepted: 'Super, tu viens ! Donne tes dispos dans « Quand ? ».',
+  accepted: 'Super, tu viens ! Dis quels jours tu peux.',
   maybe: 'Noté : peut-être.',
   declined: 'Noté : tu ne viens pas.',
 };
 
+const FAILURE_MESSAGE = 'Impossible d’enregistrer ta réponse. Réessaie.';
+
 /**
- * The user's own answer to the outing, from the « Qui ? » panel.
+ * The user's own answer to the outing, from the outing's page or its « Qui ? » panel.
  * @param outing the outing.
  * @param scheduling its members and availabilities (`null` while loading).
  * @param userId the current user.
  * @param isOrganizer the organizer always comes and does not answer.
+ * @param notify also shows the result as a toast (on the outing's page; hidden by a panel).
  */
 export const useMyAnswer = (
   outing: Pick<OutingRow, 'id' | 'created_by'>,
   scheduling: OutingScheduling | null,
   userId: string | null,
   isOrganizer: boolean,
+  notify = false,
 ): UseMyAnswerResult => {
   const respondToInvitation = useOutingSchedulingStore((state) => state.respondToInvitation);
   const fetchScheduling = useOutingSchedulingStore((state) => state.fetchScheduling);
@@ -48,8 +53,10 @@ export const useMyAnswer = (
       await respondToInvitation(outing.id, response, slotsToPayload(Object.keys(mySlots), mySlots));
       await fetchScheduling(outing);
       setFeedback({ tone: 'success', message: SUCCESS_MESSAGES[response] });
+      if (notify) toast.success(SUCCESS_MESSAGES[response]);
     } catch {
-      setFeedback({ tone: 'error', message: 'Impossible d’enregistrer ta réponse. Réessaie.' });
+      setFeedback({ tone: 'error', message: FAILURE_MESSAGE });
+      if (notify) toast.error(FAILURE_MESSAGE, { title: 'Erreur' });
     }
   };
 

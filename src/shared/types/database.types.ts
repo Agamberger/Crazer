@@ -507,6 +507,104 @@ export type Database = {
           },
         ]
       }
+      outing_step_options: {
+        Row: {
+          created_at: string
+          id: string
+          outing_id: string
+          place_id: string | null
+          proposed_by: string | null
+          step_id: string
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          outing_id: string
+          place_id?: string | null
+          proposed_by?: string | null
+          step_id: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          outing_id?: string
+          place_id?: string | null
+          proposed_by?: string | null
+          step_id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outing_step_options_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outing_step_options_proposed_by_fkey"
+            columns: ["proposed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outing_step_options_step_fk"
+            columns: ["step_id", "outing_id"]
+            isOneToOne: false
+            referencedRelation: "planned_outings"
+            referencedColumns: ["id", "outing_id"]
+          },
+        ]
+      }
+      outing_step_votes: {
+        Row: {
+          created_at: string
+          option_id: string
+          outing_id: string
+          step_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          option_id: string
+          outing_id: string
+          step_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          option_id?: string
+          outing_id?: string
+          step_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outing_step_votes_option_fk"
+            columns: ["option_id", "step_id"]
+            isOneToOne: false
+            referencedRelation: "outing_step_options"
+            referencedColumns: ["id", "step_id"]
+          },
+          {
+            foreignKeyName: "outing_step_votes_outing_id_fkey"
+            columns: ["outing_id"]
+            isOneToOne: false
+            referencedRelation: "outings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outing_step_votes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       outings: {
         Row: {
           cover_image: string | null
@@ -879,14 +977,17 @@ export type Database = {
       planned_outings: {
         Row: {
           activity_id: string | null
+          choice_status: string | null
           created_at: string
           created_by: string
+          decided_option_id: string | null
           description: string | null
           duration_min: number | null
           id: string
           notes: string | null
           outing_id: string
           place_id: string | null
+          question_title: string | null
           scheduled_for: string
           status: Database["public"]["Enums"]["planned_outing_status"]
           title: string
@@ -894,14 +995,17 @@ export type Database = {
         }
         Insert: {
           activity_id?: string | null
+          choice_status?: string | null
           created_at?: string
           created_by: string
+          decided_option_id?: string | null
           description?: string | null
           duration_min?: number | null
           id?: string
           notes?: string | null
           outing_id: string
           place_id?: string | null
+          question_title?: string | null
           scheduled_for: string
           status?: Database["public"]["Enums"]["planned_outing_status"]
           title: string
@@ -909,14 +1013,17 @@ export type Database = {
         }
         Update: {
           activity_id?: string | null
+          choice_status?: string | null
           created_at?: string
           created_by?: string
+          decided_option_id?: string | null
           description?: string | null
           duration_min?: number | null
           id?: string
           notes?: string | null
           outing_id?: string
           place_id?: string | null
+          question_title?: string | null
           scheduled_for?: string
           status?: Database["public"]["Enums"]["planned_outing_status"]
           title?: string
@@ -936,6 +1043,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "planned_outings_decided_option_fk"
+            columns: ["decided_option_id", "id"]
+            isOneToOne: false
+            referencedRelation: "outing_step_options"
+            referencedColumns: ["id", "step_id"]
           },
           {
             foreignKeyName: "planned_outings_outing_id_fkey"
@@ -1250,6 +1364,10 @@ export type Database = {
         Args: { p_activity_id: string }
         Returns: undefined
       }
+      choose_step_option: {
+        Args: { p_chosen: boolean; p_option_id: string }
+        Returns: undefined
+      }
       create_outing_with_invites: {
         Args: {
           p_days: string[]
@@ -1259,6 +1377,10 @@ export type Database = {
           p_title: string
         }
         Returns: string
+      }
+      decide_outing_step: {
+        Args: { p_option_id?: string; p_step_id: string }
+        Returns: undefined
       }
       delete_place_photo: { Args: { p_photo_id: string }; Returns: undefined }
       disablelongtransactions: { Args: never; Returns: string }
@@ -1492,12 +1614,51 @@ export type Database = {
         }
         Returns: undefined
       }
+      lock_outing_step: {
+        Args: { p_organizer_only: boolean; p_step_id: string }
+        Returns: {
+          activity_id: string | null
+          choice_status: string | null
+          created_at: string
+          created_by: string
+          decided_option_id: string | null
+          description: string | null
+          duration_min: number | null
+          id: string
+          notes: string | null
+          outing_id: string
+          place_id: string | null
+          question_title: string | null
+          scheduled_for: string
+          status: Database["public"]["Enums"]["planned_outing_status"]
+          title: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "planned_outings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       longtransactionsenabled: { Args: never; Returns: boolean }
       lower_outing_start_date: {
         Args: { p_earliest: string; p_outing_id: string }
         Returns: undefined
       }
       osm_place_detail_tag_keys: { Args: never; Returns: string[] }
+      outing_map_places: {
+        Args: { p_outing_id: string }
+        Returns: {
+          address: string
+          category: Database["public"]["Enums"]["place_category"]
+          google_place_id: string
+          id: string
+          latitude: number
+          longitude: number
+          name: string
+        }[]
+      }
       place_outing_activity: {
         Args: {
           p_activity_id: string
@@ -1567,6 +1728,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      propose_step_option: {
+        Args: { p_place_id?: string; p_step_id: string; p_title: string }
+        Returns: string
+      }
       register_push_token: {
         Args: { p_device_name?: string; p_platform: string; p_token: string }
         Returns: undefined
@@ -1575,6 +1740,7 @@ export type Database = {
         Args: { p_day?: string; p_outing_id: string }
         Returns: undefined
       }
+      reopen_outing_step: { Args: { p_step_id: string }; Returns: undefined }
       replace_outing_availabilities: {
         Args: { p_outing_id: string; p_slots: Json; p_user_id: string }
         Returns: undefined

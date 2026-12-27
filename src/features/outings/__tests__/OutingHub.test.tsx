@@ -4,6 +4,7 @@ import { useFriendsStore } from '@/features/profil';
 import { OutingRow } from '@/shared/types';
 import { OutingHub } from '../components/hub/OutingHub';
 import { outingSchedulingService } from '../services/outingSchedulingService';
+import { stepChoicesService } from '../services/stepChoicesService';
 import { useActivityVotesStore } from '../store/useActivityVotesStore';
 import { useOutingAnswersStore } from '../store/useOutingAnswersStore';
 import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
@@ -27,6 +28,17 @@ jest.mock('../services/outingSchedulingService', () => ({
     inviteToOuting: jest.fn(),
     respondToInvitation: jest.fn(),
     subscribeToOutingScheduling: jest.fn(() => jest.fn()),
+  },
+}));
+
+jest.mock('../services/activityVotesService', () => ({
+  activityVotesService: { subscribeToActivities: jest.fn(() => jest.fn()) },
+}));
+
+jest.mock('../services/stepChoicesService', () => ({
+  stepChoicesService: {
+    fetchStepChoices: jest.fn(),
+    subscribeToSteps: jest.fn(() => jest.fn()),
   },
 }));
 
@@ -84,6 +96,9 @@ beforeEach(() => {
     isLoading: false,
     fetchFriendsList,
   });
+  jest
+    .mocked(stepChoicesService.fetchStepChoices)
+    .mockResolvedValue({ options: [], choices: [], places: [] });
   service.fetchOutingDays.mockResolvedValue(['2026-11-14', '2026-11-15']);
   service.fetchAvailabilities.mockResolvedValue([
     { userId: 'alice', day: '2026-11-14', start: '18:00', end: '23:00' },
@@ -92,24 +107,15 @@ beforeEach(() => {
 });
 
 describe('OutingHub', () => {
-  it('affiche le nom et le résumé des trois sections', async () => {
-    const { getByTestId, getByText, getByLabelText } = renderHub();
+  it('shows who comes, the days and the wishes in one page', async () => {
+    const { getByTestId, findByTestId, getByText, getByLabelText } = renderHub();
 
     expect(getByTestId('hub-title-input').props.value).toBe('Glouglou');
-    await waitFor(() => expect(getByTestId('hub-when-days')).toBeTruthy());
-    expect(getByText('1 jour avec un créneau commun')).toBeTruthy();
+    expect(await findByTestId('when-2026-11-14')).toHaveTextContent(/18h – 23h/);
     expect(getByLabelText('1 participant · 1 en attente')).toBeTruthy();
-    expect(getByTestId('hub-what-type')).toHaveTextContent('☀️ Une journée');
-    expect(getByTestId('hub-what-answers')).toHaveTextContent('0/1 ont répondu aux questions');
-    expect(getByTestId('hub-what-activities')).toHaveTextContent('Aucune activité dans la pool');
+    expect(getByText('On fait quoi ?')).toBeTruthy();
     expect(fetchAnswers).toHaveBeenCalledWith('o1');
     expect(fetchActivities).toHaveBeenCalledWith('o1');
-  });
-
-  it('montre la date choisie à la place des jours', async () => {
-    useOutingsStore.setState({ outings: [{ ...OUTING, start_date: '2026-11-14T17:00:00.000Z' }] });
-    const { findByTestId } = renderHub();
-    expect(await findByTestId('hub-when-date')).toBeTruthy();
   });
 
   it('se ferme depuis l’en-tête', () => {

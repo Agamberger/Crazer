@@ -244,6 +244,9 @@ describe('useOutingsStore', () => {
       const mockSteps: PlannedOutingRow[] = [
         {
           activity_id: null,
+          choice_status: null,
+          decided_option_id: null,
+          question_title: null,
           id: 'po-1',
           outing_id: 'out-1',
           title: 'Étape 1',
@@ -297,6 +300,9 @@ describe('useOutingsStore', () => {
       resolveFirstCall([
         {
           activity_id: null,
+          choice_status: null,
+          decided_option_id: null,
+          question_title: null,
           id: 'po-stale',
           outing_id: 'out-1',
           title: 'Étape périmée',
@@ -333,6 +339,9 @@ describe('useOutingsStore', () => {
 
       const createdStep: PlannedOutingRow = {
         activity_id: null,
+        choice_status: null,
+        decided_option_id: null,
+        question_title: null,
         id: 'po-first',
         outing_id: 'out-1',
         title: 'Étape 1',
@@ -422,6 +431,9 @@ describe('useOutingsStore', () => {
 
       const createdStep: PlannedOutingRow = {
         activity_id: null,
+        choice_status: null,
+        decided_option_id: null,
+        question_title: null,
         id: 'po-custom',
         ...payload,
         description: 'Dîner sympa',
@@ -459,6 +471,9 @@ describe('useOutingsStore', () => {
 
       const existingStep1: PlannedOutingRow = {
         activity_id: null,
+        choice_status: null,
+        decided_option_id: null,
+        question_title: null,
         id: 'po-1',
         outing_id: 'out-1',
         title: 'Étape 1',
@@ -480,6 +495,9 @@ describe('useOutingsStore', () => {
 
       const createdStep2: PlannedOutingRow = {
         activity_id: null,
+        choice_status: null,
+        decided_option_id: null,
+        question_title: null,
         id: 'po-2',
         outing_id: 'out-1',
         title: 'Étape 2',
@@ -514,6 +532,9 @@ describe('useOutingsStore', () => {
     it('updatePlannedOuting updates step in store', async () => {
       const existingStep: PlannedOutingRow = {
         activity_id: null,
+        choice_status: null,
+        decided_option_id: null,
+        question_title: null,
         id: 'po-1',
         outing_id: 'out-1',
         title: 'Ancien titre',
@@ -543,6 +564,9 @@ describe('useOutingsStore', () => {
     it('deletePlannedOuting removes step from store and clears selectedPlannedOutingId if matching', async () => {
       const existingStep: PlannedOutingRow = {
         activity_id: null,
+        choice_status: null,
+        decided_option_id: null,
+        question_title: null,
         id: 'po-1',
         outing_id: 'out-1',
         title: 'Étape à supprimer',

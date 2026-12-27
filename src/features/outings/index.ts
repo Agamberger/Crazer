@@ -13,7 +13,6 @@ export * from './utils/availabilityUtils';
 export * from './services/outingSchedulingService';
 export * from './store/useOutingSchedulingStore';
 export * from './hooks/useOutingScheduling';
-export * from './components/scheduling/JoinOutingFlow';
 export * from './components/scheduling/PendingInvitationsSection';
 export * from './hooks/useVisibleOutings';
 export * from './hooks/useStepBaseDate';
@@ -45,6 +44,12 @@ export * from './services/outingPlanningService';
 export * from './store/useOutingPlanningStore';
 export * from './hooks/useOutingPlanning';
 export * from './components/planning/OutingPlanning';
+
+// Questions of a step: options, choices, groups (the outing's thread)
+export * from './types/thread';
+export * from './utils/threadUtils';
+export * from './services/stepChoicesService';
+export * from './store/useStepChoicesStore';
 
 // Outing creation (who and when, wishes, invitation), then the outing hub
 export * from './types/creation';

@@ -3,16 +3,15 @@ import { StyleSheet, View } from 'react-native';
 import { Button, ConfirmDialog, EmptyState, IconButton, Loader, Screen } from '@/shared/components';
 import { toast } from '@/shared/store/useToastStore';
 import { spacing } from '@/shared/theme';
+import { useMyAnswer } from '../../hooks/useMyAnswer';
 import { useOutingHub } from '../../hooks/useOutingHub';
 import { useOutingsStore } from '../../store/useOutingsStore';
 import { HubSection } from '../../types/hub';
-import { ParticipantAvatars } from '../scheduling/ParticipantAvatars';
+import { AnswerBar } from '../thread/AnswerBar';
+import { OutingThread } from '../thread/OutingThread';
 import { WhatPanel } from './WhatPanel';
-import { WhatSummaryView } from './WhatSummaryView';
-import { HubSectionRow } from './HubSectionRow';
 import { OutingHubTitle } from './OutingHubTitle';
 import { WhenPanel } from './WhenPanel';
-import { WhenSummaryView } from './WhenSummaryView';
 import { WhoPanel } from './WhoPanel';
 
 export interface OutingHubProps {
@@ -23,8 +22,9 @@ export interface OutingHubProps {
 }
 
 /**
- * Main screen of an outing, for its creation and its edition: the name at the top, then the
- * « Quand ? », « Qui ? » and « Quoi ? » sections, each with a visual summary of its content.
+ * Main screen of an outing, the same for the organizer and the guests: its name, then one thread
+ * (`OutingThread`). An invitee reads it before answering, from the bar at the bottom. The
+ * « Quand ? », « Qui ? » and « Quoi ? » panels hold the details of each part.
  */
 export const OutingHub: React.FC<OutingHubProps> = ({ outingId, onClose, onOpenPlanning }) => {
   const hub = useOutingHub(outingId);
@@ -33,6 +33,13 @@ export const OutingHub: React.FC<OutingHubProps> = ({ outingId, onClose, onOpenP
   const [isDeleting, setIsDeleting] = useState(false);
   const deleteOuting = useOutingsStore((state) => state.deleteOuting);
   const { outing } = hub;
+  const { myStatus, isSaving, answer } = useMyAnswer(
+    outing ?? { id: outingId, created_by: '' },
+    hub.scheduling,
+    hub.userId,
+    hub.isOrganizer,
+    true,
+  );
 
   const confirmDelete = async () => {
     setIsDeleting(true);
@@ -71,38 +78,15 @@ export const OutingHub: React.FC<OutingHubProps> = ({ outingId, onClose, onOpenP
     );
   }
 
+  const answerBar =
+    myStatus === 'invited' || myStatus === 'declined' ? (
+      <AnswerBar status={myStatus} disabled={isSaving} onAnswer={(status) => void answer(status)} />
+    ) : undefined;
+
   return (
-    <Screen scrollable avoidKeyboard header={header} testID="outing-hub">
+    <Screen scrollable avoidKeyboard header={header} footer={answerBar} testID="outing-hub">
       <OutingHubTitle title={outing.title} editable={hub.isOrganizer} onRename={hub.rename} />
-      <View style={styles.sections}>
-        <HubSectionRow
-          emoji="📅"
-          title="Quand ?"
-          onPress={() => setOpenSection('when')}
-          accessibilityLabel="Ouvrir Quand ?"
-          testID="hub-row-when"
-        >
-          <WhenSummaryView summary={hub.when} />
-        </HubSectionRow>
-        <HubSectionRow
-          emoji="👥"
-          title="Qui ?"
-          onPress={() => setOpenSection('who')}
-          accessibilityLabel="Ouvrir Qui ?"
-          testID="hub-row-who"
-        >
-          <ParticipantAvatars members={hub.members} testID="hub-who-avatars" />
-        </HubSectionRow>
-        <HubSectionRow
-          emoji="🎯"
-          title="Quoi ?"
-          onPress={() => setOpenSection('what')}
-          accessibilityLabel="Ouvrir Quoi ?"
-          testID="hub-row-what"
-        >
-          <WhatSummaryView summary={hub.what} />
-        </HubSectionRow>
-      </View>
+      <OutingThread outing={outing} hub={hub} onOpenSection={setOpenSection} />
       <WhenPanel
         visible={openSection === 'when'}
         onClose={() => setOpenSection(null)}
@@ -165,9 +149,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
-  },
-  sections: {
-    gap: spacing.md,
-    marginTop: spacing.lg,
   },
 });

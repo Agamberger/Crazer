@@ -5,6 +5,7 @@ Ce module gère l'affichage de la carte interactive, des lieux (Places) et des s
 ## 🏗️ Architecture des Composants
 
 - **`MapViewComponent`** : Composant cartographique principal.
+  - _Carte intégrée à un autre écran_ : la prop `camera` (`center`, `selectedPlaceId`) remplace le centre et la sélection de `useMapStore`, et les pins restent visibles à tous les zooms (carte d'une sortie, `OutingMap`).
   - _Mode Natif (Dev Client)_ : Utilise `@maplibre/maplibre-react-native` pour un rendu vectoriel 3D haute performance.
   - _Expo Go mode (development)_: renders the fallback **Leaflet** map in `react-native-webview`. Its basemap is the same **OpenFreeMap vector style** as on native, drawn by MapLibre GL JS through the `@maplibre/maplibre-gl-leaflet` binding (WebGL required); Leaflet keeps the markers, centring and messages. This gives a **real, fully working map directly in Expo Go**, with no native binary to compile.
   - _Mode Web (`npm run web`)_ : `react-native-webview` n'existe pas sur le web, la même carte Leaflet est donc affichée dans une `<iframe>` (`LeafletWebFrame`). Le HTML n'est rechargé que si le style change : marqueurs, sélection et centrage sont envoyés par `postMessage`, et les clics sur les marqueurs remontent à l'app de la même façon. Le HTML Leaflet commun (WebView et iframe) est généré par `utils/leafletMap.ts`, qui échappe les données des lieux (`serializeForScript`) pour qu'un nom contenant `</script>` ne puisse pas injecter de code.

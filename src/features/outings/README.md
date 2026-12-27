@@ -8,18 +8,17 @@ Outings between friends in **Crazer**: creation, invitations, availabilities, ou
 
 An outing is prepared in **two steps** (who and when, then the wishes) and its invitation is sent **explicitly**. It is then completed from a single screen, the **outing hub**. Every step can be left empty: nothing blocks the creation.
 
-| Route                       | Screen               | Purpose                                                                                                                                                                             |
-| :-------------------------- | :------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/outing/create` (modal)    | `CreateOutingScreen` | Who and when → wishes → invitation, then **replaces** itself with the hub.                                                                                                          |
-| `/outing/[id]`              | `OutingHub`          | Name at the top, then the rows « Quand ? », « Qui ? », « Quoi ? », each with a visual summary; each row opens a full-page panel sliding in from the right (`AppModal` `slideOver`). |
-| `/outing/[id]/join` (modal) | `JoinOutingFlow`     | Invitee: accept or decline, days, slots (`respond_to_outing_invitation`), then the hub.                                                                                             |
-| `/outing/[id]/planning`     | `OutingPlanning`     | Planning of the day; closing it goes back to the hub.                                                                                                                               |
+| Route                    | Screen               | Purpose                                                                                                                                                                                                                                  |
+| :----------------------- | :------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/outing/create` (modal) | `CreateOutingScreen` | Who and when → wishes → invitation, then **replaces** itself with the hub.                                                                                                                                                               |
+| `/outing/[id]`           | `OutingHub`          | The page of the outing, the same for the organizer and the guests: one thread (when, what, each step, what next) with its map; an invitee answers from the bar at the bottom. Details open in full-page panels (`AppModal` `slideOver`). |
+| `/outing/[id]/planning`  | `OutingPlanning`     | Planning of the day; closing it goes back to the hub.                                                                                                                                                                                    |
 
 Entry points:
 
 - « Organiser une sortie » (home quick action, home empty state, Sorties tab) and the map (« + Créer une nouvelle sortie », with a place) open `/outing/create`.
 - An outing card (home « Prochaine sortie » / « À venir », Sorties tab list) opens its hub. « Voir tout » opens the Sorties tab list.
-- A pending invitation (home, Sorties tab, `PendingInvitationsSection`) opens the join flow; when the outing has no candidate day yet, « Rejoindre » accepts directly (days and slots are given later in the hub). A pending invitee can also answer from the hub (« Qui ? » › « Ma réponse »).
+- A pending invitation (home, Sorties tab, `PendingInvitationsSection`) opens the outing page, where it is answered.
 - « Choisir un lieu sur la carte » (hub › « Quoi ? » › Programme) opens the map in **step** mode; after « Ajouter à la sortie », the app goes back to the hub (`router.navigate`).
 - « 🗺️ Chercher sur la carte » (hub › « Quoi ? » › Activités) opens the map in **activity** mode (`useMapStore.setTargetOutingId(id, 'activity')`): the banner reads « 💡 Proposer une activité pour … », the place card button « + Proposer comme activité » saves the place (`ensurePlaceExists`) and opens `ProposePlaceActivityModal` (title prefilled, 📍 place, day, note); once proposed, the app goes back to the hub.
 
@@ -34,7 +33,6 @@ Everything is a local draft (`useCreateOuting`): nothing is saved nor sent befor
 - `submit` creates the outing (`create_outing_with_invites`, without invitee), then adds the wishes to the activity pool with the organizer's « Partant » vote (`useActivityVotesStore.proposeWishes`), and **invites last** (`invite_to_outing`), so that the guests open a complete outing. Once the outing exists, a failed wish or invitation is reported by a warning toast and the hub still opens. The screen cannot be left while saving.
 - Only current friends are invited, even if one was ticked before the list was refreshed. A list that could not be loaded offers « Réessayer ».
 - The Android back button goes back one step and keeps the draft.
-- **The guest** (`JoinOutingFlow`) sees the organizer's slot of each day, and starts from it.
 - **Moments are stored as slots** (`utils/momentUtils.ts`): morning 9:00–12:00, afternoon 12:00–18:00, evening 18:00–23:00, and the evening when no moment is chosen (the start of the slot becomes the time of the outing once the day is chosen). The database keeps one slot per member and per day, so the moments of a day always follow each other: « Matin » + « Soir » also selects « Aprem ».
 - From a place (`?placeId=&placeName=`, map), the place prefills the name and becomes the first **wish**, linked to the place (no longer a step). It must already be saved (`ensurePlaceExists`, done by the map). `?title=` only prefills the name.
 
@@ -45,7 +43,29 @@ Everything is a local draft (`useCreateOuting`): nothing is saved nor sent befor
 - States of the agenda: the header has a refresh button (`onRefresh` / `refreshing`, same refresh as the list), and `components/OutingsCalendarNotice.tsx` says « Aucune sortie pour le moment » or « N sorties absentes de l’agenda (sans date ou annulées) »; during the first load a small `Loader` replaces that message and the calendar stays mounted (zoom and period are kept). `hooks/useToday.ts` keeps « today » current (midnight timer + app back to foreground): the highlighted day follows, and the shown period moves on with it when it was on the current day.
 - `utils/calendarUtils.ts`: `outingsToCalendarEvents` (outings without a date and cancelled ones are left out; an outing is drawn as a 2 h slot that stops at 23:59 of its start day), `shiftCalendarDate`, `formatCalendarTitle` (the week title leaves out the repeated month, and shows both years across New Year), `isSamePeriod`, `isSameDay`, `startOfDay`.
 
-### Hub (`OutingHub`, `useOutingHub`)
+### Outing page (`OutingHub`, `OutingThread`)
+
+Everything follows in one thread (`components/thread/`, hook `useOutingThread`, pure logic in `utils/threadUtils.ts`). Cards take the full width; nothing blocks anything: each card can be answered, decided or left open.
+
+1. **Who**: `ParticipantAvatars`, « Inviter » (opens « Qui ? »).
+2. **Map** (`OutingMap`): places of the steps, options and wishes. A still preview (the page scrolls over it) and « Voir la carte » in full page. Hidden while no place has a known position: a free text has none, and a Google place only stores its ID.
+3. **When** (`WhenCard`): the days with who can come and « Je peux », which takes the organizer's slot of that day; « Décider » (organizer, `DecideDaySheet`, says how many have not answered). « Horaires » opens « Quand ? ».
+4. **What** (`WishesCard`), until something is in the programme: « Ça me tente » (the « Partant » vote), « + Une envie », « Décider » (organizer, `ChooseWishesSheet`: one or several wishes, in order).
+5. **Each step** (`StepCard`), in chronological order (hours are shown once the outing has a date):
+   - `poll`: no place yet, or a question reopened. « On mange où ? » (`stepQuestion`) with **several options in the same step**, one choice per person, « + Une idée »;
+   - `fixed`: its place is known or decided. « Proposer autre chose » turns it into a question whose first option is its current place;
+   - `unavailable`: a question whose options are not loaded, with « Réessayer » after a failure (never shown as an empty question: an idea added there would reopen the choice);
+   - `split`: **one group per chosen option**; whoever did not choose follows the largest group, anybody can « Rejoindre » another.
+     The organizer ends a poll in `DecideStepSheet`: « Tous à : … » or « On se sépare en n groupes » (at least two chosen options), and can « Rouvrir le choix ».
+6. **« Et après ? »** (`NextCard`): the wishes left and general ideas, added after the last step.
+
+- **Invitee**: reads the whole page without acting on it, and answers in one tap (`AnswerBar`); the cards then become active in place. After « Je ne peux pas », « Finalement, je viens » stays available.
+- **Ideas** (`IdeaSheet`, `usePlaceIdeas`): general ideas, free text, or a place found by name (Crazer's places around the user, and the map's search provider, which only gets the centre of the map rounded to about 1 km, never the user's position). While the map shows a whole country, Crazer's places are searched everywhere.
+- **Data** (`outing_step_choices` migration): `outing_step_options` and `outing_step_votes` are read by the members and written only through RPCs: `propose_step_option`, `choose_step_option` (attendees), `decide_outing_step`, `reopen_outing_step` (organizer). `planned_outings.choice_status` is `NULL`, `open`, `decided` or `split`; `place_id` is the place of the decided option, `NULL` while open or split. `outing_map_places` returns the places with their coordinates.
+- Live: `stepChoicesService.subscribeToSteps` (outing, steps, options, choices), besides the scheduling and activities subscriptions.
+- Known limits: one continuous slot per day and per member; the live view of the day itself (done / now / next) is not built yet.
+
+### Hub shell (`useOutingHub`)
 
 - The organizer renames the outing in place (`OutingHubTitle`, saved on blur); members see the name.
 - The organizer can delete the outing (whatever its status: cancelled, finished…) with the « Supprimer la sortie » button at the bottom of the hub, behind a `ConfirmDialog`; on success the hub closes, on failure a toast is shown. Without it, finished / cancelled outings stayed in the list forever.
@@ -55,7 +75,7 @@ Everything is a local draft (`useCreateOuting`): nothing is saved nor sent befor
 
 ### « Quand ? » (`WhenPanel`, `useWhenPanel`)
 
-Summary (`summarizeWhen`): the chosen date (« sam. 15 nov. · 14:00 »), else the candidate days as chips (3 max + « +n ») and how many days have a common slot, else « Aucun jour proposé ». Saved with « Enregistrer »:
+Opened from the « Quand ? » card. Saved with « Enregistrer »:
 
 - **Jours possibles**: the organizer picks them in a month calendar while no day is chosen (`set_outing_days` through `useOutingSchedulingStore.saveDays`); an added day is ticked in the organizer's own slots with the default 18:00–23:00. Others see the days as chips.
 - **Mes dispos** (`MySlotsEditor`): for each day, available or not, and the slot (`set_my_outing_slots` through `saveMySlots`). Organizer and members who said yes / « peut-être » only; a pending invitee is asked to answer the invitation first.
@@ -64,15 +84,13 @@ Summary (`summarizeWhen`): the chosen date (« sam. 15 nov. · 14:00 »), else t
 
 ### « Qui ? » (`WhoPanel`)
 
-Summary: `ParticipantAvatars` (« 1 participant · 1 en attente »).
-
 - **Ma réponse** (members only, `useMyAnswer`, `MyAnswerSection`): « Je viens » / « Peut-être » / « Je ne viens pas » through `respond_to_outing_invitation`. The member's current slots are sent again with the answer, because the RPC replaces them (« Je ne viens pas » deletes them).
 - Members with their answer (`MembersList`).
 - **Inviter des amis** (organizer, `useInviteFriends`): accepted friends who are not members yet, or who declined, through `invite_to_outing` (`useOutingSchedulingStore.inviteFriends`).
 
 ### « Quoi ? » (`WhatPanel`)
 
-Summary (`summarizeWhat`): the titles of the wishes while the outing has no type (« 💡 Resto, Ciné »), then type, « n/m ont répondu aux questions » (attendees who answered for the type), activities placed in the programme (« 📅 Karting, Restaurant ») and the size of the pool (« 2 activités dans la pool »). One scrolling page with four sections (`components/hub/what/`):
+Opened from « Envies et programme en détail » / « Changer le programme ». One scrolling page with four sections (`components/hub/what/`):
 
 - **Type et questions** (`WhatQuestionsSection`, `useOutingQuestions`): see below. `submit` resolves with `'saved' | 'invalid' | 'failed'`.
 - **Détails** (`WhatDetailsSection`): description and status, edited by the organizer (« Enregistrer les détails »), read by the members.
@@ -140,17 +158,17 @@ src/features/outings/
 ├── components/
 │   ├── hub/                       # Outing hub (creation and edition)
 │   │   ├── CreateOutingScreen.tsx # Creation: header, footer and current step
-│   │   ├── OutingHub.tsx, OutingHubTitle.tsx, HubSectionRow.tsx
-│   │   ├── WhenSummaryView.tsx, WhatSummaryView.tsx
+│   │   ├── OutingHub.tsx, OutingHubTitle.tsx
 │   │   ├── WhenPanel.tsx, MySlotsEditor.tsx
 │   │   ├── WhoPanel.tsx, MyAnswerSection.tsx
 │   │   ├── WhatPanel.tsx
 │   │   └── what/                  # WhatQuestionsSection, WhatActivitiesSection, WhatDetailsSection, WhatStepsSection,
 │   │                              # ProgrammeDragContext / ProgrammeDragParts (pool → programme drag-and-drop)
+│   ├── thread/                    # Outing page: OutingThread, its cards (When, Wishes, Step, Next),
+│   │                              # its sheets (ThreadSheets), OutingMap, AnswerBar
 │   ├── creation/                  # WhoWhenStep (FriendPicker, DayMomentsPicker), WishesStep, InvitationStep
 │   ├── scheduling/                # Invitations, days, availabilities
-│   │   ├── JoinOutingFlow.tsx     # Invitee: Rejoindre ? → Quel jour ? → Dispos → Qui vient ?
-│   │   ├── OutingDaysStep.tsx, AvailabilityStep.tsx, InviteFriendsStep.tsx, WizardHeader.tsx
+│   │   ├── InviteFriendsStep.tsx, WizardHeader.tsx
 │   │   ├── DayRecapRow.tsx, MembersList.tsx, ParticipantAvatars.tsx
 │   │   └── InvitationCard.tsx, PendingInvitationsSection.tsx
 │   ├── questions/                 # OutingTypeStep, OutingQuestionsFields, Precise/OneDay/HolidaysQuestions
@@ -160,15 +178,15 @@ src/features/outings/
 │   ├── OutingCard.tsx, PlannedOutingCard.tsx, PlannedOutingsTimeline.tsx, TimelineStep.tsx
 │   └── PlannedOutingEditForm.tsx, PlannedOutingFormActions.tsx, DurationField.tsx
 ├── hooks/                         # useOutingHub, useCreateOuting, useWhenPanel, useDayChoice, useMyAnswer,
-│                                  # useInviteFriends, useOutingScheduling, useJoinOutingFlow, useOutingQuestions,
+│                                  # useInviteFriends, useOutingScheduling, useOutingThread, usePlaceIdeas, useOutingQuestions,
 │                                  # useActivityVotes, useProgrammePlacement, useOutingPlanning, useOutingPlannedOutings, …
 ├── services/                      # outingService, outingSchedulingService, outingAnswersService,
-│                                  # activityVotesService, outingPlanningService, stepBaseDate
+│                                  # activityVotesService, stepChoicesService, outingPlanningService, stepBaseDate
 ├── store/                         # useOutingsStore, useOutingSchedulingStore, useOutingAnswersStore,
-│                                  # useActivityVotesStore, useOutingPlanningStore
-├── types/                         # creation, hub, scheduling, questions, activities, planning
+│                                  # useActivityVotesStore, useStepChoicesStore, useOutingPlanningStore
+├── types/                         # creation, hub, scheduling, questions, activities, planning, thread
 ├── utils/                         # hubSummaryUtils, availabilityUtils, answersUtils, activityUtils, planningUtils,
-│                                  # programmeUtils, dragUtils, momentUtils, wishUtils
+│                                  # programmeUtils, dragUtils, momentUtils, wishUtils, threadUtils
 ├── constants.ts, questionOptions.ts
 ├── __tests__/
 └── index.ts                       # Public API (barrel)

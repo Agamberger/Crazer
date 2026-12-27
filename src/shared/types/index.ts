@@ -150,6 +150,10 @@ export type ActivityVote = Enums<'activity_vote'>;
 export type OutingActivityRow = Database['public']['Tables']['outing_activities']['Row'];
 export type OutingActivityVoteRow = Database['public']['Tables']['outing_activity_votes']['Row'];
 
+/** Options of an outing's step, and the option each member chose */
+export type OutingStepOptionRow = Database['public']['Tables']['outing_step_options']['Row'];
+export type OutingStepVoteRow = Database['public']['Tables']['outing_step_votes']['Row'];
+
 /** User contributions on places (roadmap phase 2) */
 export type PlaceHoursStatus = Enums<'place_hours_status'>;
 export type PlacePhotoRow = Database['public']['Tables']['place_photos']['Row'];

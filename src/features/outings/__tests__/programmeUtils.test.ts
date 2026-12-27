@@ -15,6 +15,9 @@ const step = (
   id,
   outing_id: 'o1',
   activity_id: null,
+  choice_status: null,
+  decided_option_id: null,
+  question_title: null,
   place_id: null,
   title: id,
   description: null,
@@ -95,6 +98,13 @@ describe('defaultProgrammeStart', () => {
   it('else the first candidate day at the default evening start', () => {
     expect(defaultProgrammeStart({ start_date: null }, [NEXT_DAY, DAY], now)).toBe(
       buildStartDate(DAY, DEFAULT_TIME_RANGE.start),
+    );
+  });
+
+  it('at the hour already proposed for that day, when there is one', () => {
+    const slots = { [DAY]: { start: '12:00', end: '15:00' } };
+    expect(defaultProgrammeStart({ start_date: null }, [NEXT_DAY, DAY], now, slots)).toBe(
+      buildStartDate(DAY, '12:00'),
     );
   });
 

@@ -3,7 +3,6 @@ import { fireEvent, render } from '@testing-library/react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import CreateOutingRoute from '../create';
 import OutingHubRoute from '../[id]/index';
-import JoinOutingRoute from '../[id]/join';
 import OutingPlanningRoute from '../[id]/planning';
 
 /** Each feature screen renders one pressable text per callback so the route wiring can be tested. */
@@ -37,7 +36,6 @@ jest.mock('@/features/outings', () => {
       const title = props.initialTitle ? `|title:${String(props.initialTitle)}` : '';
       return (place ? `${place.id}|${place.name}` : 'no-place') + title;
     }),
-    JoinOutingFlow: screen('join', (props) => String(props.outingId)),
     OutingPlanning: screen('planning', (props) => String(props.outingId)),
   };
 });
@@ -73,18 +71,6 @@ describe('outing routes', () => {
       params: { id: 'new-outing' },
     });
     fireEvent.press(getByText('onClose'));
-    expect(router.back).toHaveBeenCalled();
-  });
-
-  it('join : passe l’id et mène au hub après avoir rejoint', () => {
-    const { getByText } = render(<JoinOutingRoute />);
-    expect(getByText('join:o1')).toBeTruthy();
-    fireEvent.press(getByText('onJoined'));
-    expect(router.replace).toHaveBeenCalledWith({
-      pathname: '/outing/[id]',
-      params: { id: 'o1' },
-    });
-    fireEvent.press(getByText('onDeclined'));
     expect(router.back).toHaveBeenCalled();
   });
 

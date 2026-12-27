@@ -98,7 +98,7 @@ describe('OutingsScreen (Outings Tab)', () => {
     expect(useRouter().push).toHaveBeenCalledWith('/outing/create');
   });
 
-  it('lists pending invitations and opens the join flow', () => {
+  it('lists pending invitations and opens the outing, where they are answered', () => {
     useOutingSchedulingStore.setState({
       invitations: [
         { outing: mockOuting, organizerName: 'Macéo', invitedAt: mockOuting.created_at },
@@ -110,7 +110,7 @@ describe('OutingsScreen (Outings Tab)', () => {
     fireEvent.press(getByTestId('invitation-out-1'));
 
     expect(useRouter().push).toHaveBeenCalledWith({
-      pathname: '/outing/[id]/join',
+      pathname: '/outing/[id]',
       params: { id: 'out-1' },
     });
   });

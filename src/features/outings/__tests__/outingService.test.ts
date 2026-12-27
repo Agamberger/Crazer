@@ -253,6 +253,9 @@ describe('outingService', () => {
       const mockPlanned: PlannedOutingRow[] = [
         {
           activity_id: null,
+          choice_status: null,
+          decided_option_id: null,
+          question_title: null,
           id: 'po-1',
           outing_id: 'out-1',
           title: 'Apéro au bar',
@@ -299,6 +302,9 @@ describe('outingService', () => {
 
       const created: PlannedOutingRow = {
         activity_id: null,
+        choice_status: null,
+        decided_option_id: null,
+        question_title: null,
         id: 'po-new',
         ...payload,
         description: null,
@@ -335,6 +341,9 @@ describe('outingService', () => {
 
       const updated: PlannedOutingRow = {
         activity_id: null,
+        choice_status: null,
+        decided_option_id: null,
+        question_title: null,
         id: 'po-1',
         outing_id: 'out-1',
         title: 'Étape modifiée',

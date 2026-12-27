@@ -75,7 +75,7 @@ export default function SortiesScreen() {
   };
 
   const handleOpenInvitation = (invitation: OutingInvitation) => {
-    router.push({ pathname: '/outing/[id]/join', params: { id: invitation.outing.id } });
+    router.push({ pathname: '/outing/[id]', params: { id: invitation.outing.id } });
   };
 
   return (

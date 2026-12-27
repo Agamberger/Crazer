@@ -7,6 +7,9 @@ import {
 
 const plannedOuting: PlannedOutingRow = {
   activity_id: null,
+  choice_status: null,
+  decided_option_id: null,
+  question_title: null,
   id: 'po-1',
   outing_id: 'out-1',
   place_id: null,

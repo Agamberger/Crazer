@@ -6,6 +6,9 @@ import { PlannedOutingRow } from '@/shared/types';
 describe('PlannedOutingCard Component', () => {
   const mockPlannedOuting: PlannedOutingRow = {
     activity_id: null,
+    choice_status: null,
+    decided_option_id: null,
+    question_title: null,
     id: 'po-1',
     outing_id: 'out-100',
     title: 'Apéro au Rooftop',

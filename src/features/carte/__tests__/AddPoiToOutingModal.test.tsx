@@ -216,6 +216,9 @@ describe('AddPoiToOutingModal', () => {
 
     const createdPlanned: PlannedOutingRow = {
       activity_id: null,
+      choice_status: null,
+      decided_option_id: null,
+      question_title: null,
       id: 'po-new-1',
       outing_id: mockActiveOuting.id,
       place_id: 'created-place-uuid-123',

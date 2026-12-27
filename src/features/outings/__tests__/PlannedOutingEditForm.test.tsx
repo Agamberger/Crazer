@@ -5,6 +5,9 @@ import { PlannedOutingRow } from '@/shared/types';
 
 const mockPlannedOuting: PlannedOutingRow = {
   activity_id: null,
+  choice_status: null,
+  decided_option_id: null,
+  question_title: null,
   id: 'po-123',
   outing_id: 'outing-abc',
   place_id: 'place-xyz',

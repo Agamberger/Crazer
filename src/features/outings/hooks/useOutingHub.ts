@@ -6,9 +6,7 @@ import { OutingRow } from '@/shared/types';
 import { useActivityVotesStore } from '../store/useActivityVotesStore';
 import { useOutingAnswersStore } from '../store/useOutingAnswersStore';
 import { useOutingsStore } from '../store/useOutingsStore';
-import { WhatSummary, WhenSummary } from '../types/hub';
 import { DayRecap, OutingMember, OutingScheduling } from '../types/scheduling';
-import { summarizeWhat, summarizeWhen } from '../utils/hubSummaryUtils';
 import { useOutingScheduling } from './useOutingScheduling';
 
 export interface UseOutingHubResult {
@@ -19,8 +17,6 @@ export interface UseOutingHubResult {
   recaps: DayRecap[];
   pendingCount: number;
   members: OutingMember[];
-  when: WhenSummary;
-  what: WhatSummary | null;
   isLoading: boolean;
   error: string | null;
   /** Renames the outing (organizer); resolves with `true` on success. */
@@ -28,7 +24,7 @@ export interface UseOutingHubResult {
 }
 
 /**
- * Data of the outing hub: the outing, its members and the summary of each section, kept live
+ * Data of the outing hub: the outing, its members and the recap of its days, kept live
  * (scheduling through realtime, answers and activities reloaded each time the hub gets focus).
  * The outing is selected in the outings store (with its steps) each time the hub gets focus, so a
  * hub shown again on top of the stack takes the selection back; on unmount, the hub releases the
@@ -42,9 +38,7 @@ export const useOutingHub = (outingId: string): UseOutingHubResult => {
   const updateOuting = useOutingsStore((state) => state.updateOuting);
   const selectOuting = useOutingsStore((state) => state.selectOuting);
   const fetchPlannedOutings = useOutingsStore((state) => state.fetchPlannedOutings);
-  const answers = useOutingAnswersStore((state) => state.answersByOutingId[outingId]);
   const fetchAnswers = useOutingAnswersStore((state) => state.fetchAnswers);
-  const activities = useActivityVotesStore((state) => state.activitiesByOutingId[outingId]);
   const fetchActivities = useActivityVotesStore((state) => state.fetchActivities);
 
   useEffect(
@@ -64,24 +58,6 @@ export const useOutingHub = (outingId: string): UseOutingHubResult => {
   );
 
   const members = useMemo(() => scheduling?.members ?? [], [scheduling]);
-  const when = useMemo<WhenSummary>(
-    () => (outing ? summarizeWhen(outing, recaps) : { kind: 'empty' }),
-    [outing, recaps],
-  );
-  const steps = useOutingsStore((state) => state.plannedOutings);
-  const what = useMemo(
-    () =>
-      outing
-        ? summarizeWhat(
-            outing,
-            members,
-            answers ?? [],
-            activities ?? null,
-            steps.filter((step) => step.outing_id === outing.id),
-          )
-        : null,
-    [outing, members, answers, activities, steps],
-  );
 
   const rename = useCallback(
     async (title: string) => {
@@ -102,8 +78,6 @@ export const useOutingHub = (outingId: string): UseOutingHubResult => {
     recaps,
     pendingCount,
     members,
-    when,
-    what,
     isLoading: isLoading && !scheduling,
     error,
     rename,

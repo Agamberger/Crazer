@@ -1,4 +1,5 @@
 import { OutingRow, PlannedOutingRow } from '@/shared/types';
+import { TimeRange } from '@/shared/components';
 import { DayKey } from '../types/scheduling';
 import { buildStartDate, DEFAULT_TIME_RANGE, toDayKey } from './availabilityUtils';
 import { DEFAULT_STEP_DURATION_MIN } from './planningUtils';
@@ -26,19 +27,21 @@ const stepEnd = (step: PlannedOutingRow): Date =>
 
 /**
  * Start of an activity dropped in an empty programme: the outing's date, else the first
- * candidate day at the default evening start, else today at that time.
+ * candidate day at the hour proposed for it (default evening start), else today at that time.
  * @param outing the outing (its chosen date).
  * @param days candidate days of the outing.
  * @param now current date (today's fallback).
+ * @param slots hours the organizer proposed for each candidate day.
  */
 export const defaultProgrammeStart = (
   outing: Pick<OutingRow, 'start_date'>,
   days: ReadonlyArray<DayKey>,
   now: Date,
+  slots: Record<DayKey, TimeRange> = {},
 ): string => {
   if (outing.start_date) return new Date(outing.start_date).toISOString();
   const firstDay = [...days].sort()[0] ?? toDayKey(now);
-  return buildStartDate(firstDay, DEFAULT_TIME_RANGE.start);
+  return buildStartDate(firstDay, (slots[firstDay] ?? DEFAULT_TIME_RANGE).start);
 };
 
 /**

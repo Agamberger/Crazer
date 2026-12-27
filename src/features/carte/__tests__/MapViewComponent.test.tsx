@@ -105,4 +105,20 @@ describe('MapViewComponent', () => {
 
     expect(getByLabelText('Votre position')).toBeTruthy();
   });
+
+  test('camera: follows its own centre, not the one of the map tab', () => {
+    const { getByTestId } = render(
+      <MapViewComponent
+        places={mockPlaces}
+        camera={{
+          center: { latitude: 45.76, longitude: 4.84, zoomLevel: 9 },
+          selectedPlaceId: null,
+        }}
+      />,
+    );
+    expect(getByTestId('maplibre-camera').props).toMatchObject({
+      center: [4.84, 45.76],
+      zoom: 9,
+    });
+  });
 });
