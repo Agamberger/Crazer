@@ -118,6 +118,8 @@ jest.mock(
     const { Text } = require('react-native');
     return {
       Ionicons: (props: any) => React.createElement(Text, props, props.name || 'Ionicons'),
+      MaterialCommunityIcons: (props: any) =>
+        React.createElement(Text, props, props.name || 'MaterialCommunityIcons'),
       Octicons: (props: any) => React.createElement(Text, props, props.name || 'Octicons'),
     };
   },

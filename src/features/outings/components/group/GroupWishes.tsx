@@ -9,7 +9,6 @@ import { OutingPlace } from '../../types/thread';
 import {
   involvedMembers,
   keepWishesLabel,
-  leadingIds,
   titlesOf,
   wishVoters,
 } from '../../utils/groupTicketUtils';
@@ -30,7 +29,7 @@ export interface GroupWishesProps {
   onAdd: () => void;
 }
 
-/** « Envies » of the ticket: the wishes filled with the people who like them. */
+/** « Envies » of the ticket: the wishes, ranked by the number of people who like them. */
 export const GroupWishes: React.FC<GroupWishesProps> = ({
   wishes,
   members,
@@ -43,15 +42,12 @@ export const GroupWishes: React.FC<GroupWishesProps> = ({
 }) => {
   const { isPicking } = decision;
   const total = involvedMembers(members).length;
-  // In the order they were proposed: the rows must not move while the group votes.
-  const voted = [...wishes]
-    .sort((a, b) => a.activity.createdAt.localeCompare(b.activity.createdAt))
-    .map((wish) => ({ wish, voters: wishVoters(wish, members) }));
-  const leaders = leadingIds(
-    voted.map(({ wish, voters }) => ({ id: wish.activity.id, count: voters.length })),
+  const proposed = [...wishes].sort((a, b) =>
+    a.activity.createdAt.localeCompare(b.activity.createdAt),
   );
 
-  const rows = voted.map(({ wish: { activity, myVote }, voters }): VoteRowData => {
+  const rows = proposed.map((wish): VoteRowData => {
+    const { activity, myVote } = wish;
     const rank = decision.wishIds.indexOf(activity.id) + 1;
     const detail = activity.note ?? activity.place?.address ?? undefined;
     return {
@@ -59,10 +55,9 @@ export const GroupWishes: React.FC<GroupWishesProps> = ({
       title: activity.title,
       detail,
       spokenTitle: [activity.title, detail].filter(Boolean).join(', '),
-      illustrations: [wishIllustration(activity.title, activity.place !== null)],
-      voters,
+      illustration: wishIllustration(activity.title, activity.place !== null),
+      voters: wishVoters(wish, members),
       total,
-      isLeading: leaders.includes(activity.id),
       isChecked: isPicking ? rank > 0 : myVote === 'accepted',
       mark: isPicking ? String(rank) : undefined,
       onPress: () => (isPicking ? decision.toggleWish(activity.id) : onToggle(activity.id)),
@@ -77,7 +72,7 @@ export const GroupWishes: React.FC<GroupWishesProps> = ({
           {isPicking ? (
             <AppText color="secondary">Coche ce que vous gardez, dans l’ordre.</AppText>
           ) : null}
-          <VoteList rows={rows} disabled={disabled} />
+          <VoteList rows={rows} showRanks={!isPicking} disabled={disabled} />
         </>
       ) : (
         <AppText color="secondary">Aucune envie pour l’instant.</AppText>
@@ -95,7 +90,7 @@ export const GroupWishes: React.FC<GroupWishesProps> = ({
       {isOrganizer && (rows.length > 1 || isPicking) ? (
         <PickSwitch
           isPicking={isPicking}
-          title="Garder autre chose"
+          title="Choisir autrement"
           keepTitle={keepWishesLabel(titlesOf(wishes, decision.wishIds))}
           canKeep={decision.wishIds.length > 0}
           isSaving={decision.isSaving}

@@ -34,17 +34,6 @@ export const shareOf = (count: number, total: number): number =>
   total === 0 ? 0 : Math.min(1, count / total);
 
 /**
- * Ids of the choices in the lead: at least two people, and not everything level.
- * @param votes number of people per choice.
- */
-export const leadingIds = (votes: ReadonlyArray<{ id: string; count: number }>): string[] => {
-  const most = Math.max(0, ...votes.map(({ count }) => count));
-  const leaders = votes.filter(({ count }) => count === most);
-  if (most < 2 || (leaders.length === votes.length && votes.length > 1)) return [];
-  return leaders.map(({ id }) => id);
-};
-
-/**
  * Most wanted wishes, in the order they were proposed.
  * @returns nothing when too many are level: there is no winner to propose.
  */

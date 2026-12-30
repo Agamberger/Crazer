@@ -10,7 +10,6 @@ import {
   keepMomentLabel,
   keepWishesLabel,
   keptMoment,
-  leadingIds,
   proposedWishIds,
   wishVoters,
 } from '../utils/groupTicketUtils';
@@ -77,21 +76,6 @@ describe('members of the group', () => {
       myVote: null,
     };
     expect(wishVoters(wish, MEMBERS).map(({ userId }) => userId)).toEqual(['Bob']);
-  });
-});
-
-describe('leadingIds', () => {
-  const votes = (...counts: number[]) => counts.map((count, i) => ({ id: `c${i}`, count }));
-
-  it.each([
-    ['the most wanted', votes(3, 1), ['c0']],
-    ['several when they are level', votes(3, 1, 3), ['c0', 'c2']],
-    ['nothing with a single vote', votes(1, 0), []],
-    ['nothing when everything is level', votes(2, 2), []],
-    ['the only choice', votes(2), ['c0']],
-    ['nothing without a choice', votes(), []],
-  ])('%s', (_name, input, expected) => {
-    expect(leadingIds(input)).toEqual(expected);
   });
 });
 

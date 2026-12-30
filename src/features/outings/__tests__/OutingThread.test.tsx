@@ -277,7 +277,9 @@ describe('Group ticket: wishes', () => {
     const { getByTestId } = await renderPage();
     fireEvent.press(getByTestId('ticket-wishes'));
     expect(getByTestId('btn-group-action')).toHaveTextContent(/On garde Ciné \?/);
+    expect(getByTestId('wish-a2')).toHaveTextContent(/^1film/);
     fireEvent.press(getByTestId('btn-group-pick'));
+    expect(getByTestId('wish-a2')).toHaveTextContent(/^filmCiné.*1$/);
     fireEvent.press(getByTestId('wish-a1'));
     fireEvent.press(getByTestId('ticket-who'));
     fireEvent.press(getByTestId('ticket-wishes'));

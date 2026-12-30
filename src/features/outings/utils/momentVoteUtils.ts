@@ -2,8 +2,9 @@ import { TimeRange } from '@/shared/components';
 import { MomentChoice, MomentVote } from '../types/groupTicket';
 import { DaySlots, MemberAvailability, OutingMember } from '../types/scheduling';
 import { memberSlotsByDay } from './availabilityUtils';
-import { involvedMembers, leadingIds } from './groupTicketUtils';
+import { involvedMembers } from './groupTicketUtils';
 import { clipToMoment, DAY_MOMENTS, isMomentPast, momentRange, withoutMoment } from './momentUtils';
+import { leadingId } from './rankingUtils';
 import { intersectSlots, longestSlot, mergeSlots } from './slotUtils';
 
 /** Identifies a moment of a day. */
@@ -50,12 +51,10 @@ export const momentVotes = (
 
 /** The only moment in the lead: at least two people, and ahead of all the others. */
 export const leadingVote = (votes: ReadonlyArray<MomentVote>): MomentVote | null => {
-  const leaders = leadingIds(
+  const leader = leadingId(
     votes.map((vote) => ({ id: choiceId(vote), count: vote.voters.length })),
   );
-  return leaders.length === 1
-    ? (votes.find((vote) => choiceId(vote) === leaders[0]) ?? null)
-    : null;
+  return votes.find((vote) => choiceId(vote) === leader) ?? null;
 };
 
 const momentRank = ({ moment }: MomentChoice): number =>

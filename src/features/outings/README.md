@@ -81,10 +81,10 @@ Until the outing has a programme, whoever comes (the organizer included) sees on
   - Any attendee votes and **proposes any day to come** until the date is chosen (`vote_outing_slots`). A vote takes the hours of the organizer for that moment, else the whole moment; one's exact hours (« Mes horaires ») are kept, and given back when a vote is taken back then cast again. A day without any vote left is no longer proposed.
   - The organizer keeps the winner from the stub (« On dit vendredi soir ? »), or another one with « Garder un autre moment ». The outing starts at the first hour all its voters can (`MomentVote.slot`), else at the start of the moment.
   - While the page is open, « Malik propose dimanche aprem » tells what somebody else adds (`useProposalNews`).
-- **« Envies »** (`GroupWishes`): one full-width line per choice (`VoteRow`, compact enough for a phone), which fills from left to right with the share of the group that wants it, next to their faces. A tap adds or removes one's own. « En tête » needs at least two people, and not everything level (`leadingIds`). Whoever declined is not counted any more. The wishes stay in the order they were proposed, so that they do not move while the group votes.
+- **« Envies »** (`GroupWishes`): one full-width line per choice (`VoteRow`, compact enough for a phone), ranked from the most wanted to the least (`rankChoices`: 1, 2, 2, 4), next to the faces of who wants it. A tap adds or removes one's own. The only one in the lead (`leadingId`: at least two people) is larger and crowned. Whoever declined is not counted any more. The lines slide to their new place, with a small arrow, once the votes are quiet for a moment (`useSettledRanking`), so that nothing moves under the finger. The places of a step of the thread use the same list.
 - **Fill** of a part: the share of the group that answered. Its colour is quieter until it is complete.
 - **Stub** (`groupAction`): the one thing to do next. A member says when they can, then what they like, then reads who decides. The organizer is offered the winner (« On dit samedi ? », then « On garde Resto et Bar ? »), without waiting for anybody.
-- **The organizer's choice** (`useGroupDecision`): the moment with the most people; when level, the first day, then its latest moment (`proposedVote`); the most wanted wishes (`proposedWishIds`), none when more than three are level. « Garder un autre moment » / « Garder autre chose » turns the same calendar or lines into the choice, the wishes being numbered in the order they will be done, and is confirmed right next to them (`KeepButton`: « Garder samedi soir », in the panel of the day) while the stub waits; « Revenir aux votes » proposes the winner again.
+- **The organizer's choice** (`useGroupDecision`): the moment with the most people; when level, the first day, then its latest moment (`proposedVote`); the most wanted wishes (`proposedWishIds`), none when more than three are level. « Garder un autre moment » / « Choisir autrement » turns the same calendar or lines into the choice, the wishes being numbered in the order they will be done, and is confirmed right next to them (`KeepButton`: « Garder samedi soir », in the panel of the day) while the stub waits; « Revenir aux votes » proposes the winner again.
 - **« … »** (`GroupMenu`): renaming and deletion (organizer), details (« Quoi ? »).
 - A programme, or the day of the outing (`canStartOuting`), replaces the ticket with the thread.
 
@@ -240,7 +240,7 @@ src/features/outings/
 │   │                              # DayShortcuts, DayCell, DayMomentsPanel, MomentButton), FlightLayer, Sparks, WishesStep (WishTile), InvitationStep (InvitationTicket,
 │   │                              # InvitationBody, InvitationRow, InvitationNote, InvitationDetails)
 │   ├── sending/                   # SendingScene (SendingSeat, FlyingTicket, SendingCard, SendingCaption), TornTicket
-│   ├── group/                     # GroupTicket: GroupPeople, GroupDays (VoteCalendar, VoteDayCell, MomentVoteButton, LeaderBadge) and GroupWishes (VoteList, VoteRow, VoterFaces, PickSwitch), GroupMenu
+│   ├── group/                     # GroupTicket: GroupPeople, GroupDays (VoteCalendar, VoteDayCell, MomentVoteButton, LeaderBadge) and GroupWishes (VoteList, SlidingLine, VoteRow, VoteMark, VoterFaces, PickSwitch), GroupMenu
 │   ├── CheckBadge.tsx             # Round check over something chosen
 │   ├── ticket/                    # Ticket (TicketPart, TicketPartMarks), TicketFrame (stub, DashedLine), TileGrid, TicketTokens (faces, days, wishes), SkyFill
 │   ├── scheduling/                # Invitations, days, availabilities
@@ -253,14 +253,14 @@ src/features/outings/
 │   ├── OutingCard.tsx, PlannedOutingsTimeline.tsx, TimelineStep.tsx
 │   └── PlannedOutingEditForm.tsx, PlannedOutingFormActions.tsx, DurationField.tsx
 ├── hooks/                         # useOutingHub, useCreateOuting, useTicketFlights, useHop, useFriendSelection, useDayProposals, useWhenPanel, useDayChoice, useMyAnswer,
-│                                  # useAcceptedFriends, useMomentVotes, useProposalNews, useInviteFriends, useOutingScheduling, useOutingThread, useOutingLive, useNow, usePlaceIdeas, useOutingQuestions,
+│                                  # useAcceptedFriends, useMomentVotes, useProposalNews, useSettledRanking, useStackedLayout, useInviteFriends, useOutingScheduling, useOutingThread, useOutingLive, useNow, usePlaceIdeas, useOutingQuestions,
 │                                  # useActivityVotes, useProgrammePlacement, useOutingPlanning, useOutingPlannedOutings, …
 ├── services/                      # outingService, outingSchedulingService, outingAnswersService,
 │                                  # activityVotesService, stepChoicesService, outingLiveService, outingPlanningService, stepBaseDate
 ├── store/                         # useOutingsStore, useOutingSchedulingStore, useOutingAnswersStore,
 │                                  # useActivityVotesStore, useStepChoicesStore, useOutingLiveStore, useOutingPlanningStore
 ├── types/                         # creation, flight, sending, hub, scheduling, questions, activities, planning, thread, live
-├── utils/                         # hubSummaryUtils, availabilityUtils, slotUtils, momentVoteUtils, timeUtils, answersUtils, activityUtils, planningUtils, scheduleUtils,
+├── utils/                         # hubSummaryUtils, availabilityUtils, slotUtils, momentVoteUtils, rankingUtils, timeUtils, answersUtils, activityUtils, planningUtils, scheduleUtils,
 │                                  # programmeUtils, dragUtils, momentUtils, wishUtils, proposalCalendarUtils,
 │                                  # illustrationUtils (icon and color of a moment, wish, person), creationDrawing, threadUtils, liveUtils
 ├── constants.ts, questionOptions.ts

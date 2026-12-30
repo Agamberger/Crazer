@@ -1,11 +1,11 @@
 import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { useToastStore } from '@/shared/store/useToastStore';
-import { contrastRatio, mix, THEMES } from '@/shared/theme';
+import { contrastRatio, ILLUSTRATION_COLORS, mix, THEMES } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
 import { OutingHub } from '../components/hub/OutingHub';
-import { VOTE_FILL_LIGHTNESS } from '../components/group/VoteRow';
 import { PARTIAL_FILL_LIGHTNESS } from '../components/ticket/TicketPart';
+import { RANKING_DELAY_MS } from '../hooks/useSettledRanking';
 import { activityVotesService } from '../services/activityVotesService';
 import { outingSchedulingService } from '../services/outingSchedulingService';
 import { stepChoicesService } from '../services/stepChoicesService';
@@ -247,10 +247,40 @@ describe('GroupTicket', () => {
   it('a tap on a wish votes for it; the vote of someone who declined does not count', async () => {
     const { getByTestId } = await renderTicket();
     fireEvent.press(getByTestId('ticket-wishes'));
-    expect(getByTestId('wish-a1')).toHaveTextContent(/0 sur 4/);
+    expect(getByTestId('wish-a1')).toHaveAccessibleName(/0 sur 4 : personne/);
     expect(getByTestId('wish-a1')).not.toBeChecked();
     await act(async () => fireEvent.press(getByTestId('wish-a1')));
     expect(votes.castVote).toHaveBeenCalledWith('o1', 'a1', 'bob', 'accepted');
+  });
+
+  describe('ranking of the wishes', () => {
+    const order = (view: Awaited<ReturnType<typeof renderTicket>>) =>
+      view.getAllByTestId(/^wish-a\d$/).map(({ props }) => String(props.testID));
+
+    it('goes from the most wanted to the least, the first one crowned', async () => {
+      votes.fetchVotes.mockResolvedValue([vote('a2', 'bob'), vote('a2', 'ines')]);
+      const view = await renderTicket();
+      fireEvent.press(view.getByTestId('ticket-wishes'));
+      expect(order(view)).toEqual(['wish-a2', 'wish-a1']);
+      expect(view.getByTestId('wish-a2')).toHaveAccessibleName(/En tête, 2 sur 4/);
+      expect(view.getAllByTestId('leader-badge')).toHaveLength(1);
+    });
+
+    it('waits for the votes to be quiet before the lines move', async () => {
+      votes.fetchVotes.mockResolvedValue([]);
+      const view = await renderTicket();
+      fireEvent.press(view.getByTestId('ticket-wishes'));
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+      votes.fetchVotes.mockResolvedValue([vote('a2', 'bob')]);
+      await act(async () => fireEvent.press(view.getByTestId('wish-a2')));
+      await act(async () => jest.advanceTimersByTime(RANKING_DELAY_MS - 100));
+      expect(view.getByTestId('wish-a2')).toBeChecked();
+      expect(order(view)).toEqual(['wish-a1', 'wish-a2']);
+      await act(async () => jest.advanceTimersByTime(200));
+      expect(order(view)).toEqual(['wish-a2', 'wish-a1']);
+      expect(view.getByTestId('wish-a2-up')).toBeTruthy();
+      expect(view.getByTestId('wish-a2')).toHaveAccessibleName(/Numéro 1, 1 sur 4/);
+    });
   });
 
   it('reports the wishes that could not be saved', async () => {
@@ -303,13 +333,10 @@ describe('GroupTicket', () => {
     expect(contrastRatio(colors.textPrimary, colors.surfaceLight)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it.each(Object.values(THEMES))(
-    '$name: a choice stays readable over its filling',
-    ({ colors }) => {
-      Object.values(VOTE_FILL_LIGHTNESS).forEach((lightness) => {
-        const fill = mix(colors.primary, colors.surface, lightness);
-        expect(contrastRatio(colors.textPrimary, fill)).toBeGreaterThanOrEqual(4.5);
-      });
+  it.each([...Object.values(ILLUSTRATION_COLORS.wishes), ILLUSTRATION_COLORS.paper])(
+    'the wish in the lead stays readable over %s',
+    (color) => {
+      expect(contrastRatio(ILLUSTRATION_COLORS.ink, color)).toBeGreaterThanOrEqual(4.5);
     },
   );
 });

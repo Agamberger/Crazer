@@ -6,7 +6,6 @@ import { UseOutingThreadResult } from '../../hooks/useOutingThread';
 import { UsePlacePickResult } from '../../hooks/usePlacePick';
 import { OptionView, ThreadStep } from '../../types/thread';
 import { attendingMembers } from '../../utils/availabilityUtils';
-import { leadingIds } from '../../utils/groupTicketUtils';
 import { wishIllustration } from '../../utils/illustrationUtils';
 import { keepPlaceLabel, stepTheme } from '../../utils/liveTicketUtils';
 import { VoteList } from '../group/VoteList';
@@ -26,7 +25,7 @@ export interface StepOptionsProps {
   onOpenMap: () => void;
 }
 
-/** Where to go for a step: the options fill up with the votes, or are one group each. */
+/** Where to go for a step: the options are ranked by votes, or are one group each. */
 export const StepOptions: React.FC<StepOptionsProps> = ({
   item,
   title,
@@ -44,9 +43,6 @@ export const StepOptions: React.FC<StepOptionsProps> = ({
   const views: ReadonlyArray<OptionView> = isSplit
     ? item.groups.map((group) => ({ ...group, voters: group.members }))
     : item.options;
-  const leaders = isSplit
-    ? []
-    : leadingIds(views.map(({ option, voters }) => ({ id: option.id, count: voters.length })));
   const canSplit = !isSplit && views.filter(({ voters }) => voters.length > 0).length > 1;
 
   const press = ({ option, isMine }: OptionView) => {
@@ -69,10 +65,9 @@ export const StepOptions: React.FC<StepOptionsProps> = ({
       title: option.title,
       detail,
       spokenTitle: [option.title, detail].filter(Boolean).join(', '),
-      illustrations: [wishIllustration(stepTheme(item), true)],
+      illustration: wishIllustration(stepTheme(item), true),
       voters,
       total,
-      isLeading: leaders.includes(option.id),
       isChecked: isPicking ? pick.option?.id === option.id : isMine,
       onPress: () => press(view),
       testID: `option-${option.id}`,
@@ -97,7 +92,7 @@ export const StepOptions: React.FC<StepOptionsProps> = ({
       </AppText>
       {isPicking ? <AppText color="secondary">Coche le lieu à garder pour tous.</AppText> : null}
       {rows.length > 0 ? (
-        <VoteList rows={rows} disabled={disabled} />
+        <VoteList key={item.kind} rows={rows} isSplit={isSplit} disabled={disabled} />
       ) : (
         <AppText color="secondary">Pas encore d’idée. Vous pouvez aussi voir sur place.</AppText>
       )}
