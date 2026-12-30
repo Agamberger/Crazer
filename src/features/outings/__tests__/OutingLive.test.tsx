@@ -116,8 +116,11 @@ const setSteps = (plannedOutings: PlannedOutingRow[]) =>
   useOutingsStore.setState({ plannedOutings });
 
 const onClose = jest.fn();
+const onRepeat = jest.fn();
 const renderPage = async () => {
-  const page = render(<OutingHub outingId="o1" onClose={onClose} onOpenPlanning={jest.fn()} />);
+  const page = render(
+    <OutingHub outingId="o1" onClose={onClose} onOpenPlanning={jest.fn()} onRepeat={onRepeat} />,
+  );
   await waitFor(() => expect(scheduling.fetchMembers).toHaveBeenCalled());
   await act(async () => undefined);
   return page;
@@ -506,6 +509,18 @@ describe('Souvenir ticket', () => {
     expect(live.resume).toHaveBeenCalledWith('o1');
   });
 
+  it('prepares another outing with who came, except the user, and what they did', async () => {
+    setOuting({ status: 'done' });
+    setSteps([BAR]);
+    const { getByTestId } = await renderPage();
+    expect(getByTestId('btn-repeat-outing')).toHaveTextContent('On remet ça ?');
+    fireEvent.press(getByTestId('btn-repeat-outing'));
+    expect(onRepeat).toHaveBeenCalledWith({
+      friendIds: ['bob'],
+      wishes: [{ title: BAR.title, placeId: BAR.place_id }],
+    });
+  });
+
   it('cannot go on days later', async () => {
     setOuting({ status: 'done', start_date: fromNow(-25 * 60) });
     const page = await renderPage();
@@ -521,7 +536,8 @@ describe('Souvenir ticket', () => {
     setOuting({ status: 'done', description: 'Pense au pull' });
     setSteps([{ ...RESTO, notes: 'Table au nom de Bob' }]);
     const { getByTestId, getByText, queryByTestId } = await renderPage();
-    fireEvent.press(getByTestId('btn-souvenir-details'));
+    fireEvent.press(getByTestId('btn-group-menu'));
+    fireEvent.press(getByTestId('hub-row-what'));
     expect(getByText('Pense au pull')).toBeTruthy();
     expect(getByText('Table au nom de Bob')).toBeTruthy();
     expect(queryByTestId('btn-what-planning')).toBeNull();
@@ -533,7 +549,8 @@ describe('Souvenir ticket', () => {
     setSteps([{ ...CINE, scheduled_for: fromNow(7 * 24 * 60) }]);
     const { getByTestId, queryByTestId } = await renderPage();
     expect(queryByTestId('btn-resume-outing')).toBeNull();
-    fireEvent.press(getByTestId('btn-souvenir-details'));
+    fireEvent.press(getByTestId('btn-group-menu'));
+    fireEvent.press(getByTestId('hub-row-what'));
     expect(getByTestId('what-status-planned')).toBeTruthy();
   });
 });

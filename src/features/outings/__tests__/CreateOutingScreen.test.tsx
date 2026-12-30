@@ -355,6 +355,29 @@ describe('CreateOutingScreen', () => {
     expect(getByTestId('invitation-preview')).toHaveTextContent(/Bar/);
   });
 
+  it('starts with the friends and the activities of a former outing, all removable', () => {
+    const { getByTestId, queryByTestId } = renderScreen({
+      repeated: {
+        friendIds: ['bob', 'stranger'],
+        wishes: [
+          { title: 'Ramen Ya', placeId: 'p1' },
+          { title: 'Bar', placeId: null },
+        ],
+      },
+    });
+    expect(getByTestId('friend-bob').props.accessibilityState).toEqual({ checked: true });
+    expect(queryByTestId('friend-stranger')).toBeNull();
+    expect(createOutingWithInvites).not.toHaveBeenCalled();
+    fireEvent.press(getByTestId('friend-bob'));
+    expect(getByTestId('friend-bob').props.accessibilityState).toEqual({ checked: false });
+    fireEvent.press(getByTestId('btn-creation-next'));
+    for (const id of ['wish-Ramen Ya', 'wish-Bar']) {
+      expect(getByTestId(id).props.accessibilityState).toEqual({ checked: true });
+    }
+    fireEvent.press(getByTestId('wish-Bar'));
+    expect(getByTestId('wish-Bar').props.accessibilityState).toEqual({ checked: false });
+  });
+
   it('shows the friend search from six friends on', () => {
     const { queryByTestId, unmount } = renderScreen();
     expect(queryByTestId('input-friend-search')).toBeNull();

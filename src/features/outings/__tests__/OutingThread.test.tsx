@@ -111,7 +111,9 @@ const setSteps = (plannedOutings: PlannedOutingRow[]) =>
   useOutingsStore.setState({ plannedOutings });
 
 const renderPage = async () => {
-  const page = render(<OutingHub outingId="o1" onClose={jest.fn()} onOpenPlanning={jest.fn()} />);
+  const page = render(
+    <OutingHub outingId="o1" onClose={jest.fn()} onOpenPlanning={jest.fn()} onRepeat={jest.fn()} />,
+  );
   await waitFor(() => expect(scheduling.fetchMembers).toHaveBeenCalled());
   await act(async () => undefined);
   return page;

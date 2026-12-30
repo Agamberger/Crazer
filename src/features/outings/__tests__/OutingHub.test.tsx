@@ -74,7 +74,14 @@ const onClose = jest.fn();
 const onOpenPlanning = jest.fn();
 
 const renderHub = () =>
-  render(<OutingHub outingId="o1" onClose={onClose} onOpenPlanning={onOpenPlanning} />);
+  render(
+    <OutingHub
+      outingId="o1"
+      onClose={onClose}
+      onOpenPlanning={onOpenPlanning}
+      onRepeat={jest.fn()}
+    />,
+  );
 
 type Hub = ReturnType<typeof renderHub>;
 

@@ -82,7 +82,9 @@ const setOuting = (changes: Partial<OutingRow>) =>
   useOutingsStore.setState({ outings: [{ ...OUTING, ...changes }] });
 
 const renderTicket = async () => {
-  const page = render(<OutingHub outingId="o1" onClose={jest.fn()} onOpenPlanning={jest.fn()} />);
+  const page = render(
+    <OutingHub outingId="o1" onClose={jest.fn()} onOpenPlanning={jest.fn()} onRepeat={jest.fn()} />,
+  );
   await act(async () => undefined);
   await act(async () => undefined);
   return page;

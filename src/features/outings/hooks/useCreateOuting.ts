@@ -5,7 +5,7 @@ import { toast } from '@/shared/store/useToastStore';
 import { useActivityVotesStore } from '../store/useActivityVotesStore';
 import { useOutingsStore } from '../store/useOutingsStore';
 import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
-import { CreationStage, OutingWish } from '../types/creation';
+import { CreationStage, OutingWish, RepeatedOuting } from '../types/creation';
 import { Sending } from '../types/sending';
 import { toTicketPerson } from '../utils/inviteeUtils';
 import { momentsToRange, suggestOutingTitle } from '../utils/momentUtils';
@@ -71,11 +71,14 @@ export interface UseCreateOutingResult {
  * @param onCreated called with the id of the new outing.
  * @param place place the outing is created around (prefills the name, becomes the first wish).
  * @param initialTitle name the outing starts with.
+ * @param repeated former outing to do again: its friends and what they did are already
+ * chosen; whoever is not a friend is left out.
  */
 export const useCreateOuting = (
   onCreated: (outingId: string) => void,
   place: CreationPlace | null = null,
   initialTitle?: string,
+  repeated: RepeatedOuting | null = null,
 ): UseCreateOutingResult => {
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -88,12 +91,14 @@ export const useCreateOuting = (
 
   const [stage, setStage] = useState<CreationStage>('whoWhen');
   const [friendsStatus, setFriendsStatus] = useState<FriendsStatus>('loading');
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([...(repeated?.friendIds ?? [])]);
   const [today] = useState(() => new Date());
   const proposals = useDayProposals();
   const { days, momentsByDay } = proposals;
   const [offeredWishes, setOfferedWishes] = useState<OutingWish[]>(() =>
-    place ? addWish([], { title: place.name, placeId: place.id }) : [],
+    place
+      ? addWish([], { title: place.name, placeId: place.id })
+      : (repeated?.wishes ?? []).reduce<OutingWish[]>(addWish, []),
   );
   const [wishes, setWishes] = useState<OutingWish[]>(offeredWishes);
   const [wishQuery, setWishQuery] = useState('');

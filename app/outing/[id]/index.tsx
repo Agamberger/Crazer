@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { OutingHub } from '@/features/outings';
+import { OutingHub, toRepeatParams } from '@/features/outings';
 
 /** `/outing/[id]`: hub of an outing (name, « Quand ? », « Qui ? », « Quoi ? »). */
 export default function OutingHubRoute() {
@@ -16,6 +16,9 @@ export default function OutingHubRoute() {
     <OutingHub
       outingId={id}
       onClose={close}
+      onRepeat={(repeated) =>
+        router.push({ pathname: '/outing/create', params: toRepeatParams(repeated) })
+      }
       onOpenPlanning={() => router.push({ pathname: '/outing/[id]/planning', params: { id } })}
     />
   );

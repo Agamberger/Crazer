@@ -27,3 +27,9 @@ export interface DayShortcut {
   detail: string;
   moments: Record<DayKey, DayMoment[]>;
 }
+
+/** What a new outing takes from a former one: who came, and what they did. */
+export interface RepeatedOuting {
+  friendIds: ReadonlyArray<string>;
+  wishes: ReadonlyArray<OutingWish>;
+}

@@ -55,6 +55,7 @@ export * from './store/useStepChoicesStore';
 export * from './types/creation';
 export * from './utils/momentUtils';
 export * from './utils/wishUtils';
+export * from './utils/repeatUtils';
 export * from './types/hub';
 export * from './utils/hubSummaryUtils';
 export * from './hooks/useCreateOuting';

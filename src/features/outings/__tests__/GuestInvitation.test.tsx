@@ -85,7 +85,9 @@ const wish = (id: string, title: string, createdAt: string): OutingActivity => (
 
 const renderInvitation = async () => {
   const onClose = jest.fn();
-  const page = render(<OutingHub outingId="o1" onClose={onClose} onOpenPlanning={jest.fn()} />);
+  const page = render(
+    <OutingHub outingId="o1" onClose={onClose} onOpenPlanning={jest.fn()} onRepeat={jest.fn()} />,
+  );
   await waitFor(() => expect(scheduling.fetchMembers).toHaveBeenCalled());
   await act(async () => undefined);
   return { ...page, onClose };

@@ -7,6 +7,7 @@ import { useNow } from '../../hooks/useNow';
 import { useOutingHub } from '../../hooks/useOutingHub';
 import { useReturnSection } from '../../hooks/useReturnSection';
 import { useOutingsStore } from '../../store/useOutingsStore';
+import { RepeatedOuting } from '../../types/creation';
 import { HubSection } from '../../types/hub';
 import { isAtTicketStage } from '../../utils/guestAnswerUtils';
 import { isAtLiveStage } from '../../utils/liveTicketUtils';
@@ -28,6 +29,8 @@ export interface OutingHubProps {
   onClose: () => void;
   /** Opens the planning of the day. */
   onOpenPlanning: () => void;
+  /** Prepares another outing like this one. */
+  onRepeat: (repeated: RepeatedOuting) => void;
 }
 
 /**
@@ -37,7 +40,12 @@ export interface OutingHubProps {
  * answered, it is one thread (`OutingThread`), with a bar to answer. The
  * « Quand ? », « Qui ? » and « Quoi ? » panels hold the details of each part.
  */
-export const OutingHub: React.FC<OutingHubProps> = ({ outingId, onClose, onOpenPlanning }) => {
+export const OutingHub: React.FC<OutingHubProps> = ({
+  outingId,
+  onClose,
+  onOpenPlanning,
+  onRepeat,
+}) => {
   const hub = useOutingHub(outingId);
   const [openSection, setOpenSection] = useState<HubSection | null>(null);
   const returnTo = useReturnSection(setOpenSection);
@@ -135,6 +143,7 @@ export const OutingHub: React.FC<OutingHubProps> = ({ outingId, onClose, onOpenP
         />
       ) : isOnSouvenir && hub.scheduling && hub.userId ? (
         <SouvenirTicket
+          onRepeat={onRepeat}
           outing={outing}
           hub={hub}
           userId={hub.userId}

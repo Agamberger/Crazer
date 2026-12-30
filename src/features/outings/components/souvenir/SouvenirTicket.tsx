@@ -6,10 +6,12 @@ import { OutingRow } from '@/shared/types';
 import { UseOutingHubResult } from '../../hooks/useOutingHub';
 import { useOutingLive } from '../../hooks/useOutingLive';
 import { useOutingThread } from '../../hooks/useOutingThread';
+import { RepeatedOuting } from '../../types/creation';
 import { HubSection } from '../../types/hub';
 import { attendingMembers, toDayKey } from '../../utils/availabilityUtils';
 import { keptSteps } from '../../utils/liveTicketUtils';
 import { formatLongDay } from '../../utils/proposalCalendarUtils';
+import { repeatedOuting } from '../../utils/repeatUtils';
 import { GroupMenu } from '../group/GroupMenu';
 import { TicketFrame } from '../ticket/TicketFrame';
 import { TicketHeader } from '../ticket/TicketHeader';
@@ -22,6 +24,8 @@ export interface SouvenirTicketProps {
   userId: string;
   onClose: () => void;
   onOpenSection: (section: HubSection) => void;
+  /** Prepares another outing like this one. */
+  onRepeat: (repeated: RepeatedOuting) => void;
 }
 
 /** The ticket once the outing is over: unfolded and stamped, with what the group did. */
@@ -31,9 +35,12 @@ export const SouvenirTicket: React.FC<SouvenirTicketProps> = ({
   userId,
   onClose,
   onOpenSection,
+  onRepeat,
 }) => {
   const thread = useOutingThread(outing, hub.scheduling, userId);
   const live = useOutingLive(outing, thread.members, userId);
+  const steps = keptSteps(thread.steps);
+  const people = attendingMembers(thread.members);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   return (
@@ -61,9 +68,9 @@ export const SouvenirTicket: React.FC<SouvenirTicketProps> = ({
         <TicketFrame
           style={styles.frame}
           stub={{
-            title: 'Revoir les détails',
-            onPress: () => onOpenSection('what'),
-            testID: 'btn-souvenir-details',
+            title: 'On remet ça ?',
+            onPress: () => onRepeat(repeatedOuting(people, steps, userId)),
+            testID: 'btn-repeat-outing',
           }}
           secondaryActions={
             live.canResume
@@ -78,11 +85,7 @@ export const SouvenirTicket: React.FC<SouvenirTicketProps> = ({
           }
         >
           <UnfoldedTicket testID="souvenir-ticket">
-            <SouvenirBody
-              title={outing.title}
-              steps={keptSteps(thread.steps)}
-              people={attendingMembers(thread.members)}
-            />
+            <SouvenirBody title={outing.title} steps={steps} people={people} />
           </UnfoldedTicket>
         </TicketFrame>
       </View>

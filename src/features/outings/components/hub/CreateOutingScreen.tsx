@@ -5,6 +5,7 @@ import { useScrollReveal } from '@/shared/hooks';
 import { followKeyframes } from '@/shared/utils/keyframes';
 import { CreationPlace, useCreateOuting } from '../../hooks/useCreateOuting';
 import { useSendingAnimation } from '../../hooks/useSendingAnimation';
+import { RepeatedOuting } from '../../types/creation';
 import { creationDrawing } from '../../utils/creationDrawing';
 import { planSending, seatPeople } from '../../utils/sendingPlan';
 import { CreationHeader } from '../creation/CreationHeader';
@@ -26,6 +27,8 @@ export interface CreateOutingScreenProps {
   place?: CreationPlace | null;
   /** Name the outing starts with (e.g. a not retained activity turned into an outing). */
   initialTitle?: string;
+  /** Former outing to do again: its friends and what they did are already chosen. */
+  repeated?: RepeatedOuting | null;
 }
 
 /**
@@ -39,8 +42,9 @@ export const CreateOutingScreen: React.FC<CreateOutingScreenProps> = ({
   onClose,
   place = null,
   initialTitle,
+  repeated = null,
 }) => {
-  const creation = useCreateOuting(onCreated, place, initialTitle);
+  const creation = useCreateOuting(onCreated, place, initialTitle, repeated);
   const { stage, isSubmitting, back, proposals, wishes, sending } = creation;
   const { width, height } = useWindowDimensions();
   const plan = planSending(seatPeople(sending?.people ?? []).length, { width, height });
