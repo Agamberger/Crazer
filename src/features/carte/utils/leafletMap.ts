@@ -99,6 +99,12 @@ export const LEAFLET_UPDATE_MESSAGE = 'UPDATE_MAP';
 /** Type du message envoyé par la carte quand la zone visible change (chargement, déplacement, zoom). */
 export const LEAFLET_REGION_MESSAGE = 'REGION_CHANGE';
 
+/** Message sent by the map when the user moves it (drag or zoom), not when the app centres it. */
+const LEAFLET_USER_MOVE_MESSAGE = JSON.stringify({ type: 'USER_MOVE' });
+
+/** Whether a message of the map says that the user moves it. */
+export const isLeafletUserMove = (data: unknown): boolean => data === LEAFLET_USER_MOVE_MESSAGE;
+
 /**
  * Sérialise une valeur pour l'insérer dans un <script> inline.
  * `<` est échappé pour qu'un nom de lieu contenant `</script>` ne puisse pas fermer la balise,
@@ -295,9 +301,17 @@ export const buildLeafletHtml = (
             }
           }
 
+          // The app is centring the map: only a drag is then a move of the user.
+          var isCentring = false;
+          function notifyUserMove() { notify(${LEAFLET_USER_MOVE_MESSAGE}); }
+          map.on('dragstart', notifyUserMove);
+          map.on('movestart', function () { if (!isCentring) notifyUserMove(); });
+          map.on('moveend', function () { isCentring = false; });
+
           function updateMapState(placesData, selectedId, center, userLoc, centerVersion) {
             if (centerVersion !== lastCenterVersion && center && center.latitude && center.longitude) {
               lastCenterVersion = centerVersion;
+              isCentring = true;
               map.flyTo([center.latitude, center.longitude], center.zoomLevel || map.getZoom());
             }
             userLayer.clearLayers();

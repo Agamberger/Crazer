@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { MapViewComponent } from '@/features/carte/components/MapViewComponent';
+import { useRegionVersion } from '@/features/carte/hooks/useRegionVersion';
 import { PlaceItem } from '@/features/carte/types/carte';
 import { AppModal, AppText, Button } from '@/shared/components';
 import { radii, spacing } from '@/shared/theme';
@@ -23,12 +24,14 @@ export const OutingMap: React.FC<OutingMapProps> = ({ places }) => {
   const items = useMemo(() => located.map(toPlaceItem), [located]);
   const center = useMemo(() => (located.length > 0 ? regionOf(located) : null), [located]);
 
+  const version = useRegionVersion(center);
+
   if (!center) return null;
 
   return (
     <View testID="outing-map">
       <View style={styles.preview} pointerEvents="none">
-        <MapViewComponent places={items} camera={{ center, selectedPlaceId: null }} />
+        <MapViewComponent places={items} camera={{ center, version, selectedPlaceId: null }} />
       </View>
       <Button
         title={`Voir la carte · ${items.length} lieu${items.length > 1 ? 'x' : ''}`}
@@ -49,7 +52,7 @@ export const OutingMap: React.FC<OutingMapProps> = ({ places }) => {
           <MapViewComponent
             places={items}
             onSelectPlace={setSelected}
-            camera={{ center, selectedPlaceId: selected?.id ?? null }}
+            camera={{ center, version, selectedPlaceId: selected?.id ?? null }}
           />
         </View>
         {selected ? (

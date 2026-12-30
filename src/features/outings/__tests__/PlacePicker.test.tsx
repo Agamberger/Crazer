@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { MapViewComponentProps } from '@/features/carte/components/MapViewComponent';
+import { locateUser } from '@/features/carte/services/locationService';
 import { ensurePlaceExists, fetchNearbyPlaces } from '@/features/carte/services/placeService';
 import { useMapStore } from '@/features/carte/store/useMapStore';
 import { PlaceItem } from '@/features/carte/types/carte';
@@ -16,10 +17,7 @@ jest.mock('@/features/carte/services/placeService', () => ({
   ensurePlaceExists: jest.fn(),
   fetchNearbyPlaces: jest.fn(),
 }));
-const mockRequestLocation = jest.fn();
-jest.mock('@/features/carte/hooks/usePlaces', () => ({
-  usePlaces: () => ({ requestLocation: mockRequestLocation }),
-}));
+jest.mock('@/features/carte/services/locationService', () => ({ locateUser: jest.fn() }));
 let mockFound: PlaceItem[] = [];
 jest.mock('../hooks/usePlaceIdeas', () => ({
   usePlaceIdeas: () => ({ places: mockFound, isSearching: false }),
@@ -73,6 +71,7 @@ beforeEach(() => {
   onSubmit.mockResolvedValue(true);
   jest.mocked(ensurePlaceExists).mockImplementation(async (place) => `saved-${place.id}`);
   jest.mocked(fetchNearbyPlaces).mockResolvedValue([]);
+  jest.mocked(locateUser).mockResolvedValue(null);
   useMapStore.setState({ userLocation: null });
 });
 
@@ -81,12 +80,35 @@ describe('PlacePicker', () => {
     renderPicker([RAMEN]);
     expect(mockMap.camera?.center).toMatchObject({ latitude: 45.76, longitude: 4.84 });
     expect(mockMap.places?.map(({ id }) => id)).toEqual(['p1']);
-    expect(mockRequestLocation).not.toHaveBeenCalled();
+    expect(locateUser).not.toHaveBeenCalled();
   });
 
   it('asks where the user is when the outing has no place yet', () => {
     renderPicker([]);
-    expect(mockRequestLocation).toHaveBeenCalledTimes(1);
+    expect(locateUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('follows the position of the user until they move the map, never the map tab', async () => {
+    const { centerRegion, centerVersion } = useMapStore.getState();
+    renderPicker([]);
+    const [onLocated] = jest.mocked(locateUser).mock.calls[0];
+    act(() => onLocated({ latitude: 45, longitude: 4 }));
+    expect(mockMap.camera?.center).toMatchObject({ latitude: 45, longitude: 4 });
+    act(() => mockMap.onUserMove?.());
+    act(() => onLocated({ latitude: 46, longitude: 5 }));
+    expect(mockMap.camera?.center).toMatchObject({ latitude: 45, longitude: 4 });
+    expect(useMapStore.getState()).toMatchObject({
+      centerRegion,
+      centerVersion,
+      userLocation: { latitude: 46, longitude: 5 },
+    });
+  });
+
+  it('stays where it is when the position of the user cannot be read', async () => {
+    jest.mocked(locateUser).mockRejectedValue(new Error('timeout'));
+    renderPicker([]);
+    await act(async () => undefined);
+    expect(mockMap.camera?.center).toEqual(useMapStore.getState().centerRegion);
   });
 
   it('proposes a place touched on the map', async () => {
@@ -137,6 +159,17 @@ describe('PlacePicker', () => {
     fireEvent.press(getByTestId('picker-found-g1'));
     expect(mockMap.camera).toMatchObject({ center: { latitude: 45.7 }, selectedPlaceId: 'g1' });
     expect(getByTestId('picker-selected')).toHaveTextContent(/Bouchon/);
+  });
+
+  it('comes back to a place chosen a second time', () => {
+    mockFound = [item('g1', 'Bouchon')];
+    const { getByTestId } = renderPicker([RAMEN]);
+    const choose = () => {
+      fireEvent.changeText(getByTestId('input-picker-search'), 'bouchon');
+      fireEvent.press(getByTestId('picker-found-g1'));
+      return mockMap.camera?.version;
+    };
+    expect(choose()).not.toBe(choose());
   });
 
   it('stays open with a message when the place cannot be saved', async () => {

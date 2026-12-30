@@ -85,7 +85,8 @@ export const PlacePicker: React.FC<PlacePickerProps> = ({
           <MapViewComponent
             places={picker.pins}
             onSelectPlace={picker.selectPin}
-            onRegionChange={picker.moveTo}
+            onRegionChange={picker.loadArea}
+            onUserMove={picker.stopFollowing}
             onTilePlaces={picker.showTilePlaces}
             camera={picker.camera}
           />

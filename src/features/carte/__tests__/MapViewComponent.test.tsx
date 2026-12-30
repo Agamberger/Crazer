@@ -112,6 +112,7 @@ describe('MapViewComponent', () => {
         places={mockPlaces}
         camera={{
           center: { latitude: 45.76, longitude: 4.84, zoomLevel: 9 },
+          version: 0,
           selectedPlaceId: null,
         }}
       />,
