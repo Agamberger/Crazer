@@ -1,10 +1,5 @@
 import { OutingRow } from '@/shared/types';
-import {
-  formatUpcomingDate,
-  getFirstName,
-  getNextOuting,
-  getUpcomingOutings,
-} from '../utils/homeUtils';
+import { formatUpcomingDate, getNextOuting, getUpcomingOutings } from '../utils/homeUtils';
 
 const makeOuting = (overrides: Partial<OutingRow>): OutingRow => ({
   id: 'o',
@@ -70,17 +65,6 @@ describe('getNextOuting', () => {
       NOW,
     );
     expect(next?.id).toBe('recent');
-  });
-});
-
-describe('getFirstName', () => {
-  test('prend le premier mot du nom complet', () => {
-    expect(getFirstName('  Alice   Dupont ', 'alice@crazer.app')).toBe('Alice');
-  });
-
-  test("retombe sur la partie locale de l'email, sinon une chaîne vide", () => {
-    expect(getFirstName(null, 'bob@crazer.app')).toBe('bob');
-    expect(getFirstName('', undefined)).toBe('');
   });
 });
 

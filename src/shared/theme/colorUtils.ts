@@ -55,3 +55,25 @@ export function contrastRatio(foreground: string, background: string): number {
   const [light, dark] = l1 > l2 ? [l1, l2] : [l2, l1];
   return (light + 0.05) / (dark + 0.05);
 }
+
+const TINT_STEP = 0.05;
+
+/**
+ * Darkens (or lightens) a color just enough to stand out from a background.
+ * @param color fill color to use as an icon color.
+ * @param background what the icon is drawn on.
+ * @param minimum contrast to reach; 3 is the WCAG minimum for a graphic.
+ * @returns `color` itself when it already stands out.
+ */
+export function readableTint(color: string, background: string, minimum = 3): string {
+  const target =
+    contrastRatio('#000000', background) > contrastRatio('#FFFFFF', background)
+      ? '#000000'
+      : '#FFFFFF';
+  let tint = color;
+  for (let amount = TINT_STEP; contrastRatio(tint, background) < minimum && amount < 1;) {
+    tint = mix(color, target, amount);
+    amount += TINT_STEP;
+  }
+  return tint;
+}

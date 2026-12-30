@@ -13,6 +13,7 @@ import { makeStyles, useTheme, spacing, radii, typography } from '@/shared/theme
 | :-------------------------------- | :----------------------------------------------------------- |
 | A color of one theme              | `palettes/<theme>.ts` (the only place raw theme colors live) |
 | Success / warning / error colors  | `palettes/status.ts` (one set per dark / light scheme)       |
+| Sky, wish and face colors         | `palettes/illustration.ts` (the same in every theme)         |
 | Which role a component color uses | `createTheme.ts` (`createThemeColors`)                       |
 | Spacing, radii, font sizes, fonts | `tokens.ts`                                                  |
 | Add or remove a theme             | `palettes/<theme>.ts` + one line in `palettes/index.ts`      |
@@ -35,6 +36,8 @@ import { makeStyles, useTheme, spacing, radii, typography } from '@/shared/theme
 - Text or icons **on** `primary` use `onPrimary`; on `secondary`, `onSecondary`.
 - Accent-colored **text or icons** on the page or a card use `primaryText`, never `primary`
   (a bright accent like lime is unreadable as text on light themes).
+- `ILLUSTRATION_COLORS` are fills: draw on them with `ILLUSTRATION_COLORS.ink`. To use one as an
+  icon color on a themed background, go through `readableTint(color, background)`.
 - Hardcoded colors are only allowed in `palettes/`. Anything else goes through the theme.
 
 ## Using it in a component

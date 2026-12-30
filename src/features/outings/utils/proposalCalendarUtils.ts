@@ -1,0 +1,120 @@
+import { DayMoment, DayShortcut } from '../types/creation';
+import { DayKey } from '../types/scheduling';
+import { dayKeyToDate, toDayKey } from './availabilityUtils';
+
+const DAYS_PER_WEEK = 7;
+const SATURDAY = 6;
+const SUNDAY = 0;
+
+/** Weeks shown at once, and how many the arrows move by. */
+export const WEEKS_PER_PAGE = 4;
+
+/** Furthest week that can be proposed: about a year ahead. */
+export const MAX_WEEK_OFFSET = 48;
+
+const addDays = (date: Date, count: number): Date =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate() + count);
+
+const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Days since Monday, the first day of the week. */
+const weekdayIndex = (date: Date): number => (date.getDay() + 6) % DAYS_PER_WEEK;
+
+/**
+ * Four weeks to choose days from, Monday first.
+ * @param today the first page starts with its week, not with the first of the month.
+ * @param weekOffset number of weeks to skip.
+ */
+export const buildWeeks = (today: Date, weekOffset: number): DayKey[][] => {
+  const monday = addDays(today, weekOffset * DAYS_PER_WEEK - weekdayIndex(today));
+  return Array.from({ length: WEEKS_PER_PAGE }, (_week, week) =>
+    Array.from({ length: DAYS_PER_WEEK }, (_day, day) =>
+      toDayKey(addDays(monday, week * DAYS_PER_WEEK + day)),
+    ),
+  );
+};
+
+/** « Janvier », or « Janvier et février » when the weeks cover two months. */
+export const formatWeeksTitle = (weeks: ReadonlyArray<ReadonlyArray<DayKey>>): string => {
+  const days = weeks.flat();
+  const [first, last] = [days[0], days[days.length - 1]].map((day) =>
+    dayKeyToDate(day).toLocaleDateString('fr-FR', { month: 'long' }),
+  );
+  return capitalize(first === last ? first : `${first} et ${last}`);
+};
+
+/** `YYYY-MM-DD` → « Samedi 9 janvier ». */
+export const formatLongDay = (day: DayKey): string =>
+  capitalize(
+    dayKeyToDate(day).toLocaleDateString('fr-FR', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    }),
+  );
+
+const formatWeekdayAndNumber = (date: Date): string =>
+  date.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' });
+
+/** `YYYY-MM-DD` → « Sam. 9 ». */
+export const formatShortDay = (day: DayKey): string =>
+  capitalize(formatWeekdayAndNumber(dayKeyToDate(day)));
+
+const formatNumberAndMonth = (date: Date): string =>
+  date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+
+const formatWeekend = (saturday: Date, sunday: Date): string =>
+  saturday.getMonth() === sunday.getMonth()
+    ? `${saturday.getDate()} et ${formatNumberAndMonth(sunday)}`
+    : `${formatNumberAndMonth(saturday)} et ${formatNumberAndMonth(sunday)}`;
+
+const buildWeekendShortcut = (today: Date): DayShortcut => {
+  const base = { id: 'weekend', label: 'Ce week-end' } as const;
+  const sundayMoments: DayMoment[] = ['afternoon'];
+  if (today.getDay() === SUNDAY) {
+    return {
+      ...base,
+      detail: formatWeekdayAndNumber(today),
+      moments: { [toDayKey(today)]: sundayMoments },
+    };
+  }
+  const saturday = addDays(today, SATURDAY - today.getDay());
+  const sunday = addDays(saturday, 1);
+  return {
+    ...base,
+    detail: formatWeekend(saturday, sunday),
+    moments: {
+      [toDayKey(saturday)]: ['afternoon', 'evening'],
+      [toDayKey(sunday)]: sundayMoments,
+    },
+  };
+};
+
+/** « Ce soir », « Demain soir » and « Ce week-end », with the days each one stands for. */
+export const buildDayShortcuts = (today: Date): DayShortcut[] => {
+  const tomorrow = addDays(today, 1);
+  return [
+    {
+      id: 'tonight',
+      label: 'Ce soir',
+      detail: formatWeekdayAndNumber(today),
+      moments: { [toDayKey(today)]: ['evening'] },
+    },
+    {
+      id: 'tomorrow',
+      label: 'Demain soir',
+      detail: formatWeekdayAndNumber(tomorrow),
+      moments: { [toDayKey(tomorrow)]: ['evening'] },
+    },
+    buildWeekendShortcut(today),
+  ];
+};
+
+/** Every day of the shortcut is proposed, with at least its moments. */
+export const isShortcutSelected = (
+  shortcut: DayShortcut,
+  momentsByDay: Readonly<Record<DayKey, DayMoment[]>>,
+): boolean =>
+  Object.entries(shortcut.moments).every(([day, moments]) =>
+    moments.every((moment) => momentsByDay[day]?.includes(moment)),
+  );

@@ -26,11 +26,23 @@ Entry points:
 
 Everything is a local draft (`useCreateOuting`): nothing is saved nor sent before the last button.
 
-1. **« Avec qui ? » and « Tu proposes quand ? »** (`WhoWhenStep`): `FriendPicker` (accepted friends, with a search from 6 friends on), then `DayMomentsPicker` (days in the month calendar, then « Matin / Aprem / Soir » for each day).
-2. **« Tu as envie de quoi ? »** (`WishesStep`): general ideas (`WISH_SUGGESTIONS`) and anything typed. These are wishes, not a programme: the group chooses later. A text left in the field is kept as a wish (`resolveTypedWish`: « cine » ticks « Ciné »); when it may only be a search (« Port » in « Sport »), the next screen asks. Unticked wishes stay offered.
-3. **« Ton invitation »** / « Ta sortie » without friends (`InvitationStep`): a review with the name (suggested by `suggestOutingTitle`, e.g. « Samedi soir »), the days and the wishes. « Inviter n amis » sends it, « Créer sans inviter » keeps the outing for the organizer alone (invite later from « Qui ? »).
+**The ticket** (`components/ticket/`, `CreationTicket`) stays at the bottom of both steps. Its parts « Avec », « Quand » and « Envies » fill up with each choice and lead back to it; its stub is the one main action. The header (`CreationHeader`) carries a large drawing that follows the last choice (`utils/creationDrawing.ts`).
 
-- `submit` creates the outing (`create_outing_with_invites`, without invitee), then adds the wishes to the activity pool with the organizer's « Partant » vote (`useActivityVotesStore.proposeWishes`), and **invites last** (`invite_to_outing`), so that the guests open a complete outing. Once the outing exists, a failed wish or invitation is reported by a warning toast and the hub still opens. The screen cannot be left while saving.
+1. **« Avec qui ? » and « Quand ? »** (`WhoWhenStep`): `FriendPicker` (accepted friends, each with their own color, with a search from 6 friends on), then `WhenPicker`:
+   - shortcuts « Ce soir », « Demain soir », « Ce week-end » (Saturday afternoon and evening, Sunday afternoon; only Sunday on a Sunday);
+   - four weeks starting with the current one (`utils/proposalCalendarUtils.ts`), up to a year ahead. Tapping a day proposes it with the moments chosen last and opens « Matin / Aprem / Soir » under its week (`DayMomentsPanel`); the day takes the colors of its sky. « Retirer », a second tap or unticking its last moment removes it (`useDayProposals`).
+2. **« Envie de quoi ? »** (`WishesStep`): general ideas (`WISH_SUGGESTIONS`) as colored tiles, and anything typed. These are wishes, not a programme: the group chooses later. A text left in the field is kept as a wish (`resolveTypedWish`: « cine » ticks « Ciné »); when it may only be a search (« Port » in « Sport »), the next screen asks. Unticked wishes stay offered.
+3. **« Ton invitation »** / « Ta sortie » without friends (`InvitationStep`): the ticket **unfolds** (`InvitationTicket`, `useUnfold`) into what the friends will read (`InvitationBody`): the name, « Ajouter un mot » (`InvitationNote`, saved as `outings.description`), then who, when and the wishes. Each of these lines leads back to its step. It scrolls inside the ticket on a small screen.
+   - The name is suggested by `suggestOutingTitle`: « Samedi soir », « Ciné samedi soir » with a single wish, « Week-end entre amis » for a Saturday and its Sunday. Never « Ce week-end »: the name is stored, and would become wrong.
+   - The stub sends the invitation (« Inviter Bob », « Inviter 3 amis »); « Créer sans inviter » keeps the outing for the organizer alone (invite later from « Qui ? »).
+
+**The sending** (`components/sending/`, `useSendingAnimation`): the ticket is torn off its stub (`TornTicket`), turns into one small ticket per friend (`SendingCard`), opened as a fan that **waits until everything is saved and sent**. The tickets then fly one by one (`FlyingTicket`) to the faces, which light up with a check (`SendingSeat`), « C'est envoyé ! » appears and the outing opens.
+
+- Two clocks in seconds, `intro` (from the tap) and `flight` (from the confirmation), drive everything through `followKeyframes`; places and times come from `utils/sendingPlan.ts`. Beyond twelve friends, the last face counts the others.
+- A tap skips to the outing, never before the confirmation. A failed creation puts the ticket back together with its draft; failed invitations open the outing with a warning, without « C'est envoyé ! ».
+- Without anyone to invite, a single ticket stays: « C'est créé ! ». With reduced motion, the scene fades in and nothing moves.
+
+- `submit` creates the outing (`create_outing_with_invites`, without invitee), then saves the word (`updateOuting`), adds the wishes to the activity pool with the organizer's « Partant » vote (`useActivityVotesStore.proposeWishes`), and **invites last** (`invite_to_outing`), so that the guests open a complete outing. Once the outing exists, a failed word, wish or invitation is reported by a warning toast and the hub still opens. The screen cannot be left while saving.
 - Only current friends are invited, even if one was ticked before the list was refreshed. A list that could not be loaded offers « Réessayer ».
 - The Android back button goes back one step and keeps the draft.
 - **Moments are stored as slots** (`utils/momentUtils.ts`): morning 9:00–12:00, afternoon 12:00–18:00, evening 18:00–23:00, and the evening when no moment is chosen (the start of the slot becomes the time of the outing once the day is chosen). The database keeps one slot per member and per day, so the moments of a day always follow each other: « Matin » + « Soir » also selects « Aprem ».
@@ -184,9 +196,13 @@ src/features/outings/
 │   ├── thread/                    # Outing page: OutingThread, its cards (When, Wishes, Step, Next),
 │   │                              # its sheets (ThreadSheets), OutingMap, AnswerBar;
 │   │                              # on the day: ThreadSteps, DoneStepCard, LiveCards, PresenceLines
-│   ├── creation/                  # WhoWhenStep (FriendPicker, DayMomentsPicker), WishesStep, InvitationStep
+│   ├── creation/                  # CreationHeader, CreationTicket, WhoWhenStep (FriendPicker, WhenPicker and its
+│   │                              # DayShortcuts, DayCell, DayMomentsPanel), WishesStep (WishTile), InvitationStep (InvitationTicket,
+│   │                              # InvitationBody, InvitationRow, InvitationNote, InvitationDetails)
+│   ├── sending/                   # SendingScene (SendingSeat, FlyingTicket, SendingCard, SendingCaption), TornTicket
+│   ├── ticket/                    # Ticket (TicketPart), TicketFrame (stub, DashedLine), TicketTokens (faces, days, wishes), SkyFill
 │   ├── scheduling/                # Invitations, days, availabilities
-│   │   ├── InviteFriendsStep.tsx, WizardHeader.tsx
+│   │   ├── InviteFriendsStep.tsx
 │   │   ├── DayRecapRow.tsx, MembersList.tsx, ParticipantAvatars.tsx
 │   │   └── InvitationCard.tsx, PendingInvitationsSection.tsx
 │   ├── questions/                 # OutingTypeStep, OutingQuestionsFields, Precise/OneDay/HolidaysQuestions
@@ -195,16 +211,17 @@ src/features/outings/
 │   ├── planning/                  # OutingPlanning and its cards
 │   ├── OutingCard.tsx, PlannedOutingCard.tsx, PlannedOutingsTimeline.tsx, TimelineStep.tsx
 │   └── PlannedOutingEditForm.tsx, PlannedOutingFormActions.tsx, DurationField.tsx
-├── hooks/                         # useOutingHub, useCreateOuting, useWhenPanel, useDayChoice, useMyAnswer,
+├── hooks/                         # useOutingHub, useCreateOuting, useDayProposals, useWhenPanel, useDayChoice, useMyAnswer,
 │                                  # useInviteFriends, useOutingScheduling, useOutingThread, useOutingLive, useNow, usePlaceIdeas, useOutingQuestions,
 │                                  # useActivityVotes, useProgrammePlacement, useOutingPlanning, useOutingPlannedOutings, …
 ├── services/                      # outingService, outingSchedulingService, outingAnswersService,
 │                                  # activityVotesService, stepChoicesService, outingLiveService, outingPlanningService, stepBaseDate
 ├── store/                         # useOutingsStore, useOutingSchedulingStore, useOutingAnswersStore,
 │                                  # useActivityVotesStore, useStepChoicesStore, useOutingLiveStore, useOutingPlanningStore
-├── types/                         # creation, hub, scheduling, questions, activities, planning, thread, live
+├── types/                         # creation, sending, hub, scheduling, questions, activities, planning, thread, live
 ├── utils/                         # hubSummaryUtils, availabilityUtils, answersUtils, activityUtils, planningUtils,
-│                                  # programmeUtils, dragUtils, momentUtils, wishUtils, threadUtils, liveUtils
+│                                  # programmeUtils, dragUtils, momentUtils, wishUtils, proposalCalendarUtils,
+│                                  # illustrationUtils (icon and color of a moment, wish, person), creationDrawing, threadUtils, liveUtils
 ├── constants.ts, questionOptions.ts
 ├── __tests__/
 └── index.ts                       # Public API (barrel)

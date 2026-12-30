@@ -77,11 +77,3 @@ export const formatUpcomingDate = (value: string | null): string => {
   const time = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   return `${day} · ${time}`;
 };
-
-/** Prénom à afficher : premier mot du nom complet, sinon partie locale de l'email. */
-export const getFirstName = (fullName?: string | null, email?: string | null): string => {
-  const first = fullName?.trim().split(/\s+/)[0];
-  if (first) return first;
-  const local = email?.split('@')[0]?.trim();
-  return local || '';
-};

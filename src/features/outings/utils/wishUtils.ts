@@ -3,7 +3,8 @@ import { OutingWish } from '../types/creation';
 
 export interface WishOption {
   title: string;
-  emoji?: string;
+  /** A place of the map, rather than an idea. */
+  isPlace: boolean;
 }
 
 /** Longest title accepted by `outing_activities`. */
@@ -49,8 +50,8 @@ export const searchWishes = (offered: ReadonlyArray<OutingWish>, query: string):
     (wish) => !WISH_SUGGESTIONS.some(({ value }) => isSameWish(value, wish.title)),
   );
   return [
-    ...added.map(({ title, placeId }) => ({ title, emoji: placeId ? '📍' : undefined })),
-    ...WISH_SUGGESTIONS.map(({ value, emoji }) => ({ title: value, emoji })),
+    ...added.map(({ title, placeId }) => ({ title, isPlace: placeId !== null })),
+    ...WISH_SUGGESTIONS.map(({ value }) => ({ title: value, isPlace: false })),
   ].filter(({ title }) => normalizeText(title).includes(normalizeText(query)));
 };
 

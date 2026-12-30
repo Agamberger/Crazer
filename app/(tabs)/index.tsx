@@ -2,11 +2,11 @@ import React, { useEffect, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button, EmptyState, Screen } from '@/shared/components';
+import { getFirstName } from '@/shared/utils/nameUtils';
 import { useAuth } from '@/features/auth';
 import {
   formatLongDate,
   getFeaturedOuting,
-  getFirstName,
   getHomeAgenda,
   getMonthStat,
   getOutingProgress,

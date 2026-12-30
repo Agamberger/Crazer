@@ -1,5 +1,5 @@
 import { TimeRange } from '@/shared/components';
-import { DayMoment } from '../types/creation';
+import { DayMoment, OutingWish } from '../types/creation';
 import { DayKey } from '../types/scheduling';
 import { dayKeyToDate, DEFAULT_TIME_RANGE } from './availabilityUtils';
 
@@ -10,7 +10,9 @@ export const DAY_MOMENTS: ReadonlyArray<{ value: DayMoment; label: string; range
   { value: 'evening', label: 'Soir', range: DEFAULT_TIME_RANGE },
 ];
 
+export const MAX_OUTING_TITLE_LENGTH = 80;
 const DEFAULT_OUTING_TITLE = 'Sortie entre amis';
+const WEEKEND_OUTING_TITLE = 'Week-end entre amis';
 
 const indexOfMoment = (moment: DayMoment): number =>
   DAY_MOMENTS.findIndex(({ value }) => value === moment);
@@ -55,14 +57,29 @@ export const formatMoments = (moments: ReadonlyArray<DayMoment>): string => {
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
-/** Name proposed for the outing: « Samedi soir » for a single day, else a general one. */
+const isWeekend = (days: ReadonlyArray<DayKey>): boolean => {
+  if (days.length !== 2) return false;
+  const [saturday, sunday] = [...days].sort().map(dayKeyToDate);
+  const dayAfter = new Date(saturday.getFullYear(), saturday.getMonth(), saturday.getDate() + 1);
+  return saturday.getDay() === 6 && dayAfter.getTime() === sunday.getTime();
+};
+
+/**
+ * Name proposed for the outing: « Samedi soir » for a single day, « Ciné samedi soir » with a
+ * single wish, « Week-end entre amis » for a Saturday and its Sunday, else a general one.
+ */
 export const suggestOutingTitle = (
   days: ReadonlyArray<DayKey>,
   momentsByDay: Record<DayKey, DayMoment[]>,
+  wishes: ReadonlyArray<OutingWish> = [],
 ): string => {
+  if (isWeekend(days)) return WEEKEND_OUTING_TITLE;
   if (days.length !== 1) return DEFAULT_OUTING_TITLE;
   const weekday = dayKeyToDate(days[0]).toLocaleDateString('fr-FR', { weekday: 'long' });
   const moments = momentsByDay[days[0]] ?? [];
-  const suffix = moments.length === 1 ? ` ${formatMoments(moments).toLowerCase()}` : '';
-  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}${suffix}`;
+  const moment = moments.length === 1 ? ` ${formatMoments(moments).toLowerCase()}` : '';
+  const day = `${weekday}${moment}`;
+  const withWish = wishes.length === 1 ? `${wishes[0].title} ${day}` : day;
+  const title = withWish.length <= MAX_OUTING_TITLE_LENGTH ? withWish : day;
+  return title.charAt(0).toUpperCase() + title.slice(1);
 };

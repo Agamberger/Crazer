@@ -74,6 +74,13 @@ describe('outing routes', () => {
     expect(router.back).toHaveBeenCalled();
   });
 
+  it('create : closing without history opens the « Sorties » tab', () => {
+    router.canGoBack.mockReturnValueOnce(false);
+    const { getByText } = render(<CreateOutingRoute />);
+    fireEvent.press(getByText('onClose'));
+    expect(router.replace).toHaveBeenCalledWith('/(tabs)/sorties');
+  });
+
   it('hub : passe l’id et ouvre le planning', () => {
     const { getByText } = render(<OutingHubRoute />);
     expect(getByText('hub:o1')).toBeTruthy();

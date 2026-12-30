@@ -1,13 +1,18 @@
+import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
-import { FlatList, TouchableOpacity, View } from 'react-native';
+import { Animated, FlatList, TouchableOpacity, View } from 'react-native';
 import { AppText, Avatar, EmptyState, Loader, SearchBar } from '@/shared/components';
 import { getUserDisplayName, UserSearchResult } from '@/features/profil';
-import { makeStyles, opacity, radii, spacing } from '@/shared/theme';
+import { usePop } from '@/shared/hooks';
+import { makeStyles, opacity, radii, spacing, useTheme } from '@/shared/theme';
 import { FriendsStatus } from '../../hooks/useCreateOuting';
+import { faceColor } from '../../utils/illustrationUtils';
 import { normalizeText } from '../../utils/wishUtils';
 
 /** From this number of friends on, the row is long enough to need a search. */
 const SEARCH_THRESHOLD = 6;
+
+const FACE_SIZE = 60;
 
 export interface FriendPickerProps {
   friends: UserSearchResult[];
@@ -20,11 +25,15 @@ export interface FriendPickerProps {
 interface FriendItemProps {
   friend: UserSearchResult;
   selected: boolean;
+  /** Someone else is chosen: steps back a little. */
+  isDimmed: boolean;
   onToggle: (id: string) => void;
 }
 
-const FriendItem: React.FC<FriendItemProps> = ({ friend, selected, onToggle }) => {
+const FriendItem: React.FC<FriendItemProps> = ({ friend, selected, isDimmed, onToggle }) => {
   const styles = useStyles();
+  const { colors } = useTheme();
+  const scale = usePop(selected);
   const name = getUserDisplayName(friend);
   return (
     <TouchableOpacity
@@ -36,12 +45,29 @@ const FriendItem: React.FC<FriendItemProps> = ({ friend, selected, onToggle }) =
       accessibilityState={{ checked: selected }}
       testID={`friend-${friend.id}`}
     >
-      <View style={[styles.ring, selected && styles.ringSelected]}>
-        <Avatar name={name} imageUrl={friend.avatarUrl} size="lg" />
-      </View>
+      <Animated.View
+        style={[
+          styles.ring,
+          selected && styles.ringSelected,
+          isDimmed && styles.dimmed,
+          { transform: [{ scale }] },
+        ]}
+      >
+        <Avatar
+          name={name}
+          imageUrl={friend.avatarUrl}
+          size={FACE_SIZE}
+          tint={faceColor(friend.id)}
+        />
+        {selected ? (
+          <View style={styles.check}>
+            <Ionicons name="checkmark" size={15} color={colors.onPrimary} />
+          </View>
+        ) : null}
+      </Animated.View>
       <AppText
-        variant="caption"
-        weight={selected ? 'bold' : 'medium'}
+        variant="bodySmall"
+        weight={selected ? 'bold' : 'semibold'}
         color={selected ? 'primary' : 'secondary'}
         align="center"
         numberOfLines={1}
@@ -107,7 +133,12 @@ export const FriendPicker: React.FC<FriendPickerProps> = ({
         extraData={selectedIds}
         keyExtractor={(friend) => friend.id}
         renderItem={({ item }) => (
-          <FriendItem friend={item} selected={selectedIds.includes(item.id)} onToggle={onToggle} />
+          <FriendItem
+            friend={item}
+            selected={selectedIds.includes(item.id)}
+            isDimmed={selectedIds.length > 0 && !selectedIds.includes(item.id)}
+            onToggle={onToggle}
+          />
         )}
         keyboardShouldPersistTaps="handled"
         showsHorizontalScrollIndicator={false}
@@ -120,13 +151,29 @@ export const FriendPicker: React.FC<FriendPickerProps> = ({
 };
 
 const useStyles = makeStyles(({ colors }) => ({
+  check: {
+    alignItems: 'center',
+    backgroundColor: colors.primary,
+    borderColor: colors.background,
+    borderRadius: radii.full,
+    borderWidth: 3,
+    bottom: -4,
+    height: 28,
+    justifyContent: 'center',
+    position: 'absolute',
+    right: -4,
+    width: 28,
+  },
   container: {
     gap: spacing.sm,
+  },
+  dimmed: {
+    opacity: 0.62,
   },
   friend: {
     alignItems: 'center',
     gap: spacing.xs,
-    width: 76,
+    width: 82,
   },
   list: {
     // The row scrolls up to the edges of the screen.

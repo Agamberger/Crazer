@@ -5,11 +5,12 @@ import { useFriendsStore, UserSearchResult } from '@/features/profil';
 import { useToastStore } from '@/shared/store/useToastStore';
 import { CreateOutingScreen, CreateOutingScreenProps } from '../components/hub/CreateOutingScreen';
 import { useActivityVotesStore } from '../store/useActivityVotesStore';
+import { useOutingsStore } from '../store/useOutingsStore';
 import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
 
 jest.mock('@/shared/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/auth', () => ({
-  useAuth: () => ({ user: { id: 'alice' } }),
+  useAuth: () => ({ user: { id: 'alice', fullName: 'Alice Dupont' } }),
 }));
 
 const friend = (id: string, fullName: string): UserSearchResult => ({
@@ -21,24 +22,45 @@ const friend = (id: string, fullName: string): UserSearchResult => ({
 });
 
 const SATURDAY = '2027-01-09';
+/** While sending, the creation stays under the animation, hidden from screen readers. */
+const HIDDEN = { includeHiddenElements: true };
 
 describe('CreateOutingScreen', () => {
   const createOutingWithInvites = jest.fn();
   const inviteFriends = jest.fn();
   const proposeWishes = jest.fn();
+  const updateOuting = jest.fn();
   const onCreated = jest.fn();
   const onClose = jest.fn();
+
+  /** Plays the whole sending: the ticket torn off, the flight, then the time to read. */
+  const waitForOpening = async () => {
+    for (let beat = 0; beat < 4; beat += 1) {
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(2_000);
+      });
+    }
+    expect(onCreated).toHaveBeenCalledWith('o1');
+  };
+
+  /** Animated views only let go of their values once the current task ends. */
+  const letAnimationsDetach = () => act(async () => undefined);
 
   const renderScreen = (props: Partial<CreateOutingScreenProps> = {}) =>
     render(<CreateOutingScreen onCreated={onCreated} onClose={onClose} {...props} />);
 
   beforeEach(() => {
-    jest.useFakeTimers({ now: new Date(2027, 0, 5, 10), doNotFake: ['nextTick', 'setImmediate'] });
+    jest.useFakeTimers({
+      now: new Date(2027, 0, 5, 10),
+      doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+    });
     jest.clearAllMocks();
     useToastStore.getState().clear();
     createOutingWithInvites.mockResolvedValue('o1');
     inviteFriends.mockResolvedValue(1);
     proposeWishes.mockResolvedValue({ addedIds: [], failed: [] });
+    updateOuting.mockResolvedValue({ id: 'o1' });
+    useOutingsStore.setState({ updateOuting });
     useOutingSchedulingStore.setState({ createOutingWithInvites, inviteFriends });
     useActivityVotesStore.setState({ proposeWishes });
     useFriendsStore.setState({
@@ -52,31 +74,36 @@ describe('CreateOutingScreen', () => {
   afterEach(() => jest.useRealTimers());
 
   it('goes from who and when to the wishes, then sends the invitation last', async () => {
-    const { getByTestId, getByText, queryByTestId } = renderScreen();
-    expect(getByTestId('wizard-progress')).toHaveTextContent('Étape 1/2');
+    const { getByTestId, getByText, getByLabelText } = renderScreen();
+    expect(getByTestId('creation-title')).toHaveTextContent('Avec qui ?');
+    expect(getByLabelText('Avec : à choisir')).toBeTruthy();
 
     fireEvent.press(getByTestId('friend-bob'));
     expect(getByTestId('friend-bob').props.accessibilityState).toEqual({ checked: true });
-    fireEvent.press(getByTestId('day-cell-9'));
-    fireEvent.press(getByTestId(`moment-${SATURDAY}-evening`));
+    fireEvent.press(getByTestId(`day-${SATURDAY}`));
     fireEvent.press(getByText('Continuer'));
 
-    expect(getByTestId('wizard-progress')).toHaveTextContent('Étape 2/2');
+    expect(getByTestId('creation-title')).toHaveTextContent('Envie de quoi ?');
+    expect(getByLabelText('Avec : Bob Martin')).toBeTruthy();
+    expect(getByLabelText('Quand : Samedi 9 janvier (soir)')).toBeTruthy();
     fireEvent.press(getByTestId('wish-Resto'));
     fireEvent.changeText(getByTestId('input-wish'), 'Karaoké');
     fireEvent.press(getByTestId('btn-add-wish'));
     fireEvent.press(getByText('Voir l’invitation'));
 
-    expect(queryByTestId('wizard-progress')).toBeNull();
+    expect(getByTestId('creation-title')).toHaveTextContent('Ton invitation');
+    expect(getByText('Alice t’invite')).toBeTruthy();
     expect(getByTestId('input-outing-name').props.value).toBe('Samedi soir');
-    expect(getByTestId('invitation-recipients')).toHaveTextContent('Pour Bob Martin');
-    expect(getByText('Resto, Karaoké')).toBeTruthy();
+    expect(getByTestId('invitation-recipients')).toHaveTextContent('Bob');
+    expect(getByLabelText('Modifier les invités : Bob Martin')).toBeTruthy();
+    expect(getByLabelText('Modifier les moments : Samedi 9 janvier (soir)')).toBeTruthy();
+    expect(getByLabelText('Modifier les envies : Resto, Karaoké')).toBeTruthy();
     // Nothing is saved nor sent before the explicit button.
     expect(createOutingWithInvites).not.toHaveBeenCalled();
     expect(inviteFriends).not.toHaveBeenCalled();
 
-    fireEvent.press(getByText('Inviter 1 ami'));
-    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('o1'));
+    fireEvent.press(getByText('Inviter Bob'));
+    await waitForOpening();
 
     expect(createOutingWithInvites).toHaveBeenCalledWith({
       title: 'Samedi soir',
@@ -97,13 +124,13 @@ describe('CreateOutingScreen', () => {
 
   it('never blocks: an outing can be created without friend, day nor wish', async () => {
     const { getByText, getByTestId } = renderScreen();
-    fireEvent.press(getByText('Continuer sans amis'));
+    fireEvent.press(getByText('Continuer'));
     fireEvent.press(getByText('Continuer'));
     // The name is always shown before the outing is created.
     expect(getByTestId('input-outing-name').props.value).toBe('Sortie entre amis');
     fireEvent.press(getByText('Créer la sortie'));
 
-    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('o1'));
+    await waitForOpening();
     expect(createOutingWithInvites).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Sortie entre amis', days: [], slots: {} }),
     );
@@ -119,7 +146,7 @@ describe('CreateOutingScreen', () => {
     fireEvent.changeText(getByTestId('input-outing-name'), '  ');
     fireEvent.press(getByTestId('btn-create-outing'));
 
-    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('o1'));
+    await waitForOpening();
     expect(inviteFriends).not.toHaveBeenCalled();
     // An emptied name falls back to the suggestion.
     expect(createOutingWithInvites.mock.calls[0][0].title).toBe('Sortie entre amis');
@@ -133,7 +160,7 @@ describe('CreateOutingScreen', () => {
     fireEvent.press(getByTestId('btn-wizard-back'));
     expect(getByTestId('friend-bob').props.accessibilityState).toEqual({ checked: true });
     fireEvent.press(getByTestId('btn-creation-next'));
-    expect(getByTestId('wish-Bar').props.accessibilityState.selected).toBe(true);
+    expect(getByTestId('wish-Bar').props.accessibilityState.checked).toBe(true);
 
     fireEvent.press(getByTestId('btn-wizard-back'));
     fireEvent.press(getByTestId('btn-wizard-back'));
@@ -159,8 +186,9 @@ describe('CreateOutingScreen', () => {
     fireEvent.press(getByTestId('btn-wizard-back'));
     fireEvent.changeText(getByTestId('input-wish'), 'resto');
     fireEvent.press(getByTestId('btn-creation-next'));
+    await letAnimationsDetach();
     fireEvent.press(getByTestId('btn-create-outing'));
-    await waitFor(() => expect(onCreated).toHaveBeenCalled());
+    await waitForOpening();
     expect(proposeWishes.mock.calls[0][2].map((w: { title: string }) => w.title)).toEqual([
       'Karaoké',
       'Resto',
@@ -185,7 +213,7 @@ describe('CreateOutingScreen', () => {
     fireEvent.changeText(getByTestId('input-wish'), 'cin');
     fireEvent(getByTestId('input-wish'), 'submitEditing');
     expect(queryByTestId('wish-cin')).toBeNull();
-    expect(getByTestId('wish-Ciné').props.accessibilityState.selected).toBe(false);
+    expect(getByTestId('wish-Ciné').props.accessibilityState.checked).toBe(false);
 
     fireEvent.changeText(getByTestId('input-wish'), 'cine');
     fireEvent(getByTestId('input-wish'), 'submitEditing');
@@ -197,7 +225,7 @@ describe('CreateOutingScreen', () => {
     const { getByTestId } = renderScreen({ place: { id: 'p1', name: 'Burger Gourmet' } });
     fireEvent.press(getByTestId('btn-creation-next'));
     fireEvent.press(getByTestId('wish-Burger Gourmet'));
-    expect(getByTestId('wish-Burger Gourmet').props.accessibilityState.selected).toBe(false);
+    expect(getByTestId('wish-Burger Gourmet').props.accessibilityState.checked).toBe(false);
     fireEvent.press(getByTestId('wish-Burger Gourmet'));
     fireEvent.press(getByTestId('btn-creation-next'));
     fireEvent.press(getByTestId('btn-create-outing'));
@@ -215,7 +243,7 @@ describe('CreateOutingScreen', () => {
     act(() => useFriendsStore.setState({ friends: [friend('ines', 'Inès Roy')] }));
     fireEvent.press(getByTestId('btn-creation-next'));
     fireEvent.press(getByTestId('btn-creation-next'));
-    fireEvent.press(getByText('Inviter 1 ami'));
+    fireEvent.press(getByText('Inviter Inès'));
     await waitFor(() =>
       expect(inviteFriends).toHaveBeenCalledWith({ id: 'o1', created_by: 'alice' }, ['ines']),
     );
@@ -246,7 +274,7 @@ describe('CreateOutingScreen', () => {
     fireEvent.press(getByTestId('btn-creation-next'));
     fireEvent.press(getByTestId('btn-creation-next'));
     fireEvent.press(getByTestId('btn-send-invitation'));
-    expect(getByTestId('btn-wizard-back').props.accessibilityState.disabled).toBe(true);
+    expect(getByTestId('btn-wizard-back', HIDDEN).props.accessibilityState.disabled).toBe(true);
 
     unmount();
     await act(async () => finish('o1'));
@@ -282,11 +310,11 @@ describe('CreateOutingScreen', () => {
   it('turns the place of the map into the name and the first wish', async () => {
     const { getByTestId } = renderScreen({ place: { id: 'p1', name: 'Burger Gourmet' } });
     fireEvent.press(getByTestId('btn-creation-next'));
-    expect(getByTestId('wish-Burger Gourmet').props.accessibilityState.selected).toBe(true);
+    expect(getByTestId('wish-Burger Gourmet').props.accessibilityState.checked).toBe(true);
     fireEvent.press(getByTestId('btn-creation-next'));
     fireEvent.press(getByTestId('btn-create-outing'));
 
-    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('o1'));
+    await waitForOpening();
     expect(createOutingWithInvites.mock.calls[0][0].title).toBe('Burger Gourmet');
     expect(proposeWishes).toHaveBeenCalledWith('o1', 'alice', [
       { title: 'Burger Gourmet', placeId: 'p1' },
@@ -303,7 +331,7 @@ describe('CreateOutingScreen', () => {
     fireEvent.press(getByTestId('btn-creation-next'));
     fireEvent.press(getByTestId('btn-send-invitation'));
 
-    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('o1'));
+    await waitForOpening();
     const messages = useToastStore
       .getState()
       .queue.map(({ tone, message }) => `${tone}:${message}`);
@@ -340,5 +368,210 @@ describe('CreateOutingScreen', () => {
     expect(query('friend-Bob')).toBeNull();
     fireEvent.changeText(getByTestId('input-friend-search'), 'zzz');
     expect(getByText('Aucun ami à ce nom.')).toBeTruthy();
+  });
+
+  describe('ticket', () => {
+    it('leads back to any step, and keeps a wish typed on the way', () => {
+      const { getByTestId, getByLabelText } = renderScreen();
+      fireEvent.press(getByTestId('ticket-wishes'));
+      expect(getByTestId('creation-title')).toHaveTextContent('Envie de quoi ?');
+      fireEvent.changeText(getByTestId('input-wish'), 'Karaoké');
+      fireEvent.press(getByTestId('ticket-when'));
+      expect(getByTestId('creation-title')).toHaveTextContent('Avec qui ?');
+      expect(getByLabelText('Envies : Karaoké')).toBeTruthy();
+    });
+
+    it('cannot be used while saving', () => {
+      createOutingWithInvites.mockReturnValue(new Promise(() => undefined));
+      const { getByTestId } = renderScreen();
+      fireEvent.press(getByTestId('btn-creation-next'));
+      fireEvent.press(getByTestId('btn-creation-next'));
+      fireEvent.press(getByTestId('btn-create-outing'));
+      expect(getByTestId('invitation-who', HIDDEN).props.accessibilityState.disabled).toBe(true);
+      expect(getByTestId('input-outing-name', HIDDEN).props.editable).toBe(false);
+    });
+  });
+
+  describe('sending', () => {
+    const send = (screen: ReturnType<typeof renderScreen>) => {
+      fireEvent.press(screen.getByTestId('friend-bob'));
+      fireEvent.press(screen.getByTestId('friend-ines'));
+      fireEvent.press(screen.getByTestId('btn-creation-next'));
+      fireEvent.press(screen.getByTestId('btn-creation-next'));
+      fireEvent.press(screen.getByTestId('btn-send-invitation'));
+    };
+
+    it('only announces the sending once the invitations are sent, then opens the outing', async () => {
+      let confirm: (count: number) => void = () => undefined;
+      inviteFriends.mockReturnValue(new Promise((resolve) => (confirm = resolve)));
+      const screen = renderScreen();
+      send(screen);
+      await waitFor(() => expect(inviteFriends).toHaveBeenCalled());
+      expect(screen.getByTestId('sending-seat-bob')).toBeTruthy();
+      expect(screen.getByTestId('sending-seat-ines')).toBeTruthy();
+      act(() => jest.advanceTimersByTime(60_000));
+      expect(screen.queryByTestId('sending-title')).toBeNull();
+      expect(onCreated).not.toHaveBeenCalled();
+
+      await act(async () => confirm(2));
+      expect(screen.getByTestId('sending-title')).toHaveTextContent('C’est envoyé !');
+      expect(screen.getByText('Bob et Inès vont choisir avec toi.')).toBeTruthy();
+      expect(onCreated).not.toHaveBeenCalled();
+      await waitForOpening();
+      expect(onCreated).toHaveBeenCalledTimes(1);
+    });
+
+    it('a tap skips to the outing', async () => {
+      const screen = renderScreen();
+      send(screen);
+      fireEvent.press(screen.getByLabelText('Passer l’animation'));
+      await act(async () => undefined);
+      expect(onCreated).toHaveBeenCalledWith('o1');
+    });
+
+    it('never says it is sent when the invitations failed', async () => {
+      inviteFriends.mockRejectedValue(new Error('network'));
+      const screen = renderScreen();
+      send(screen);
+      await waitForOpening();
+      expect(screen.queryByTestId('sending-title')).toBeNull();
+    });
+
+    it('gives the draft back when the creation fails, and can be sent again', async () => {
+      createOutingWithInvites.mockRejectedValueOnce(new Error('network'));
+      const screen = renderScreen();
+      send(screen);
+      await waitFor(() => expect(screen.queryByTestId('sending-scene')).toBeNull());
+      expect(screen.getByText('Inviter 2 amis')).toBeTruthy();
+      fireEvent.press(screen.getByTestId('btn-send-invitation'));
+      await waitForOpening();
+    });
+  });
+
+  describe('invitation', () => {
+    const openInvitation = (screen: ReturnType<typeof renderScreen>) => {
+      fireEvent.press(screen.getByTestId('btn-creation-next'));
+      fireEvent.press(screen.getByTestId('btn-creation-next'));
+    };
+
+    it('says what is left open when nothing was chosen', () => {
+      const screen = renderScreen();
+      openInvitation(screen);
+      expect(screen.getByTestId('creation-title')).toHaveTextContent('Ta sortie');
+      expect(screen.queryByText('Alice t’invite')).toBeNull();
+      expect(screen.getByText('Personne pour l’instant')).toBeTruthy();
+      expect(screen.getByText('On décidera ensemble')).toBeTruthy();
+      expect(screen.getByText('Toutes les idées sont bonnes')).toBeTruthy();
+    });
+
+    it('leads back to each choice, and keeps the name and the word', () => {
+      const screen = renderScreen();
+      openInvitation(screen);
+      fireEvent.changeText(screen.getByTestId('input-outing-name'), 'Retrouvailles');
+      fireEvent.press(screen.getByText('Ajouter un mot'));
+      fireEvent.changeText(screen.getByTestId('input-outing-note'), 'Enfin !');
+
+      fireEvent.press(screen.getByTestId('invitation-wishes'));
+      expect(screen.getByTestId('creation-title')).toHaveTextContent('Envie de quoi ?');
+      fireEvent.press(screen.getByTestId('btn-creation-next'));
+      fireEvent.press(screen.getByTestId('invitation-when'));
+      expect(screen.getByTestId('creation-title')).toHaveTextContent('Avec qui ?');
+      openInvitation(screen);
+      fireEvent.press(screen.getByTestId('invitation-who'));
+      expect(screen.getByTestId('creation-title')).toHaveTextContent('Avec qui ?');
+      openInvitation(screen);
+      expect(screen.getByTestId('input-outing-name').props.value).toBe('Retrouvailles');
+      expect(screen.getByTestId('input-outing-note').props.value).toBe('Enfin !');
+    });
+
+    it('saves the word before inviting', async () => {
+      const screen = renderScreen();
+      fireEvent.press(screen.getByTestId('friend-bob'));
+      openInvitation(screen);
+      fireEvent.press(screen.getByTestId('btn-add-note'));
+      fireEvent.changeText(screen.getByTestId('input-outing-note'), ' Ça fait longtemps ! ');
+      fireEvent.press(screen.getByTestId('btn-send-invitation'));
+      await waitForOpening();
+      expect(updateOuting).toHaveBeenCalledWith('o1', { description: 'Ça fait longtemps !' });
+      expect(updateOuting.mock.invocationCallOrder[0]).toBeLessThan(
+        inviteFriends.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('still opens the outing, with a warning, when the word could not be saved', async () => {
+      updateOuting.mockResolvedValue(null);
+      const screen = renderScreen();
+      openInvitation(screen);
+      fireEvent.press(screen.getByTestId('btn-add-note'));
+      fireEvent.changeText(screen.getByTestId('input-outing-note'), 'Enfin !');
+      fireEvent.press(screen.getByTestId('btn-create-outing'));
+      await waitForOpening();
+      expect(useToastStore.getState().queue[0]).toMatchObject({
+        tone: 'warning',
+        message: expect.stringMatching(/ton mot/),
+      });
+    });
+
+    it('does not save an empty word', async () => {
+      const screen = renderScreen();
+      openInvitation(screen);
+      fireEvent.press(screen.getByTestId('btn-add-note'));
+      fireEvent.changeText(screen.getByTestId('input-outing-note'), '   ');
+      fireEvent.press(screen.getByTestId('btn-create-outing'));
+      await waitForOpening();
+      expect(updateOuting).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('days', () => {
+    const labelOf = (element: { props: { accessibilityLabel?: string } }) =>
+      element.props.accessibilityLabel;
+
+    it('a new day takes the moments chosen last', () => {
+      const { getByTestId } = renderScreen();
+      fireEvent.press(getByTestId(`day-${SATURDAY}`));
+      fireEvent.press(getByTestId(`moment-${SATURDAY}-afternoon`));
+      fireEvent.press(getByTestId('day-2027-01-10'));
+      expect(labelOf(getByTestId('day-2027-01-10'))).toBe('Dimanche 10 janvier, aprem et soir');
+    });
+
+    it('is removed with « Retirer », a second tap, or its last moment', () => {
+      const { getByTestId, getByText, queryByTestId, getByLabelText } = renderScreen();
+      const tapSaturday = () => fireEvent.press(getByTestId(`day-${SATURDAY}`));
+      const expectNoDay = () => {
+        expect(getByLabelText('Quand : à choisir')).toBeTruthy();
+        expect(queryByTestId(`day-moments-${SATURDAY}`)).toBeNull();
+      };
+      tapSaturday();
+      fireEvent.press(getByText('Retirer'));
+      expectNoDay();
+      tapSaturday();
+      tapSaturday();
+      expectNoDay();
+      tapSaturday();
+      fireEvent.press(getByTestId(`moment-${SATURDAY}-evening`));
+      expectNoDay();
+    });
+
+    it('a shortcut proposes its days, and removes them when tapped again', () => {
+      const { getByTestId, getByLabelText } = renderScreen();
+      fireEvent.press(getByTestId('shortcut-weekend'));
+      expect(getByTestId('shortcut-weekend').props.accessibilityState.selected).toBe(true);
+      expect(
+        getByLabelText('Quand : Samedi 9 janvier (aprem et soir), Dimanche 10 janvier (aprem)'),
+      ).toBeTruthy();
+      fireEvent.press(getByTestId('shortcut-weekend'));
+      expect(getByLabelText('Quand : à choisir')).toBeTruthy();
+    });
+
+    it('cannot propose a past day, and moves four weeks at a time', () => {
+      const { getByTestId } = renderScreen();
+      expect(getByTestId('day-2027-01-04').props.accessibilityState.disabled).toBe(true);
+      expect(getByTestId('btn-previous-weeks').props.accessibilityState.disabled).toBe(true);
+      expect(getByTestId('weeks-title')).toHaveTextContent('Janvier');
+      fireEvent.press(getByTestId('btn-next-weeks'));
+      expect(getByTestId('weeks-title')).toHaveTextContent('Février');
+      expect(getByTestId('day-2027-02-01')).toBeTruthy();
+    });
   });
 });

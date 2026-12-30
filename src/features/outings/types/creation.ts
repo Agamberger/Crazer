@@ -1,3 +1,5 @@
+import { DayKey } from './scheduling';
+
 /** Part of a day a friend can be free. A day without moment gets the default evening slot. */
 export type DayMoment = 'morning' | 'afternoon' | 'evening';
 
@@ -7,5 +9,21 @@ export interface OutingWish {
   placeId: string | null;
 }
 
+/** Someone shown by their face on the ticket. */
+export interface TicketPerson {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+}
+
 /** Screens of the creation: two steps, then the invitation as the guests will get it. */
 export type CreationStage = 'whoWhen' | 'wishes' | 'invitation';
+
+/** One-tap proposal of one or several days. */
+export interface DayShortcut {
+  id: 'tonight' | 'tomorrow' | 'weekend';
+  label: string;
+  /** The dates it stands for (« ven. 8 »). */
+  detail: string;
+  moments: Record<DayKey, DayMoment[]>;
+}

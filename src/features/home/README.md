@@ -18,7 +18,7 @@ Hors maquette volontairement : les cartes « Budget » et « Quête de pas » n'
 
 ## Logique
 
-- `utils/homeUtils.ts` : `getNextOuting` (sortie active la plus proche à venir, sinon `ongoing`, sinon la plus récente passée), `getUpcomingOutings`, `formatUpcomingDate`, `getFirstName` (premier mot du nom complet, sinon partie locale de l'email).
+- `utils/homeUtils.ts` : `getNextOuting` (sortie active la plus proche à venir, sinon `ongoing`, sinon la plus récente passée), `getUpcomingOutings`, `formatUpcomingDate`.
 - `utils/homeDashboardUtils.ts` : `getFeaturedOuting` (la sortie `ongoing` d'abord, sinon `getNextOuting`), `getOutingProgress` (étape en cours ou suivante, rang, heure de fin ; une étape sans durée compte 1 h ; les étapes annulées sont ignorées), `getMonthStat`, `getUnplannedStat`, `getHomeAgenda`, et les formats `formatLongDate`, `formatClock` (« 21h30 »), `formatRelativeDay`, `getDateTile`.
 - `hooks/useOutingSteps.ts` : étapes de la sortie mise en avant (état local, indépendant du store `outings`).
 

@@ -3,6 +3,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  ScrollViewProps,
   StyleProp,
   StyleSheet,
   View,
@@ -25,6 +26,11 @@ export interface ScreenProps {
   header?: React.ReactNode;
   /** Élément fixe en bas (bouton d'action principal). */
   footer?: React.ReactNode;
+  /** `bar` : bandeau avec filet ; `floating` : posé sur le fond, l'élément gère ses marges. */
+  footerVariant?: 'bar' | 'floating';
+  /** Accès au défilement (avec `scrollable`). */
+  scrollRef?: React.RefObject<React.ComponentRef<typeof ScrollView> | null>;
+  scrollEvents?: Pick<ScrollViewProps, 'onLayout' | 'onScroll'>;
   contentStyle?: StyleProp<ViewStyle>;
   testID?: string;
 }
@@ -38,6 +44,9 @@ export const Screen: React.FC<ScreenProps> = ({
   avoidKeyboard = false,
   header,
   footer,
+  footerVariant = 'bar',
+  scrollRef,
+  scrollEvents,
   contentStyle,
   testID = 'screen',
 }) => {
@@ -47,6 +56,9 @@ export const Screen: React.FC<ScreenProps> = ({
 
   const body = scrollable ? (
     <ScrollView
+      ref={scrollRef}
+      scrollEventThrottle={16}
+      {...scrollEvents}
       style={styles.flex}
       contentContainerStyle={[styles.scrollContent, padding, contentStyle]}
       keyboardShouldPersistTaps="handled"
@@ -71,7 +83,9 @@ export const Screen: React.FC<ScreenProps> = ({
       ) : (
         body
       )}
-      {footer ? <View style={[styles.footer, padding]}>{footer}</View> : null}
+      {footer ? (
+        <View style={footerVariant === 'bar' ? [styles.footer, padding] : null}>{footer}</View>
+      ) : null}
     </SafeAreaView>
   );
 };

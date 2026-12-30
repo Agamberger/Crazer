@@ -15,6 +15,11 @@ export default function CreateOutingRoute() {
   }>();
   const place = placeId ? { id: placeId, name: placeName ?? '' } : null;
 
+  const close = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)/sorties');
+  };
+
   return (
     <CreateOutingScreen
       place={place}
@@ -22,7 +27,7 @@ export default function CreateOutingRoute() {
       onCreated={(outingId) =>
         router.replace({ pathname: '/outing/[id]', params: { id: outingId } })
       }
-      onClose={() => router.back()}
+      onClose={close}
     />
   );
 }

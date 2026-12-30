@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/features/auth';
-import { getUserDisplayName, UserSearchResult, useFriendsStore } from '@/features/profil';
+import { UserSearchResult, useFriendsStore } from '@/features/profil';
 import { toast } from '@/shared/store/useToastStore';
 import { useActivityVotesStore } from '../store/useActivityVotesStore';
+import { useOutingsStore } from '../store/useOutingsStore';
 import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
-import { CreationStage, DayMoment, OutingWish } from '../types/creation';
-import { DayKey } from '../types/scheduling';
-import { momentsToRange, suggestOutingTitle, toggleMoment } from '../utils/momentUtils';
+import { CreationStage, OutingWish } from '../types/creation';
+import { Sending } from '../types/sending';
+import { toTicketPerson } from '../utils/inviteeUtils';
+import { momentsToRange, suggestOutingTitle } from '../utils/momentUtils';
 import { addWish, isSameWish, removeWish, resolveTypedWish } from '../utils/wishUtils';
+import { DayProposals, useDayProposals } from './useDayProposals';
 
 /** A saved place the outing is created around (it becomes the first wish). */
 export interface CreationPlace {
@@ -20,20 +23,21 @@ export type FriendsStatus = 'loading' | 'ready' | 'error';
 export interface UseCreateOutingResult {
   stage: CreationStage;
   next: () => void;
+  /** Opens any step; a wish typed but not added yet is kept, as with `next`. */
+  goTo: (stage: CreationStage) => void;
   back: () => void;
   friends: UserSearchResult[];
   /** `error` only when there is no friend to show at all. */
   friendsStatus: FriendsStatus;
   retryFriends: () => void;
-  inviteeIds: string[];
-  inviteeNames: string[];
+  /** Chosen friends, in the order of the list. */
+  invitees: UserSearchResult[];
+  /** Friend chosen last. */
+  lastInviteeId: string | null;
   toggleInvitee: (id: string) => void;
   /** First day that can be proposed. */
   today: Date;
-  days: DayKey[];
-  setDays: (days: DayKey[]) => void;
-  momentsByDay: Record<DayKey, DayMoment[]>;
-  toggleDayMoment: (day: DayKey, moment: DayMoment) => void;
+  proposals: DayProposals;
   wishes: OutingWish[];
   /** Wishes offered on top of the general ideas, ticked or not. */
   offeredWishes: OutingWish[];
@@ -45,10 +49,18 @@ export interface UseCreateOutingResult {
   title: string;
   suggestedTitle: string;
   setTitle: (title: string) => void;
+  /** Word to the friends, saved as the description of the outing. */
+  note: string;
+  setNote: (note: string) => void;
   isSubmitting: boolean;
+  /** What is being created and sent, until the outing opens; `null` again after a failure. */
+  sending: Sending | null;
+  /** Opens the outing, once the sending is confirmed. */
+  openCreated: () => void;
   /**
    * Creates the outing with everything filled in. The invitations are only sent when asked, and
-   * last, so that the guests open a complete outing.
+   * last, so that the guests open a complete outing. The outing then waits for `openCreated`, so
+   * that its sending can be shown; it opens at once when the invitations could not be sent.
    */
   submit: (options: { invite: boolean }) => Promise<void>;
 }
@@ -71,14 +83,15 @@ export const useCreateOuting = (
   const fetchFriendsList = useFriendsStore((state) => state.fetchFriendsList);
   const createOutingWithInvites = useOutingSchedulingStore((s) => s.createOutingWithInvites);
   const inviteFriends = useOutingSchedulingStore((state) => state.inviteFriends);
+  const updateOuting = useOutingsStore((state) => state.updateOuting);
   const proposeWishes = useActivityVotesStore((state) => state.proposeWishes);
 
   const [stage, setStage] = useState<CreationStage>('whoWhen');
   const [friendsStatus, setFriendsStatus] = useState<FriendsStatus>('loading');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [today] = useState(() => new Date());
-  const [days, setSelectedDays] = useState<DayKey[]>([]);
-  const [momentsByDay, setMomentsByDay] = useState<Record<DayKey, DayMoment[]>>({});
+  const proposals = useDayProposals();
+  const { days, momentsByDay } = proposals;
   const [offeredWishes, setOfferedWishes] = useState<OutingWish[]>(() =>
     place ? addWish([], { title: place.name, placeId: place.id }) : [],
   );
@@ -86,7 +99,9 @@ export const useCreateOuting = (
   const [wishQuery, setWishQuery] = useState('');
   /** `null` until the user types a name: the suggestion then follows the chosen day. */
   const [typedTitle, setTypedTitle] = useState<string | null>(initialTitle ?? place?.name ?? null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [note, setNote] = useState('');
+  const [sending, setSending] = useState<Sending | null>(null);
+  const createdId = useRef<string | null>(null);
   const isBusy = useRef(false);
   const isMounted = useRef(true);
 
@@ -117,13 +132,8 @@ export const useCreateOuting = (
   // Someone who is no longer a friend cannot be invited, and would make every invitation fail.
   const invitees = friends.filter((friend) => selectedIds.includes(friend.id));
   const inviteeIds = invitees.map((friend) => friend.id);
-  const suggestedTitle = suggestOutingTitle(days, momentsByDay);
+  const suggestedTitle = suggestOutingTitle(days, momentsByDay, wishes);
   const title = typedTitle ?? suggestedTitle;
-
-  const setDays = (next: DayKey[]) => {
-    setSelectedDays([...next].sort());
-    setMomentsByDay((current) => Object.fromEntries(next.map((day) => [day, current[day] ?? []])));
-  };
 
   /** Ticks a wish; one already offered keeps its place. */
   const addWishTitle = (wishTitle: string) => {
@@ -135,16 +145,26 @@ export const useCreateOuting = (
     setWishes((current) => addWish(current, wish));
   };
 
-  const next = () => {
+  const goTo = (nextStage: CreationStage) => {
     const typedWish = stage === 'wishes' ? resolveTypedWish(offeredWishes, wishQuery) : null;
     if (typedWish) {
       addWishTitle(typedWish);
       setWishQuery('');
     }
-    setStage(stage === 'whoWhen' ? 'wishes' : 'invitation');
+    setStage(nextStage);
   };
 
   /** The outing exists from here on: a failure is reported without hiding it. */
+  const saveNote = async (outingId: string) => {
+    const description = note.trim();
+    if (!description) return;
+    if (!(await updateOuting(outingId, { description }))) {
+      toast.warning(
+        'La sortie est créée, mais ton mot n’est pas enregistré. Ajoute-le dans « Quoi ? ».',
+      );
+    }
+  };
+
   const saveWishes = async (outingId: string, organizerId: string) => {
     if (wishes.length === 0) return;
     const { failed } = await proposeWishes(outingId, organizerId, wishes);
@@ -153,20 +173,28 @@ export const useCreateOuting = (
     }
   };
 
-  const sendInvitations = async (outingId: string, organizerId: string) => {
+  /** @returns whether the invitations are sent. */
+  const sendInvitations = async (outingId: string, organizerId: string): Promise<boolean> => {
     try {
       await inviteFriends({ id: outingId, created_by: organizerId }, inviteeIds);
+      return true;
     } catch {
       toast.warning(
         'La sortie est créée, mais les invitations ne sont pas parties. Réessaie depuis « Qui ? ».',
       );
+      return false;
     }
+  };
+
+  const openCreated = () => {
+    if (createdId.current) onCreated(createdId.current);
   };
 
   const submit = async ({ invite }: { invite: boolean }) => {
     if (isBusy.current || !userId) return;
     isBusy.current = true;
-    setIsSubmitting(true);
+    const people = invite ? invitees.map(toTicketPerson) : [];
+    setSending({ people, isConfirmed: false });
     try {
       const outingId = await createOutingWithInvites({
         title: title.trim() || suggestedTitle,
@@ -177,38 +205,35 @@ export const useCreateOuting = (
         ),
         inviteeIds: [],
       });
+      await saveNote(outingId);
       await saveWishes(outingId, userId);
-      if (invite && inviteeIds.length > 0) await sendInvitations(outingId, userId);
+      const isSent = people.length === 0 || (await sendInvitations(outingId, userId));
       // Closed meanwhile (system gesture): the user is on another screen, leave them there.
-      if (isMounted.current) onCreated(outingId);
+      if (!isMounted.current) return;
+      createdId.current = outingId;
+      if (isSent) setSending({ people, isConfirmed: true });
+      else openCreated();
     } catch {
       toast.error('Impossible de créer la sortie. Réessaie dans un instant.', { title: 'Erreur' });
-    } finally {
       isBusy.current = false;
-      setIsSubmitting(false);
+      setSending(null);
     }
   };
 
   return {
     stage,
-    next,
+    next: () => goTo(stage === 'whoWhen' ? 'wishes' : 'invitation'),
+    goTo,
     back: () => setStage(stage === 'invitation' ? 'wishes' : 'whoWhen'),
     friends,
     friendsStatus: friends.length > 0 ? 'ready' : friendsStatus,
     retryFriends: () => void loadFriends(),
-    inviteeIds,
-    inviteeNames: invitees.map((friend) => getUserDisplayName(friend)),
+    invitees,
+    lastInviteeId: [...selectedIds].reverse().find((id) => inviteeIds.includes(id)) ?? null,
     toggleInvitee: (id) =>
       setSelectedIds((ids) => (ids.includes(id) ? ids.filter((v) => v !== id) : [...ids, id])),
     today,
-    days,
-    setDays,
-    momentsByDay,
-    toggleDayMoment: (day, moment) =>
-      setMomentsByDay((current) => ({
-        ...current,
-        [day]: toggleMoment(current[day] ?? [], moment),
-      })),
+    proposals,
     wishes,
     offeredWishes,
     wishQuery,
@@ -218,7 +243,11 @@ export const useCreateOuting = (
     title,
     suggestedTitle,
     setTitle: setTypedTitle,
-    isSubmitting,
+    note,
+    setNote,
+    isSubmitting: sending !== null,
+    sending,
+    openCreated,
     submit,
   };
 };

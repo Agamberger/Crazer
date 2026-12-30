@@ -4,6 +4,7 @@ import {
   MAX_WISH_LENGTH,
   removeWish,
   resolveTypedWish,
+  searchWishes,
 } from '../utils/wishUtils';
 
 describe('wishUtils', () => {
@@ -27,6 +28,18 @@ describe('wishUtils', () => {
     expect(resolveTypedWish([], ' Karaoké ')).toBe('Karaoké');
     expect(resolveTypedWish([], 'Port')).toBeNull();
     expect(resolveTypedWish([], '  ')).toBeNull();
+  });
+
+  it('searchWishes tells the places of the map from the ideas', () => {
+    const offered = [
+      { title: 'Burger Gourmet', placeId: 'p1' },
+      { title: 'Bowling', placeId: null },
+    ];
+    expect(searchWishes(offered, 'b').slice(0, 3)).toEqual([
+      { title: 'Burger Gourmet', isPlace: true },
+      { title: 'Bowling', isPlace: false },
+      { title: 'Bar', isPlace: false },
+    ]);
   });
 
   it('removeWish', () => {

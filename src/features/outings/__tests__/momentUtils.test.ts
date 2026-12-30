@@ -41,6 +41,24 @@ describe('momentUtils', () => {
     expect(suggestOutingTitle(['2027-01-09'], { '2027-01-09': ['evening'] })).toBe('Samedi soir');
     expect(suggestOutingTitle(['2027-01-09'], {})).toBe('Samedi');
     expect(suggestOutingTitle([], {})).toBe('Sortie entre amis');
-    expect(suggestOutingTitle(['2027-01-09', '2027-01-10'], {})).toBe('Sortie entre amis');
+    expect(suggestOutingTitle(['2027-01-09', '2027-01-11'], {})).toBe('Sortie entre amis');
+  });
+
+  it('suggestOutingTitle names a Saturday and its Sunday, whatever their order', () => {
+    expect(suggestOutingTitle(['2027-01-10', '2027-01-09'], {})).toBe('Week-end entre amis');
+    expect(suggestOutingTitle(['2027-01-09', '2027-01-17'], {})).toBe('Sortie entre amis');
+  });
+
+  it('suggestOutingTitle starts with the wish when there is a single one', () => {
+    const wish = (title: string) => ({ title, placeId: null });
+    const evening = { '2027-01-09': ['evening' as const] };
+    expect(suggestOutingTitle(['2027-01-09'], evening, [wish('Ciné')])).toBe('Ciné samedi soir');
+    expect(suggestOutingTitle(['2027-01-09'], evening, [wish('Ciné'), wish('Bar')])).toBe(
+      'Samedi soir',
+    );
+    // The field of the name could not hold it.
+    expect(suggestOutingTitle(['2027-01-09'], evening, [wish('a'.repeat(100))])).toBe(
+      'Samedi soir',
+    );
   });
 });
