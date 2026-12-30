@@ -1,62 +1,52 @@
 import React, { useRef, useState } from 'react';
 import { FlatList, StyleSheet, TextInput, View } from 'react-native';
 import { UserSearchResult } from '@/features/profil';
-import { Button, EmptyState, Loader, SearchBar } from '@/shared/components';
+import { Button, EmptyState, SearchBar } from '@/shared/components';
 import { spacing } from '@/shared/theme';
-import { FriendsStatus } from '../../hooks/useCreateOuting';
 import { useFriendSelection } from '../../hooks/useFriendSelection';
 import { TicketFlights } from '../../hooks/useTicketFlights';
+import { isGroupSelected, ReadyGroup } from '../../utils/friendGroupUtils';
 import { FriendTile } from './FriendTile';
 import { EditedGroup, GroupEditor } from './GroupEditor';
-import { GroupGrid } from './GroupGrid';
+import { GroupTile } from './GroupTile';
 
 const COLUMNS = 4;
 const WAVE_STAGGER_MS = 50;
 /** Longer than the wait between two friends of a group, whose landings each start the wave. */
 const WAVE_DELAY_MS = 120;
 
+type PickerTile =
+  { kind: 'group'; group: ReadyGroup } | { kind: 'friend'; friend: UserSearchResult };
+
+const tileKey = (tile: PickerTile): string =>
+  tile.kind === 'group' ? `group-${tile.group.id}` : `friend-${tile.friend.id}`;
+
 export interface FriendPickerProps {
   friends: UserSearchResult[];
   selectedIds: string[];
   /** Chooses these friends, or takes them back when they all are already chosen. */
   onToggle: (ids: ReadonlyArray<string>) => void;
-  flights: TicketFlights;
-  status: FriendsStatus;
-  onRetry: () => void;
+  /** Ticket the faces fly to, if there is one. */
+  flights?: TicketFlights;
+  /** Groups can be saved, renamed and deleted from here. */
+  canManageGroups?: boolean;
+  /** Shown above the choice, out of the way during a search. */
+  header?: React.ReactNode;
 }
 
-/** « Avec qui ? »: a search, the groups, then every friend in a grid. It scrolls by itself. */
+/** « Avec qui ? »: a search, then the groups and every friend in one grid. It scrolls by itself. */
 export const FriendPicker: React.FC<FriendPickerProps> = ({
   friends,
   selectedIds,
   onToggle,
   flights,
-  status,
-  onRetry,
+  canManageGroups = true,
+  header,
 }) => {
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [editedGroup, setEditedGroup] = useState<EditedGroup | null>(null);
   const selection = useFriendSelection({ friends, selectedIds, onToggle });
   const { query } = selection;
-
-  if (friends.length === 0) {
-    if (status === 'loading') return <Loader message="Chargement des amis..." />;
-    return status === 'error' ? (
-      <EmptyState
-        icon="cloud-offline-outline"
-        title="Impossible de charger tes amis"
-        description="Réessaie, ou continue et invite-les plus tard."
-        actionLabel="Réessayer"
-        onAction={onRetry}
-      />
-    ) : (
-      <EmptyState
-        icon="people-outline"
-        title="Pas encore d’amis"
-        description="Prépare la sortie maintenant, tu inviteras des amis plus tard."
-      />
-    );
-  }
 
   /** « Done » on the keyboard picks the best match, and is ready for the next name. */
   const submitSearch = () => {
@@ -65,7 +55,7 @@ export const FriendPicker: React.FC<FriendPickerProps> = ({
   };
 
   const greetingOf = (id: string) =>
-    selectedIds.includes(id) && !selection.isJustToggled(id)
+    flights && selectedIds.includes(id) && !selection.isJustToggled(id)
       ? {
           count: flights.arrivals.who,
           delayMs: WAVE_DELAY_MS + selectedIds.indexOf(id) * WAVE_STAGGER_MS,
@@ -74,6 +64,37 @@ export const FriendPicker: React.FC<FriendPickerProps> = ({
 
   const placeholder = selection.hasGroups ? 'Chercher un ami ou un groupe' : 'Chercher un ami';
   const { exactGroup, canSaveGroup } = selection;
+  const tiles: PickerTile[] = [
+    ...selection.groups.map((group) => ({ kind: 'group' as const, group })),
+    ...selection.friends.map((friend) => ({ kind: 'friend' as const, friend })),
+  ];
+
+  const renderTile = (tile: PickerTile) => {
+    if (tile.kind === 'group') {
+      const { group } = tile;
+      return (
+        <GroupTile
+          group={group}
+          selected={isGroupSelected(group, selectedIds)}
+          query={query}
+          onPress={() => selection.toggleGroup(group)}
+          onEdit={canManageGroups ? () => setEditedGroup(group) : undefined}
+        />
+      );
+    }
+    const { friend } = tile;
+    return (
+      <FriendTile
+        friend={friend}
+        selected={selectedIds.includes(friend.id)}
+        query={query}
+        hopDelayMs={selection.hopDelayOf(friend.id)}
+        onPress={() => selection.toggleFriend(friend.id)}
+        faceRef={flights?.originRef('who', friend.id)}
+        greeting={greetingOf(friend.id)}
+      />
+    );
+  };
 
   return (
     <View style={styles.container}>
@@ -90,44 +111,20 @@ export const FriendPicker: React.FC<FriendPickerProps> = ({
         testID="input-friend-search"
       />
       <FlatList
-        data={selection.friends}
+        data={tiles}
         extraData={[selectedIds, flights]}
         numColumns={COLUMNS}
-        keyExtractor={(friend) => friend.id}
-        renderItem={({ item }) => (
-          <FriendTile
-            friend={item}
-            selected={selectedIds.includes(item.id)}
-            query={query}
-            hopDelayMs={selection.hopDelayOf(item.id)}
-            onPress={() => selection.toggleFriend(item.id)}
-            faceRef={flights.originRef('who', item.id)}
-            greeting={greetingOf(item.id)}
-          />
-        )}
-        ListHeaderComponent={
-          selection.groups.length > 0 ? (
-            <GroupGrid
-              groups={selection.groups}
-              selectedIds={selectedIds}
-              query={query}
-              onToggle={selection.toggleGroup}
-              onEdit={setEditedGroup}
-            />
-          ) : undefined
-        }
-        ListEmptyComponent={
-          selection.groups.length > 0 ? undefined : (
-            <EmptyState icon="search-outline" title="Aucun ami à ce nom" />
-          )
-        }
+        keyExtractor={tileKey}
+        renderItem={({ item }) => renderTile(item)}
+        ListHeaderComponent={query.trim() ? undefined : <>{header}</>}
+        ListEmptyComponent={<EmptyState icon="search-outline" title="Aucun ami à ce nom" />}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         style={styles.list}
         contentContainerStyle={styles.listContent}
         testID="friend-picker"
       />
-      {canSaveGroup ? (
+      {canManageGroups && canSaveGroup ? (
         <Button
           title="Enregistrer ce groupe"
           variant="ghost"
@@ -142,7 +139,7 @@ export const FriendPicker: React.FC<FriendPickerProps> = ({
           testID="btn-new-group"
         />
       ) : null}
-      {exactGroup ? (
+      {canManageGroups && exactGroup ? (
         <Button
           title={`Modifier « ${exactGroup.name} »`}
           variant="ghost"

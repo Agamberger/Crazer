@@ -1,6 +1,6 @@
 import React from 'react';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import { useFriendsStore } from '@/features/profil';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { useFriendGroupsStore, useFriendsStore } from '@/features/profil';
 import { OutingRow } from '@/shared/types';
 import { OutingHub } from '../components/hub/OutingHub';
 import { outingSchedulingService } from '../services/outingSchedulingService';
@@ -98,6 +98,7 @@ const openWho = async ({ findByTestId, getByTestId }: Hub) => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockUserId = 'alice';
+  useFriendGroupsStore.setState({ groups: [], fetchGroups: jest.fn(async () => undefined) });
   useOutingSchedulingStore.setState(useOutingSchedulingStore.getInitialState(), true);
   useOutingsStore.setState({
     outings: [OUTING],
@@ -234,10 +235,11 @@ describe('OutingHub', () => {
     await waitFor(() => expect(service.fetchMembers).toHaveBeenCalled());
 
     await openWho(hub);
-    expect(await findByTestId('member-bob')).toBeTruthy();
-    expect(queryByTestId('checkbox-friend-bob')).toBeNull();
+    const people = within(await findByTestId('members-grid'));
+    expect(people.getByLabelText('BOB : En attente')).toBeTruthy();
+    expect(queryByTestId('friend-bob')).toBeNull();
 
-    fireEvent.press(getByTestId('checkbox-friend-dave'));
+    fireEvent.press(getByTestId('friend-dave'));
     await act(async () => {
       fireEvent.press(getByTestId('btn-hub-invite'));
     });
@@ -252,13 +254,42 @@ describe('OutingHub', () => {
     const { getByTestId } = hub;
     await waitFor(() => expect(service.fetchMembers).toHaveBeenCalled());
     await openWho(hub);
-    fireEvent.press(getByTestId('checkbox-friend-dave'));
+    fireEvent.press(getByTestId('friend-dave'));
     await act(async () => {
       fireEvent.press(getByTestId('btn-hub-invite'));
     });
     expect(getByTestId('hub-invite-feedback')).toHaveTextContent(
       /Impossible d’envoyer les invitations/,
     );
+  });
+
+  it('Qui ? : un groupe n’invite que ceux qui ne le sont pas encore, sans pouvoir le modifier', async () => {
+    service.inviteToOuting.mockResolvedValue(1);
+    useFriendGroupsStore.setState({
+      groups: [{ id: 'g1', name: 'Les colocs', memberIds: ['bob', 'dave'] }],
+    });
+    const hub = renderHub();
+    const { getByTestId, queryByTestId } = hub;
+    await waitFor(() => expect(service.fetchMembers).toHaveBeenCalled());
+    await openWho(hub);
+    fireEvent.changeText(getByTestId('input-friend-search'), 'coloc');
+    expect(queryByTestId('members-grid')).toBeNull();
+    fireEvent.press(getByTestId('friend-group-g1'));
+    expect(getByTestId('members-grid')).toBeTruthy();
+    expect(queryByTestId('btn-edit-group')).toBeNull();
+    await act(async () => {
+      fireEvent.press(getByTestId('btn-hub-invite'));
+    });
+    expect(service.inviteToOuting).toHaveBeenCalledWith('o1', ['dave']);
+  });
+
+  it('Qui ? : propose de réessayer quand les amis ne se chargent pas', async () => {
+    useFriendsStore.setState({ friends: [], error: 'network' });
+    const hub = renderHub();
+    await waitFor(() => expect(service.fetchMembers).toHaveBeenCalled());
+    await openWho(hub);
+    expect(hub.getByText('Impossible de charger tes amis')).toBeTruthy();
+    expect(hub.getByTestId('members-grid')).toBeTruthy();
   });
 
   it('Qui ? : un membre ne peut pas inviter', async () => {

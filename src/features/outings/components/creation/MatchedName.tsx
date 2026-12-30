@@ -7,25 +7,17 @@ export interface MatchedNameProps {
   name: string;
   /** Search in progress: the letters it matches are highlighted. */
   query: string;
-  /** Color of the whole name, where the usual ones cannot be read. */
-  color?: string;
 }
 
 /** Name under a face, with the letters found by the search. */
-export const MatchedName: React.FC<MatchedNameProps> = ({ name, query, color }) => {
+export const MatchedName: React.FC<MatchedNameProps> = ({ name, query }) => {
   const styles = useStyles();
   const { before, match, after } = splitMatch(name, query);
   return (
-    <AppText
-      variant="bodySmall"
-      weight="semibold"
-      align="center"
-      numberOfLines={2}
-      style={color ? { color } : undefined}
-    >
+    <AppText variant="bodySmall" weight="semibold" align="center" numberOfLines={2}>
       {before}
       {match ? (
-        <AppText variant="bodySmall" weight="bold" style={color ? { color } : styles.match}>
+        <AppText variant="bodySmall" weight="bold" style={styles.match}>
           {match}
         </AppText>
       ) : null}

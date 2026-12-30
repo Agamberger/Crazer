@@ -258,7 +258,7 @@ describe('GuestInvitation', () => {
   it('opens the list of the guests', async () => {
     const { getByTestId } = await renderInvitation();
     fireEvent.press(getByTestId('hub-row-who'));
-    expect(getByTestId('member-bob')).toBeTruthy();
+    expect(getByTestId('members-grid')).toBeTruthy();
   });
 
   it('gives way to the page when the outing already has a programme', async () => {

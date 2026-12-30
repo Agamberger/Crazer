@@ -40,8 +40,6 @@ describe('FriendPicker groups', () => {
         selectedIds={selectedIds}
         onToggle={(ids) => setSelectedIds((current) => toggleAll(current, ids))}
         flights={flights}
-        status="ready"
-        onRetry={jest.fn()}
       />
     );
   };

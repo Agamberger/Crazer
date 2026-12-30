@@ -29,7 +29,7 @@ Everything is a local draft (`useCreateOuting`): nothing is saved nor sent befor
 **The ticket** (`components/ticket/`, `CreationTicket`) stays at the bottom of the three pages. Its parts « Avec », « Quand » and « Envies » fill up with each choice and open its page, and a mark shows the current one; its stub is the one main action and names what comes next. Back goes one page back, and closes from the first one. The header (`CreationHeader`) carries a large drawing that follows the last choice (`utils/creationDrawing.ts`).
 
 1. **« Avec qui ? »** (`FriendPicker`): every accepted friend in a grid of four columns (`FriendTile`), under a search without accents (`utils/friendSearch.ts`) that puts the best match first and highlights it. « Done » on the keyboard picks the first match not chosen yet.
-   - Above them, the **groups** of the user (`GroupGrid`, `GroupTile`, `useFriendSelection`): a tap chooses everyone in it, one after another, a second one takes them all back. The search finds them too. Only members who are still friends are shown.
+   - Before them in the same grid, the **groups** of the user (`GroupTile`, `useFriendSelection`): a tap chooses everyone in it, one after another, a second one takes them all back. The search finds them too. Only members who are still friends are shown.
    - From two friends chosen, « Enregistrer ce groupe » names them (`GroupEditor`). When they are exactly a saved group, the same place offers « Modifier « Le brunch » » (rename, delete), also reached by a long press or a screen reader action.
 2. **« Quand ? »** (`WhenPicker`):
    - shortcuts « Ce soir », « Demain soir », « Ce week-end » (Saturday afternoon and evening, Sunday afternoon; only Sunday on a Sunday);
@@ -145,11 +145,11 @@ Opened from the « Quand ? » card. Saved with « Enregistrer »:
 - **Créneau commun par jour**: live recap (`computeDayRecaps`, `DayRecapRow`). Dates are never voted: the app intersects the slots of `accepted` / `maybe` members per day. The organizer taps « Choisir ce jour » (`useDayChoice`, with « Continuer sans tout le monde ? » while invitees have not answered): `start_date` = day + common slot start, status `planned`. « Changer de jour » clears the date (status back to `draft`) so that the days can be edited again — the database refuses any change of the days while a date is chosen, and the removal of a day whose activity is placed in the planning.
 - Drafts follow the saved data until the user edits them (so data loaded after the panel opened is not mistaken for « no day »), and are reset each time the panel opens. A failed « Choisir ce jour » is reported in the panel.
 
-### « Qui ? » (`WhoPanel`)
+### « Qui vient ? » (`WhoPanel`)
 
 - **Ma réponse** (members only, `useMyAnswer`, `MyAnswerSection`): « Je viens » / « Peut-être » / « Je ne viens pas » through `respond_to_outing_invitation`. The member's current slots are sent again with the answer, because the RPC replaces them (« Je ne viens pas » deletes them).
-- Members with their answer (`MembersList`).
-- **Inviter des amis** (organizer, `useInviteFriends`): accepted friends who are not members yet, or who declined, through `invite_to_outing` (`useOutingSchedulingStore.inviteFriends`).
+- Members by their faces with their answer (`MembersGrid`), faded until they say they come.
+- **À inviter** (organizer, `useInviteFriends`): chosen as for a new outing (`FriendPicker`: search, groups, grid), then sent by « Inviter Jade » / « Inviter 3 amis ». Groups are used there, not edited, and only show the members left to invite. It offers the accepted friends who are not members yet, or who declined, through `invite_to_outing` (`useOutingSchedulingStore.inviteFriends`).
 
 ### « Quoi ? » (`WhatPanel`)
 
@@ -232,15 +232,14 @@ src/features/outings/
 │   ├── thread/                    # Page to read: OutingThread, its cards (When, Step), NextCard,
 │   │                              # its sheets (ThreadSheets), OutingMap, AnswerBar;
 │   │                              # on the day: ThreadSteps, DoneStepCard, LiveCards, PresenceLines
-│   ├── creation/                  # CreationHeader, CreationTicket, CreationPage (FriendPicker, FriendTile, GroupGrid, GroupTile, GroupEditor, WhenPicker and its
+│   ├── creation/                  # CreationHeader, CreationTicket, CreationPage (FriendPicker, FriendsPlaceholder, FriendTile, GroupTile, GroupEditor, WhenPicker and its
 │   │                              # DayShortcuts, DayCell, DayMomentsPanel, MomentButton), FlightLayer, Sparks, WishesStep (WishTile), InvitationStep (InvitationTicket,
 │   │                              # InvitationBody, InvitationRow, InvitationNote, InvitationDetails)
 │   ├── sending/                   # SendingScene (SendingSeat, FlyingTicket, SendingCard, SendingCaption), TornTicket
 │   ├── group/                     # GroupTicket: GroupPeople, GroupDays and GroupWishes (VoteList, VoteRow, VoterFaces, PickSwitch), GroupMenu
 │   ├── ticket/                    # Ticket (TicketPart), TicketFrame (stub, DashedLine), TileGrid, TicketTokens (faces, days, wishes), SkyFill
 │   ├── scheduling/                # Invitations, days, availabilities
-│   │   ├── InviteFriendsStep.tsx
-│   │   ├── DayRecapRow.tsx, MembersList.tsx, ParticipantAvatars.tsx
+│   │   ├── DayRecapRow.tsx, MembersGrid.tsx, PersonTile.tsx, ParticipantAvatars.tsx
 │   │   └── InvitationCard.tsx, PendingInvitationsSection.tsx
 │   ├── questions/                 # OutingTypeStep, OutingQuestionsFields, Precise/OneDay/HolidaysQuestions
 │   ├── activities/                # ActivityVotesContent (pool), ActivityVoteCard, ProposeActivityForm,

@@ -11,7 +11,7 @@ import { faceColor } from '../../utils/illustrationUtils';
 import { joinNames } from '../../utils/threadUtils';
 import { MatchedName } from './MatchedName';
 
-const FACE_SIZE = 32;
+const FACE_SIZE = 26;
 const MAX_FACES = 3;
 
 export interface GroupTileProps {
@@ -21,10 +21,10 @@ export interface GroupTileProps {
   query: string;
   onPress: () => void;
   /** Renaming or deleting, by a long press. */
-  onEdit: () => void;
+  onEdit?: () => void;
 }
 
-/** A group of friends to tick at once, by their faces and its name. */
+/** A group of friends to tick at once, by their faces and its name, as large as a friend. */
 export const GroupTile: React.FC<GroupTileProps> = ({
   group,
   selected,
@@ -34,56 +34,70 @@ export const GroupTile: React.FC<GroupTileProps> = ({
 }) => {
   const styles = useStyles();
   const { colors } = useTheme();
-  const { transform } = useHop(selected);
+  const hop = useHop(selected);
   const { name, members } = group;
   const shown = members.length > MAX_FACES ? members.slice(0, MAX_FACES - 1) : members;
   const hiddenCount = members.length - shown.length;
   const firstNames = members.map((member) => getFirstName(getUserDisplayName(member)));
   return (
-    <Animated.View style={[styles.item, { transform }]}>
-      <TouchableOpacity
-        style={[styles.tile, selected && styles.tileSelected]}
-        onPress={onPress}
-        onLongPress={onEdit}
-        activeOpacity={opacity.pressed}
-        accessibilityRole="checkbox"
-        accessibilityLabel={`${name} : ${joinNames(firstNames)}`}
-        accessibilityState={{ checked: selected }}
-        accessibilityActions={[{ name: 'edit', label: 'Modifier le groupe' }]}
-        onAccessibilityAction={({ nativeEvent }) => {
-          if (nativeEvent.actionName === 'edit') onEdit();
-        }}
-        testID={`friend-group-${group.id}`}
+    <TouchableOpacity
+      style={styles.tile}
+      onPress={onPress}
+      onLongPress={onEdit}
+      activeOpacity={opacity.pressed}
+      accessibilityRole="checkbox"
+      accessibilityLabel={`${name} : ${joinNames(firstNames)}`}
+      accessibilityState={{ checked: selected }}
+      accessibilityActions={onEdit && [{ name: 'edit', label: 'Modifier le groupe' }]}
+      onAccessibilityAction={({ nativeEvent }) => {
+        if (nativeEvent.actionName === 'edit') onEdit?.();
+      }}
+      testID={`friend-group-${group.id}`}
+    >
+      <Animated.View
+        style={[styles.card, selected && styles.cardSelected, { transform: hop.transform }]}
       >
-        <View style={styles.faces}>
-          {shown.map((member) => (
-            <View key={member.id} style={[styles.face, selected && styles.faceSelected]}>
-              <Avatar
-                name={getUserDisplayName(member)}
-                imageUrl={member.avatarUrl}
-                size={FACE_SIZE}
-                tint={faceColor(member.id)}
-              />
-            </View>
-          ))}
-          {hiddenCount > 0 ? (
-            <AppText weight="bold" style={[styles.more, selected && styles.moreSelected]}>
-              +{hiddenCount}
-            </AppText>
-          ) : null}
-        </View>
-        <MatchedName name={name} query={query} color={selected ? colors.onPrimary : undefined} />
+        {shown.map((member) => (
+          <View key={member.id} style={[styles.face, selected && styles.faceSelected]}>
+            <Avatar
+              name={getUserDisplayName(member)}
+              imageUrl={member.avatarUrl}
+              size={FACE_SIZE}
+              tint={faceColor(member.id)}
+            />
+          </View>
+        ))}
+        {hiddenCount > 0 ? (
+          <AppText weight="bold" style={[styles.more, selected && styles.moreSelected]}>
+            +{hiddenCount}
+          </AppText>
+        ) : null}
         {selected ? (
           <View style={styles.check}>
             <Ionicons name="checkmark" size={13} color={colors.primary} />
           </View>
         ) : null}
-      </TouchableOpacity>
-    </Animated.View>
+      </Animated.View>
+      <MatchedName name={name} query={query} />
+    </TouchableOpacity>
   );
 };
 
 const useStyles = makeStyles(({ colors }) => ({
+  card: {
+    alignItems: 'center',
+    alignSelf: 'stretch',
+    backgroundColor: colors.surface,
+    borderRadius: radii.xl,
+    flexDirection: 'row',
+    height: 72,
+    justifyContent: 'center',
+    marginHorizontal: 3,
+    paddingLeft: 9,
+  },
+  cardSelected: {
+    backgroundColor: colors.primary,
+  },
   check: {
     alignItems: 'center',
     backgroundColor: colors.onPrimary,
@@ -104,15 +118,6 @@ const useStyles = makeStyles(({ colors }) => ({
   faceSelected: {
     borderColor: colors.primary,
   },
-  faces: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    paddingLeft: 9,
-  },
-  item: {
-    padding: spacing.xs,
-    width: '33.33%',
-  },
   more: {
     fontSize: 13,
     marginLeft: 3,
@@ -122,16 +127,7 @@ const useStyles = makeStyles(({ colors }) => ({
   },
   tile: {
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radii.xl,
-    flex: 1,
     gap: spacing.xs,
-    justifyContent: 'center',
-    minHeight: 84,
-    paddingHorizontal: spacing.xs,
-    paddingVertical: spacing.sm,
-  },
-  tileSelected: {
-    backgroundColor: colors.primary,
+    width: '25%',
   },
 }));

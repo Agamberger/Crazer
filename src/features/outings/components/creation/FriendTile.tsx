@@ -38,7 +38,7 @@ export interface FriendTileProps {
   /** Wait before hopping, when several friends are chosen at once. */
   hopDelayMs: number;
   onPress: () => void;
-  faceRef: (view: React.ComponentRef<typeof View> | null) => void;
+  faceRef?: (view: React.ComponentRef<typeof View> | null) => void;
   /** Waves each time it changes, to greet whoever joins; `null` for who does not wave. */
   greeting: { count: number; delayMs: number } | null;
 }
