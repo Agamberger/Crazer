@@ -10,6 +10,7 @@ import { ParticipantAvatars } from '../scheduling/ParticipantAvatars';
 import { WhatPanel } from './WhatPanel';
 import { WhatSummaryView } from './WhatSummaryView';
 import { HubSectionRow } from './HubSectionRow';
+import { OutingHubDescription } from './OutingHubDescription';
 import { OutingHubTitle } from './OutingHubTitle';
 import { WhenPanel } from './WhenPanel';
 import { WhenSummaryView } from './WhenSummaryView';
@@ -74,6 +75,11 @@ export const OutingHub: React.FC<OutingHubProps> = ({ outingId, onClose, onOpenP
   return (
     <Screen scrollable avoidKeyboard header={header} testID="outing-hub">
       <OutingHubTitle title={outing.title} editable={hub.isOrganizer} onRename={hub.rename} />
+      <OutingHubDescription
+        description={outing.description}
+        editable={hub.isOrganizer}
+        onSave={hub.saveDescription}
+      />
       <View style={styles.sections}>
         <HubSectionRow
           emoji="📅"

@@ -146,11 +146,12 @@ beforeEach(() => {
 });
 
 describe('WhatPanel', () => {
-  it('montre le type, les questions, les activités, les détails et le programme', async () => {
-    const { findByTestId, findByText, getByTestId } = renderPanel();
+  it('montre le type, les questions, les activités, le statut et le programme', async () => {
+    const { findByTestId, findByText, getByTestId, queryByTestId } = renderPanel();
     expect(await findByTestId('what-type-label')).toHaveTextContent('☀️ Une journée');
     expect(await findByText('Bowling')).toBeTruthy();
-    expect(getByTestId('input-what-description').props.value).toBe('Rendez-vous au métro');
+    expect(getByTestId('what-status-draft')).toBeTruthy();
+    expect(queryByTestId('input-what-description')).toBeNull();
     expect(await findByText('Karting')).toBeTruthy();
   });
 
@@ -190,27 +191,25 @@ describe('WhatPanel', () => {
     expect(getByTestId('what-answers-feedback')).toHaveTextContent(/Impossible d’enregistrer/);
   });
 
-  it('l’organisateur enregistre la description et le statut', async () => {
-    outings.updateOuting.mockResolvedValue({ ...OUTING, description: 'Gare de Lyon' });
-    const { getByTestId } = renderPanel();
-    expect(getByTestId('btn-what-save-details')).toBeDisabled();
-    fireEvent.changeText(getByTestId('input-what-description'), ' Gare de Lyon ');
+  it('l’organisateur enregistre le statut (la description se modifie dans le hub)', async () => {
+    outings.updateOuting.mockResolvedValue({ ...OUTING, status: 'planned' });
+    const { getByTestId, queryByTestId } = renderPanel();
+    expect(queryByTestId('input-what-description')).toBeNull();
+    expect(getByTestId('btn-what-save-status')).toBeDisabled();
     fireEvent.press(getByTestId('what-status-planned'));
     await act(async () => {
-      fireEvent.press(getByTestId('btn-what-save-details'));
+      fireEvent.press(getByTestId('btn-what-save-status'));
     });
-    expect(outings.updateOuting).toHaveBeenCalledWith('o1', {
-      description: 'Gare de Lyon',
-      status: 'planned',
-    });
-    expect(getByTestId('what-details-feedback')).toHaveTextContent(/Les détails sont enregistrés/);
+    expect(outings.updateOuting).toHaveBeenCalledWith('o1', { status: 'planned' });
+    expect(getByTestId('what-status-feedback')).toHaveTextContent(/Le statut est enregistré/);
   });
 
-  it('un membre lit la description sans pouvoir la modifier', () => {
+  it('un membre lit le statut sans pouvoir le modifier', () => {
     mockUserId = 'bob';
     const { getByTestId, queryByTestId } = renderPanel();
-    expect(getByTestId('what-description')).toHaveTextContent('Rendez-vous au métro');
-    expect(queryByTestId('input-what-description')).toBeNull();
+    expect(getByTestId('what-status-badge')).toBeTruthy();
+    expect(queryByTestId('what-status-planned')).toBeNull();
+    expect(queryByTestId('btn-what-save-status')).toBeNull();
     expect(queryByTestId('btn-what-change-type')).toBeNull();
   });
 

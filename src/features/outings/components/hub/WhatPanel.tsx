@@ -9,7 +9,7 @@ import { useProgrammePlacement } from '../../hooks/useProgrammePlacement';
 import { ProgrammeDragProvider } from './what/ProgrammeDragContext';
 import { ProgrammeDragScrollView } from './what/ProgrammeDragParts';
 import { WhatActivitiesSection } from './what/WhatActivitiesSection';
-import { WhatDetailsSection } from './what/WhatDetailsSection';
+import { WhatStatusSection } from './what/WhatStatusSection';
 import { WhatQuestionsSection } from './what/WhatQuestionsSection';
 import { WhatStepsSection } from './what/WhatStepsSection';
 
@@ -23,8 +23,8 @@ export interface WhatPanelProps {
 }
 
 /**
- * « Quoi ? » panel of the hub: type and guided questions, description and status, activity
- * votes, steps of the outing.
+ * « Quoi ? » panel of the hub: type and guided questions, status, activity votes, steps of the
+ * outing (the description is written in the hub itself, under the name).
  */
 export const WhatPanel: React.FC<WhatPanelProps> = ({
   visible,
@@ -61,8 +61,8 @@ export const WhatPanel: React.FC<WhatPanelProps> = ({
           <SectionHeader title="Type et questions" />
           <WhatQuestionsSection outingId={outing.id} />
 
-          <SectionHeader title="Détails" />
-          <WhatDetailsSection outing={outing} isOrganizer={isOrganizer} />
+          <SectionHeader title="Statut" />
+          <WhatStatusSection outing={outing} isOrganizer={isOrganizer} />
 
           <SectionHeader title="Activités" />
           {placement.error ? (
