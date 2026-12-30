@@ -130,7 +130,7 @@ describe('OutingHub', () => {
   it('shows who comes, the days and the wishes on one ticket', async () => {
     const { getByTestId, findByTestId, getByText } = renderHub();
 
-    expect(await findByTestId('when-2026-11-14')).toHaveTextContent(/18h – 23h/);
+    expect(await findByTestId('vote-calendar')).toBeTruthy();
     expect(getByTestId('hub-title')).toHaveTextContent('Glouglou');
     expect(getByTestId('ticket-who')).toHaveTextContent(/1\/2/);
     fireEvent.press(getByTestId('ticket-wishes'));

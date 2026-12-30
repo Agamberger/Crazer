@@ -8,7 +8,7 @@ import { faceColor } from '../../utils/illustrationUtils';
 
 const FACE_SIZE = 26;
 const FACE_OVERLAP = 9;
-const MAX_FACES = 4;
+const DEFAULT_MAX_FACES = 4;
 
 const Face: React.FC<{ member: OutingMember }> = ({ member }) => {
   const styles = useStyles();
@@ -25,10 +25,16 @@ const Face: React.FC<{ member: OutingMember }> = ({ member }) => {
   );
 };
 
+export interface VoterFacesProps {
+  voters: ReadonlyArray<OutingMember>;
+  /** Circles shown at most, the number of the others included. */
+  max?: number;
+}
+
 /** Faces of the people who want something, side by side; the last ones are counted (« +3 »). */
-export const VoterFaces: React.FC<{ voters: ReadonlyArray<OutingMember> }> = ({ voters }) => {
+export const VoterFaces: React.FC<VoterFacesProps> = ({ voters, max = DEFAULT_MAX_FACES }) => {
   const styles = useStyles();
-  const shown = voters.length > MAX_FACES ? voters.slice(0, MAX_FACES - 1) : voters;
+  const shown = voters.length > max ? voters.slice(0, max - 1) : voters;
   const hidden = voters.length - shown.length;
   return (
     <View style={styles.faces}>

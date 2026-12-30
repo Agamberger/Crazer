@@ -1,16 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '@/shared/store/useToastStore';
 import { OutingRow } from '@/shared/types';
-import { TimeRange } from '@/shared/components';
 import { stepChoicesService } from '../services/stepChoicesService';
 import { useActivityVotesStore } from '../store/useActivityVotesStore';
-import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
 import { useOutingsStore } from '../store/useOutingsStore';
 import { useStepChoicesStore } from '../store/useStepChoicesStore';
 import { ActivityResult } from '../types/activities';
-import { DayKey, DaySlots, OutingMember, OutingScheduling } from '../types/scheduling';
+import { OutingMember, OutingScheduling } from '../types/scheduling';
 import { OutingPlace, ThreadStep } from '../types/thread';
-import { organizerSlotsOn, memberSlotsByDay, slotsToPayload } from '../utils/availabilityUtils';
 import { buildThreadSteps, NO_STEP_CHOICES } from '../utils/threadUtils';
 import { isSameWish } from '../utils/wishUtils';
 import { useActivityVotes } from './useActivityVotes';
@@ -25,12 +22,6 @@ export interface UseOutingThreadResult {
   members: OutingMember[];
   places: OutingPlace[];
   isSaving: boolean;
-  isSavingDays: boolean;
-  /** Days the user is available. */
-  myDays: DayKey[];
-  toggleDay: (day: DayKey) => Promise<void>;
-  /** « Je peux » on every proposed day, keeping the hours already given. */
-  takeAllDays: () => Promise<void>;
   toggleWish: (activityId: string) => Promise<void>;
   /** « Ça me tente » on every wish. */
   wantAllWishes: () => Promise<boolean>;
@@ -75,12 +66,9 @@ export const useOutingThread = (
   const data = useStepChoicesStore((state) => state.choicesByOutingId[outing.id]);
   const hasFailed = useStepChoicesStore((state) => state.failedByOutingId[outing.id] ?? false);
   const isSavingChoice = useStepChoicesStore((state) => state.isSaving);
-  const isSavingSlots = useOutingSchedulingStore((state) => state.isSubmitting);
   const choices = useStepChoicesStore.getState;
   const [isAdding, setIsAdding] = useState(false);
   const isAddingRef = useRef(false);
-  /** Hours of the days unticked on this page, given back when they are ticked again. */
-  const removedSlots = useRef<DaySlots>({});
   const pool = useActivityVotesStore((state) => state.activitiesByOutingId[outing.id]);
 
   // A wish or a step added elsewhere may bring a new place: loaded again with the pool.
@@ -102,36 +90,6 @@ export const useOutingThread = (
     () => buildThreadSteps(placement.steps, data ?? NO_STEP_CHOICES, members, userId),
     [placement.steps, data, members, userId],
   );
-
-  const mySlots = scheduling && userId ? memberSlotsByDay(scheduling.availabilities, userId) : {};
-
-  const slotsFor = (day: DayKey): TimeRange[] =>
-    mySlots[day] ??
-    removedSlots.current[day] ??
-    organizerSlotsOn(scheduling, outing.created_by, day);
-
-  const saveDays = async (days: ReadonlyArray<DayKey>) => {
-    const slots = Object.fromEntries(days.map((day) => [day, slotsFor(day)]));
-    await attempt(
-      () => useOutingSchedulingStore.getState().saveMySlots(outing, slotsToPayload(days, slots)),
-      'Impossible d’enregistrer ta dispo.',
-    );
-  };
-
-  const toggleDay = async (day: DayKey) => {
-    if (!scheduling || isSavingSlots) return;
-    const myDays = Object.keys(mySlots);
-    if (!mySlots[day]) {
-      await saveDays([...myDays, day]);
-      return;
-    }
-    removedSlots.current[day] = mySlots[day];
-    await saveDays(myDays.filter((key) => key !== day));
-  };
-
-  const takeAllDays = async () => {
-    if (scheduling && !isSavingSlots) await saveDays(scheduling.days);
-  };
 
   const wantAllWishes = async () => {
     if (!userId) return false;
@@ -205,10 +163,6 @@ export const useOutingThread = (
     members,
     places: data?.places ?? NO_STEP_CHOICES.places,
     isSaving: isAdding || isSavingChoice || votes.isSaving,
-    isSavingDays: isSavingSlots,
-    myDays: Object.keys(mySlots),
-    toggleDay,
-    takeAllDays,
     wantAllWishes: () => once(wantAllWishes),
     toggleWish: (activityId) => votes.toggleVote(activityId, 'accepted'),
     hasFailed,

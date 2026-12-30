@@ -90,7 +90,25 @@ const renderTicket = async () => {
   return page;
 };
 
+afterEach(() => jest.useRealTimers());
+
 beforeEach(() => {
+  jest.useFakeTimers({
+    now: new Date(2099, 0, 5, 12),
+    doNotFake: [
+      'nextTick',
+      'setImmediate',
+      'clearImmediate',
+      'queueMicrotask',
+      'setTimeout',
+      'clearTimeout',
+      'setInterval',
+      'clearInterval',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'performance',
+    ],
+  });
   jest.clearAllMocks();
   mockUserId = 'bob';
   useToastStore.getState().clear();
@@ -119,7 +137,7 @@ beforeEach(() => {
     member('lea', 'invited'),
     member('tom', 'declined'),
   ]);
-  scheduling.setMySlots.mockResolvedValue(undefined);
+  scheduling.voteSlots.mockResolvedValue(undefined);
   votes.subscribeToActivities.mockReturnValue(jest.fn());
   votes.fetchActivities.mockResolvedValue([wish('a1', 'Ciné'), wish('a2', 'Bar')]);
   votes.fetchVotes.mockResolvedValue([vote('a2', 'alice'), vote('a2', 'ines'), vote('a1', 'tom')]);
@@ -129,11 +147,61 @@ beforeEach(() => {
 });
 
 describe('GroupTicket', () => {
-  it('fills the days with the people who are free, the best one ahead', async () => {
-    const { getByTestId, getByLabelText } = await renderTicket();
-    expect(getByTestId(`when-${FRIDAY}`)).toHaveTextContent(/1 sur 4/);
-    expect(getByTestId(`when-${SATURDAY}`)).toHaveTextContent(/En tête : 2/);
-    expect(getByLabelText(/^Samedi 10 janvier.*En tête : 2 : Alice Dupont et Ines/i)).toBeTruthy();
+  it('counts the votes of each moment on the calendar, the best one ahead', async () => {
+    const { getByTestId, getByLabelText, getAllByTestId } = await renderTicket();
+    expect(getByTestId(`vote-day-${FRIDAY}`)).toHaveTextContent(/9.*1$/);
+    expect(getByTestId(`vote-day-${SATURDAY}`)).toHaveTextContent(/10.*2/);
+    expect(getByLabelText('Samedi 10 janvier, soir 2, en tête')).toBeTruthy();
+    expect(
+      getByLabelText(/^Samedi 10 janvier, soir\. 2 sur 4 : Alice Dupont et Ines/),
+    ).toBeTruthy();
+    expect(getAllByTestId('leader-badge')).toHaveLength(2);
+  });
+
+  it('a member proposes another day', async () => {
+    const { getByTestId } = await renderTicket();
+    fireEvent.press(getByTestId('vote-day-2099-01-14'));
+    const morning = getByTestId('vote-2099-01-14-morning');
+    expect(morning).toHaveTextContent(/\+ Proposer/);
+    await act(async () => fireEvent.press(morning));
+    expect(scheduling.voteSlots).toHaveBeenCalledWith('o1', [
+      { day: '2099-01-14', start: '09:00', end: '12:00' },
+    ]);
+  });
+
+  it('says that a vote could not be saved', async () => {
+    scheduling.voteSlots.mockRejectedValue(new Error('offline'));
+    const { getByTestId } = await renderTicket();
+    await act(async () => fireEvent.press(getByTestId(`vote-${SATURDAY}-evening`)));
+    expect(useToastStore.getState().queue[0].message).toMatch(/enregistrer ta dispo/);
+  });
+
+  it('tells when somebody else proposes a moment, not when I do', async () => {
+    let refresh: () => void = () => undefined;
+    scheduling.subscribeToOutingScheduling.mockImplementation((_id, onChange) => {
+      refresh = onChange;
+      return jest.fn();
+    });
+    await renderTicket();
+    expect(useToastStore.getState().queue).toHaveLength(0);
+
+    const known = [slot('alice', FRIDAY), slot('alice', SATURDAY), slot('ines', SATURDAY)];
+    const mine = { ...slot('bob', '2099-01-14') };
+    scheduling.fetchAvailabilities.mockResolvedValue([...known, mine]);
+    await act(async () => refresh());
+    expect(useToastStore.getState().queue).toHaveLength(0);
+
+    const proposal = { ...slot('ines', '2099-01-11'), start: '12:00', end: '18:00' };
+    scheduling.fetchAvailabilities.mockResolvedValue([...known, mine, proposal]);
+    await act(async () => refresh());
+    expect(useToastStore.getState().queue[0].message).toBe('Ines propose dimanche aprem');
+  });
+
+  it('nothing is proposed for a moment already over', async () => {
+    const { getByTestId } = await renderTicket();
+    fireEvent.press(getByTestId('vote-day-2099-01-05'));
+    expect(getByTestId('vote-2099-01-05-morning')).toBeDisabled();
+    expect(getByTestId('vote-2099-01-05-evening')).toBeEnabled();
   });
 
   it('counts the answers on each part of the ticket', async () => {
@@ -159,7 +227,7 @@ describe('GroupTicket', () => {
     expect(getByTestId('btn-group-action')).toHaveTextContent('Je peux tous les jours');
     scheduling.fetchAvailabilities.mockResolvedValue([slot('bob', FRIDAY), slot('bob', SATURDAY)]);
     await act(async () => fireEvent.press(getByTestId('btn-group-action')));
-    expect(scheduling.setMySlots).toHaveBeenCalledWith('o1', [
+    expect(scheduling.voteSlots).toHaveBeenCalledWith('o1', [
       { day: FRIDAY, start: '18:00', end: '23:00' },
       { day: SATURDAY, start: '18:00', end: '23:00' },
     ]);
@@ -209,7 +277,7 @@ describe('GroupTicket', () => {
     fireEvent.press(getByTestId('ticket-when'));
     expect(getByText('C’est calé !')).toBeTruthy();
     expect(getByTestId('group-date')).toHaveTextContent(/sam. 10 janv/i);
-    expect(queryByTestId(`when-${FRIDAY}`)).toBeNull();
+    expect(queryByTestId(`vote-day-${FRIDAY}`)).toBeNull();
   });
 
   it('a member finds neither renaming nor deletion in the menu', async () => {

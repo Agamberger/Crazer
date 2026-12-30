@@ -160,40 +160,62 @@ beforeEach(() => {
 });
 
 describe('Group ticket: when', () => {
-  it('« Je peux » adds the organizer’s slot of the day to mine', async () => {
+  beforeEach(() => {
+    jest.useFakeTimers({
+      now: new Date(2026, 10, 10, 12),
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'clearImmediate',
+        'queueMicrotask',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'performance',
+      ],
+    });
+    scheduling.voteSlots.mockResolvedValue(undefined);
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('a tap on a moment takes the hours of the organizer', async () => {
     mockUserId = 'bob';
     const { getByTestId } = await renderPage();
-    await act(async () => fireEvent.press(getByTestId('when-2026-11-14')));
-    expect(scheduling.setMySlots).toHaveBeenCalledWith('o1', [
+    fireEvent.press(getByTestId('vote-day-2026-11-14'));
+    await act(async () => fireEvent.press(getByTestId('vote-2026-11-14-evening')));
+    expect(scheduling.voteSlots).toHaveBeenCalledWith('o1', [
       { day: '2026-11-14', start: '18:00', end: '23:00' },
       { day: '2026-11-15', start: '12:00', end: '14:00' },
     ]);
   });
 
-  it('« Je peux » again withdraws the day only', async () => {
+  it('another tap takes that moment back only', async () => {
     mockUserId = 'bob';
     const { getByTestId } = await renderPage();
-    await act(async () => fireEvent.press(getByTestId('when-2026-11-15')));
-    expect(scheduling.setMySlots).toHaveBeenCalledWith('o1', []);
+    await act(async () => fireEvent.press(getByTestId('vote-2026-11-15-afternoon')));
+    expect(scheduling.voteSlots).toHaveBeenCalledWith('o1', []);
   });
 
-  it('« Je peux » off then on gives my own hours back', async () => {
+  it('off then on gives my own hours back', async () => {
     scheduling.fetchAvailabilities.mockResolvedValue([
-      { userId: 'alice', day: '2026-11-14', start: '09:00', end: '12:00' },
+      { userId: 'alice', day: '2026-11-14', start: '10:00', end: '11:30' },
     ]);
     const { getByTestId } = await renderPage();
     scheduling.fetchAvailabilities.mockResolvedValue([]);
-    await act(async () => fireEvent.press(getByTestId('when-2026-11-14')));
-    expect(scheduling.setMySlots).toHaveBeenLastCalledWith('o1', []);
-    await act(async () => fireEvent.press(getByTestId('when-2026-11-14')));
-    expect(scheduling.setMySlots).toHaveBeenLastCalledWith('o1', [
-      { day: '2026-11-14', start: '09:00', end: '12:00' },
+    await act(async () => fireEvent.press(getByTestId('vote-2026-11-14-morning')));
+    expect(scheduling.voteSlots).toHaveBeenLastCalledWith('o1', []);
+    await act(async () => fireEvent.press(getByTestId('vote-2026-11-14-morning')));
+    expect(scheduling.voteSlots).toHaveBeenLastCalledWith('o1', [
+      { day: '2026-11-14', start: '10:00', end: '11:30' },
     ]);
   });
 
   it('the organizer keeps the winner in one tap, even if someone has not answered', async () => {
     const { getByTestId, getByText } = await renderPage();
-    expect(getByTestId('btn-group-action')).toHaveTextContent(/On dit dimanche \?/);
+    expect(getByTestId('btn-group-action')).toHaveTextContent(/On dit dimanche aprem \?/);
     await act(async () => fireEvent.press(getByTestId('btn-group-action')));
     expect(updateOuting).toHaveBeenCalledWith('o1', {
       status: 'planned',
@@ -202,16 +224,18 @@ describe('Group ticket: when', () => {
     expect(getByText('On fait quoi ?')).toBeTruthy();
   });
 
-  it('the organizer keeps another day, without changing their own vote', async () => {
+  it('the organizer keeps another moment, without changing their own vote', async () => {
     const { getByTestId } = await renderPage();
     fireEvent.press(getByTestId('btn-group-pick'));
-    expect(getByTestId('when-2026-11-15')).toBeChecked();
-    fireEvent.press(getByTestId('when-2026-11-14'));
-    expect(scheduling.setMySlots).not.toHaveBeenCalled();
-    expect(getByTestId('when-2026-11-14')).toBeChecked();
+    expect(getByTestId('vote-2026-11-15-afternoon')).toBeChecked();
+    fireEvent.press(getByTestId('vote-day-2026-11-14'));
+    expect(getByTestId('vote-2026-11-14-morning')).toBeDisabled();
+    fireEvent.press(getByTestId('vote-2026-11-14-evening'));
+    expect(scheduling.voteSlots).not.toHaveBeenCalled();
+    expect(getByTestId('vote-2026-11-14-evening')).toBeChecked();
     expect(getByTestId('btn-group-action')).toBeDisabled();
     expect(updateOuting).not.toHaveBeenCalled();
-    expect(getByTestId('btn-group-keep')).toHaveTextContent('Garder samedi');
+    expect(getByTestId('btn-group-keep')).toHaveTextContent('Garder samedi soir');
     await act(async () => fireEvent.press(getByTestId('btn-group-keep')));
     expect(updateOuting).toHaveBeenCalledWith(
       'o1',
@@ -224,7 +248,7 @@ describe('Group ticket: when', () => {
     updateOuting.mockResolvedValue(null);
     const { getByTestId } = await renderPage();
     await act(async () => fireEvent.press(getByTestId('btn-group-action')));
-    expect(getByTestId('when-2026-11-15')).toBeTruthy();
+    expect(getByTestId('vote-day-2026-11-15')).toBeTruthy();
     expect(useToastStore.getState().queue[0].message).toMatch(/Impossible de planifier/);
   });
 });

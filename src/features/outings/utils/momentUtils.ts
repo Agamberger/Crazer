@@ -2,22 +2,52 @@ import { TimeRange } from '@/shared/components';
 import { DayMoment, OutingWish } from '../types/creation';
 import { DayKey } from '../types/scheduling';
 import { dayKeyToDate, DEFAULT_TIME_RANGE, toDayKey } from './availabilityUtils';
-import { mergeSlots } from './slotUtils';
+import { intersectSlots, mergeSlots } from './slotUtils';
 import { minutesOfDate, toMinutes } from './timeUtils';
 
-/** Moments in the order of the day, with the slot each one stands for (no gap between them). */
-export const DAY_MOMENTS: ReadonlyArray<{ value: DayMoment; label: string; range: TimeRange }> = [
-  { value: 'morning', label: 'Matin', range: { start: '09:00', end: '12:00' } },
-  { value: 'afternoon', label: 'Aprem', range: { start: '12:00', end: '18:00' } },
-  { value: 'evening', label: 'Soir', range: DEFAULT_TIME_RANGE },
+interface MomentOfDay {
+  value: DayMoment;
+  label: string;
+  /** Slot it stands for when it is chosen (no gap between two moments). */
+  range: TimeRange;
+  /** All the hours that belong to it, however early or late: the three cover the whole day. */
+  span: TimeRange;
+}
+
+/** Moments in the order of the day. */
+export const DAY_MOMENTS: ReadonlyArray<MomentOfDay> = [
+  {
+    value: 'morning',
+    label: 'Matin',
+    range: { start: '09:00', end: '12:00' },
+    span: { start: '00:00', end: '12:00' },
+  },
+  {
+    value: 'afternoon',
+    label: 'Aprem',
+    range: { start: '12:00', end: '18:00' },
+    span: { start: '12:00', end: '18:00' },
+  },
+  {
+    value: 'evening',
+    label: 'Soir',
+    range: DEFAULT_TIME_RANGE,
+    span: { start: '18:00', end: '24:00' },
+  },
 ];
 
 export const MAX_OUTING_TITLE_LENGTH = 80;
 const DEFAULT_OUTING_TITLE = 'Sortie entre amis';
 const WEEKEND_OUTING_TITLE = 'Week-end entre amis';
 
-const indexOfMoment = (moment: DayMoment): number =>
-  DAY_MOMENTS.findIndex(({ value }) => value === moment);
+const momentOfDay = (moment: DayMoment): MomentOfDay =>
+  DAY_MOMENTS[DAY_MOMENTS.findIndex(({ value }) => value === moment)];
+
+/** « soir », inside a sentence. */
+export const momentName = (moment: DayMoment): string => momentOfDay(moment).label.toLowerCase();
+
+/** Slot a moment stands for. */
+export const momentRange = (moment: DayMoment): TimeRange => momentOfDay(moment).range;
 
 /** Adds or removes a moment of a day; the others stay as they are. */
 export const toggleMoment = (moments: ReadonlyArray<DayMoment>, moment: DayMoment): DayMoment[] =>
@@ -29,7 +59,7 @@ export const toggleMoment = (moments: ReadonlyArray<DayMoment>, moment: DayMomen
 export const isMomentPast = (day: DayKey, moment: DayMoment, now: Date): boolean => {
   const today = toDayKey(now);
   if (day !== today) return day < today;
-  const { end } = DAY_MOMENTS[indexOfMoment(moment)].range;
+  const { end } = momentRange(moment);
   return minutesOfDate(now) >= toMinutes(end);
 };
 
@@ -61,12 +91,21 @@ export const freeMomentRange = (slots: ReadonlyArray<TimeRange>): TimeRange | nu
     slots.every(({ start, end }) => end <= range.start || start >= range.end),
   )?.range ?? null;
 
-/** Moments a slot goes through; a slot outside of all of them takes the closest one. */
-export const momentsOfRange = ({ start, end }: TimeRange): DayMoment[] => {
-  const crossed = DAY_MOMENTS.filter(({ range }) => range.start < end && range.end > start);
-  if (crossed.length > 0) return crossed.map(({ value }) => value);
-  return [start < DAY_MOMENTS[0].range.start ? 'morning' : 'evening'];
-};
+/** Moments a slot goes through. */
+export const momentsOfRange = ({ start, end }: TimeRange): DayMoment[] =>
+  DAY_MOMENTS.filter(({ span }) => span.start < end && span.end > start).map(({ value }) => value);
+
+/** Part of the slots that belongs to a moment. */
+export const clipToMoment = (slots: ReadonlyArray<TimeRange>, moment: DayMoment): TimeRange[] =>
+  intersectSlots([slots, [momentOfDay(moment).span]]);
+
+/** The slots without the hours that belong to a moment. */
+export const withoutMoment = (slots: ReadonlyArray<TimeRange>, moment: DayMoment): TimeRange[] =>
+  mergeSlots(
+    DAY_MOMENTS.filter(({ value }) => value !== moment).flatMap(({ value }) =>
+      clipToMoment(slots, value),
+    ),
+  );
 
 /** Moments several slots go through, in the order of the day. */
 export const momentsOfSlots = (slots: ReadonlyArray<TimeRange>): DayMoment[] => {

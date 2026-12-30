@@ -1,4 +1,19 @@
-import { DayKey } from './scheduling';
+import { TimeRange } from '@/shared/components';
+import { DayMoment } from './creation';
+import { DayKey, OutingMember } from './scheduling';
+
+/** A moment of a day. */
+export interface MomentChoice {
+  day: DayKey;
+  moment: DayMoment;
+}
+
+/** A moment somebody can. */
+export interface MomentVote extends MomentChoice {
+  voters: OutingMember[];
+  /** Hours all of them can within the moment, else the whole moment. */
+  slot: TimeRange;
+}
 
 /** Parts of the ticket while the group prepares the outing. */
 export type GroupTab = 'who' | 'when' | 'wishes';
@@ -9,7 +24,7 @@ export type GroupAction =
   | { kind: 'takeAllDays' }
   | { kind: 'wantAllWishes' }
   | { kind: 'proposeDays' }
-  | { kind: 'decideDay'; day: DayKey; moment?: string }
+  | { kind: 'decideDay'; choice: MomentChoice }
   | { kind: 'addWish' }
   | { kind: 'pickWishes' }
   | { kind: 'decideWishes'; titles: ReadonlyArray<string> }

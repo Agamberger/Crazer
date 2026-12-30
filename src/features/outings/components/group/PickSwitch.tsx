@@ -1,54 +1,85 @@
 import React from 'react';
 import { Button } from '@/shared/components';
 
-export interface PickSwitchProps {
-  isPicking: boolean;
-  /** Label that leads to the choice. */
+export interface KeepButtonProps {
+  /** Names what is about to be kept, or says to choose something. */
   title: string;
-  /** Names what is about to be kept, or says to tick something. */
-  keepTitle: string;
-  /** Something is ticked. */
+  /** Something is chosen. */
   canKeep: boolean;
   disabled?: boolean;
   isSaving?: boolean;
-  onStart: () => void;
-  onKeep: () => void;
-  onStop: () => void;
+  onPress: () => void;
 }
 
-/**
- * Lets the organizer choose for everybody. While they do, what is ticked above is confirmed here,
- * next to the choices; the votes are still one tap away.
- */
-export const PickSwitch: React.FC<PickSwitchProps> = ({
-  isPicking,
+/** Confirms, next to the choices, what the organizer keeps for everybody. */
+export const KeepButton: React.FC<KeepButtonProps> = ({
   title,
-  keepTitle,
   canKeep,
   disabled = false,
   isSaving = false,
+  onPress,
+}) => (
+  <Button
+    title={title}
+    fullWidth
+    loading={isSaving}
+    disabled={disabled || !canKeep}
+    onPress={onPress}
+    testID="btn-group-keep"
+  />
+);
+
+export interface PickToggleProps {
+  isPicking: boolean;
+  /** Label that leads to the choice. */
+  title: string;
+  isSaving?: boolean;
+  onStart: () => void;
+  onStop: () => void;
+}
+
+/** Goes from the votes to the choice of the organizer, and back. */
+export const PickToggle: React.FC<PickToggleProps> = ({
+  isPicking,
+  title,
+  isSaving = false,
   onStart,
-  onKeep,
   onStop,
 }) => (
+  <Button
+    title={isPicking ? 'Revenir aux votes' : title}
+    variant="outline"
+    fullWidth
+    disabled={isSaving}
+    onPress={isPicking ? onStop : onStart}
+    testID="btn-group-pick"
+  />
+);
+
+export interface PickSwitchProps
+  extends PickToggleProps, Pick<KeepButtonProps, 'canKeep' | 'disabled'> {
+  keepTitle: string;
+  onKeep: () => void;
+}
+
+/** Under a list: what is ticked above is confirmed here, the votes are still one tap away. */
+export const PickSwitch: React.FC<PickSwitchProps> = ({
+  keepTitle,
+  canKeep,
+  disabled,
+  onKeep,
+  ...toggle
+}) => (
   <>
-    {isPicking ? (
-      <Button
+    {toggle.isPicking ? (
+      <KeepButton
         title={keepTitle}
-        fullWidth
-        loading={isSaving}
-        disabled={disabled || !canKeep}
+        canKeep={canKeep}
+        disabled={disabled}
+        isSaving={toggle.isSaving}
         onPress={onKeep}
-        testID="btn-group-keep"
       />
     ) : null}
-    <Button
-      title={isPicking ? 'Revenir aux votes' : title}
-      variant="outline"
-      fullWidth
-      disabled={isSaving}
-      onPress={isPicking ? onStop : onStart}
-      testID="btn-group-pick"
-    />
+    <PickToggle {...toggle} />
   </>
 );

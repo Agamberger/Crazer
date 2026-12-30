@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { IconButton, Screen } from '@/shared/components';
+import { useScrollReveal } from '@/shared/hooks';
 import { ILLUSTRATION_COLORS, radii, spacing } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
 import { useGroupTicket } from '../../hooks/useGroupTicket';
+import { useNow } from '../../hooks/useNow';
 import { UseOutingHubResult } from '../../hooks/useOutingHub';
 import { GroupTab } from '../../types/groupTicket';
 import { HubSection } from '../../types/hub';
@@ -44,10 +46,13 @@ export const GroupTicket: React.FC<GroupTicketProps> = ({
   onOpenSection,
 }) => {
   const { isOrganizer, recaps } = hub;
-  const { thread, decision, tab, openTab, stub, addWish } = useGroupTicket({
+  const now = useNow(true);
+  const scroll = useScrollReveal();
+  const { thread, moments, decision, tab, openTab, stub, addWish } = useGroupTicket({
     outing,
     hub,
     userId,
+    now,
     onProposeDays: () => onOpenSection('when'),
   });
   const { members, wishes } = thread;
@@ -90,41 +95,45 @@ export const GroupTicket: React.FC<GroupTicketProps> = ({
         />
       }
       footerVariant="floating"
+      scrollRef={scroll.scrollRef}
+      scrollEvents={scroll.scrollEvents}
       contentStyle={styles.content}
     >
-      {tab === 'who' ? (
-        <GroupPeople
-          members={members}
-          userId={userId}
-          isOrganizer={isOrganizer}
-          onOpenDetails={() => onOpenSection('who')}
-        />
-      ) : null}
-      {tab === 'when' ? (
-        <GroupDays
-          startDate={outing.start_date}
-          recaps={recaps}
-          members={members}
-          userId={userId}
-          isOrganizer={isOrganizer}
-          disabled={thread.isSavingDays || decision.isSaving}
-          decision={decision}
-          onToggleDay={(day) => void thread.toggleDay(day)}
-          onOpenDetails={() => onOpenSection('when')}
-        />
-      ) : null}
-      {tab === 'wishes' ? (
-        <GroupWishes
-          wishes={wishes}
-          members={members}
-          places={thread.places}
-          isOrganizer={isOrganizer}
-          disabled={thread.isSaving || decision.isSaving}
-          decision={decision}
-          onToggle={(id) => void thread.toggleWish(id)}
-          onAdd={addWish.open}
-        />
-      ) : null}
+      <View ref={scroll.contentRef}>
+        {tab === 'who' ? (
+          <GroupPeople
+            members={members}
+            userId={userId}
+            isOrganizer={isOrganizer}
+            onOpenDetails={() => onOpenSection('who')}
+          />
+        ) : null}
+        {tab === 'when' ? (
+          <GroupDays
+            startDate={outing.start_date}
+            moments={moments}
+            members={members}
+            userId={userId}
+            isOrganizer={isOrganizer}
+            now={now}
+            decision={decision}
+            onOpenDetails={() => onOpenSection('when')}
+            onPanelShown={scroll.reveal}
+          />
+        ) : null}
+        {tab === 'wishes' ? (
+          <GroupWishes
+            wishes={wishes}
+            members={members}
+            places={thread.places}
+            isOrganizer={isOrganizer}
+            disabled={thread.isSaving || decision.isSaving}
+            decision={decision}
+            onToggle={(id) => void thread.toggleWish(id)}
+            onAdd={addWish.open}
+          />
+        ) : null}
+      </View>
       {addWish.isOpen ? (
         <IdeaSheet
           title="Une envie ?"

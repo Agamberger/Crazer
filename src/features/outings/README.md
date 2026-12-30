@@ -77,10 +77,14 @@ Someone invited to an outing without a programme yet gets the ticket the organiz
 Until the outing has a programme, whoever comes (the organizer included) sees one ticket (`GroupTicket`) whose parts show the answers, and lead to them:
 
 - **« Avec »** (`GroupPeople`): everybody invited with their answer. « Inviter des amis » (organizer) or « Changer ma réponse » opens « Qui ? ».
-- **« Quand »** (`GroupDays`) and **« Envies »** (`GroupWishes`): one full-width line per choice (`VoteRow`, compact enough for a phone), which fills from left to right with the share of the group that wants it, next to their faces. A tap adds or removes one's own. « En tête » needs at least two people, and not everything level (`leadingIds`). Whoever declined is not counted any more. The wishes stay in the order they were proposed, so that they do not move while the group votes.
+- **« Quand »** (`GroupDays`, `VoteCalendar`, `useMomentVotes`): the calendar of the creation (`WeekCalendar`, `DayPanel`), with the number of people who can under each day, per moment (`momentVotes`, read from everybody's slots). A ring marks mine, a flame the only moment in the lead (`leadingVote`: at least two people). A day opens on its three moments, with the faces of who can or « + Proposer ».
+  - Any attendee votes and **proposes any day to come** until the date is chosen (`vote_outing_slots`). A vote takes the hours of the organizer for that moment, else the whole moment; one's exact hours (« Mes horaires ») are kept, and given back when a vote is taken back then cast again. A day without any vote left is no longer proposed.
+  - The organizer keeps the winner from the stub (« On dit vendredi soir ? »), or another one with « Garder un autre moment ». The outing starts at the first hour all its voters can (`MomentVote.slot`), else at the start of the moment.
+  - While the page is open, « Malik propose dimanche aprem » tells what somebody else adds (`useProposalNews`).
+- **« Envies »** (`GroupWishes`): one full-width line per choice (`VoteRow`, compact enough for a phone), which fills from left to right with the share of the group that wants it, next to their faces. A tap adds or removes one's own. « En tête » needs at least two people, and not everything level (`leadingIds`). Whoever declined is not counted any more. The wishes stay in the order they were proposed, so that they do not move while the group votes.
 - **Fill** of a part: the share of the group that answered. Its colour is quieter until it is complete.
 - **Stub** (`groupAction`): the one thing to do next. A member says when they can, then what they like, then reads who decides. The organizer is offered the winner (« On dit samedi ? », then « On garde Resto et Bar ? »), without waiting for anybody.
-- **The organizer's choice** (`useGroupDecision`): the day with the most people and a common slot, the first one when level (`proposedDay`); the most wanted wishes (`proposedWishIds`), none when more than three are level. « Garder un autre jour » / « Garder autre chose » turns the same lines into the choice, the wishes being numbered in the order they will be done, and is confirmed right under them (`PickSwitch`: « Garder samedi ») while the stub waits; « Revenir aux votes » proposes the winner again.
+- **The organizer's choice** (`useGroupDecision`): the moment with the most people; when level, the first day, then its latest moment (`proposedVote`); the most wanted wishes (`proposedWishIds`), none when more than three are level. « Garder un autre moment » / « Garder autre chose » turns the same calendar or lines into the choice, the wishes being numbered in the order they will be done, and is confirmed right next to them (`KeepButton`: « Garder samedi soir », in the panel of the day) while the stub waits; « Revenir aux votes » proposes the winner again.
 - **« … »** (`GroupMenu`): renaming and deletion (organizer), details (« Quoi ? »).
 - A programme, or the day of the outing (`canStartOuting`), replaces the ticket with the thread.
 
@@ -236,11 +240,11 @@ src/features/outings/
 │   │                              # DayShortcuts, DayCell, DayMomentsPanel, MomentButton), FlightLayer, Sparks, WishesStep (WishTile), InvitationStep (InvitationTicket,
 │   │                              # InvitationBody, InvitationRow, InvitationNote, InvitationDetails)
 │   ├── sending/                   # SendingScene (SendingSeat, FlyingTicket, SendingCard, SendingCaption), TornTicket
-│   ├── group/                     # GroupTicket: GroupPeople, GroupDays and GroupWishes (VoteList, VoteRow, VoterFaces, PickSwitch), GroupMenu
+│   ├── group/                     # GroupTicket: GroupPeople, GroupDays (VoteCalendar, VoteDayCell, MomentVoteButton, LeaderBadge) and GroupWishes (VoteList, VoteRow, VoterFaces, PickSwitch), GroupMenu
 │   ├── CheckBadge.tsx             # Round check over something chosen
 │   ├── ticket/                    # Ticket (TicketPart, TicketPartMarks), TicketFrame (stub, DashedLine), TileGrid, TicketTokens (faces, days, wishes), SkyFill
 │   ├── scheduling/                # Invitations, days, availabilities
-│   │   ├── DayRecapRow.tsx, MembersGrid.tsx, PersonTile.tsx, ParticipantAvatars.tsx
+│   │   ├── DayRecapRow.tsx, WeekCalendar.tsx, DayPanel.tsx, DaySlotsField.tsx, MembersGrid.tsx, PersonTile.tsx, ParticipantAvatars.tsx
 │   │   └── InvitationCard.tsx, PendingInvitationsSection.tsx
 │   ├── questions/                 # OutingTypeStep, OutingQuestionsFields, Precise/OneDay/HolidaysQuestions
 │   ├── activities/                # ActivityVotesContent (pool), ActivityVoteCard, ProposeActivityForm,
@@ -249,14 +253,14 @@ src/features/outings/
 │   ├── OutingCard.tsx, PlannedOutingsTimeline.tsx, TimelineStep.tsx
 │   └── PlannedOutingEditForm.tsx, PlannedOutingFormActions.tsx, DurationField.tsx
 ├── hooks/                         # useOutingHub, useCreateOuting, useTicketFlights, useHop, useFriendSelection, useDayProposals, useWhenPanel, useDayChoice, useMyAnswer,
-│                                  # useAcceptedFriends, useInviteFriends, useOutingScheduling, useOutingThread, useOutingLive, useNow, usePlaceIdeas, useOutingQuestions,
+│                                  # useAcceptedFriends, useMomentVotes, useProposalNews, useInviteFriends, useOutingScheduling, useOutingThread, useOutingLive, useNow, usePlaceIdeas, useOutingQuestions,
 │                                  # useActivityVotes, useProgrammePlacement, useOutingPlanning, useOutingPlannedOutings, …
 ├── services/                      # outingService, outingSchedulingService, outingAnswersService,
 │                                  # activityVotesService, stepChoicesService, outingLiveService, outingPlanningService, stepBaseDate
 ├── store/                         # useOutingsStore, useOutingSchedulingStore, useOutingAnswersStore,
 │                                  # useActivityVotesStore, useStepChoicesStore, useOutingLiveStore, useOutingPlanningStore
 ├── types/                         # creation, flight, sending, hub, scheduling, questions, activities, planning, thread, live
-├── utils/                         # hubSummaryUtils, availabilityUtils, slotUtils, timeUtils, answersUtils, activityUtils, planningUtils, scheduleUtils,
+├── utils/                         # hubSummaryUtils, availabilityUtils, slotUtils, momentVoteUtils, timeUtils, answersUtils, activityUtils, planningUtils, scheduleUtils,
 │                                  # programmeUtils, dragUtils, momentUtils, wishUtils, proposalCalendarUtils,
 │                                  # illustrationUtils (icon and color of a moment, wish, person), creationDrawing, threadUtils, liveUtils
 ├── constants.ts, questionOptions.ts

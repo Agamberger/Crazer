@@ -1,4 +1,5 @@
 import { ActivityResult } from '../types/activities';
+import { MomentChoice } from '../types/groupTicket';
 import { DayRecap, OutingMember } from '../types/scheduling';
 import {
   answeredMembers,
@@ -6,11 +7,10 @@ import {
   groupActionLabel,
   GroupSituation,
   involvedMembers,
-  keepDayLabel,
+  keepMomentLabel,
   keepWishesLabel,
   keptMoment,
   leadingIds,
-  proposedDay,
   proposedWishIds,
   wishVoters,
 } from '../utils/groupTicketUtils';
@@ -37,15 +37,17 @@ const RECAP: DayRecap = {
   commonSlot: { start: '18:00', end: '23:00' },
 };
 
+const FRIDAY_EVENING: MomentChoice = { day: '2027-01-08', moment: 'evening' };
+
 const situation = (changes: Partial<GroupSituation>): GroupSituation => ({
   tab: 'when',
   isOrganizer: false,
   hasDate: false,
-  recaps: [RECAP],
+  hasDays: true,
   hasMyDay: false,
   wishCount: 2,
   hasMyWish: false,
-  day: RECAP.day,
+  choice: FRIDAY_EVENING,
   keptTitles: ['Bar'],
   isPicking: false,
   ...changes,
@@ -101,7 +103,7 @@ describe('groupAction of a member', () => {
     ['no day to give once it is chosen', { hasDate: true }, { kind: 'open', tab: 'wishes' }],
     ['all the wishes', { tab: 'wishes', hasMyDay: true }, { kind: 'wantAllWishes' }],
     ['then waits', { hasMyDay: true, hasMyWish: true }, { kind: 'wait' }],
-    ['nothing to choose from', { recaps: [], wishCount: 0 }, { kind: 'wait' }],
+    ['nothing to choose from', { hasDays: false, wishCount: 0 }, { kind: 'wait' }],
   ])('%s', (_name, changes, expected) => {
     expect(groupAction(situation(changes))).toEqual(expected);
   });
@@ -110,8 +112,8 @@ describe('groupAction of a member', () => {
 describe('groupAction of the organizer', () => {
   it.each<[string, Partial<GroupSituation>, ReturnType<typeof groupAction>]>([
     ['from the guests to the days', { tab: 'who' }, { kind: 'open', tab: 'when' }],
-    ['chooses the day', {}, { kind: 'decideDay', day: RECAP.day }],
-    ['no common slot to choose', { day: null }, { kind: 'proposeDays' }],
+    ['chooses the moment', {}, { kind: 'decideDay', choice: FRIDAY_EVENING }],
+    ['no vote to choose from', { choice: null }, { kind: 'proposeDays' }],
     ['the date is chosen', { hasDate: true }, { kind: 'open', tab: 'wishes' }],
     ['chooses the wishes', { tab: 'wishes' }, { kind: 'decideWishes', titles: ['Bar'] }],
     ['no winner among the wishes', { tab: 'wishes', keptTitles: [] }, { kind: 'pickWishes' }],
@@ -120,7 +122,7 @@ describe('groupAction of the organizer', () => {
       { tab: 'wishes', keptTitles: [], isPicking: true },
       { kind: 'waitForPick', tab: 'wishes' },
     ],
-    ['a day being picked', { isPicking: true }, { kind: 'waitForPick', tab: 'when' }],
+    ['a moment being picked', { isPicking: true }, { kind: 'waitForPick', tab: 'when' }],
     [
       'wishes being picked',
       { tab: 'wishes', isPicking: true },
@@ -146,51 +148,27 @@ describe('groupActionLabel', () => {
   });
 
   it('names what is kept on the button under the choices', () => {
-    expect(keepDayLabel('2027-01-08', ['2027-01-08'])).toBe('Garder vendredi');
-    expect(keepDayLabel(null, [])).toBe('Coche un jour');
+    expect(keepMomentLabel(FRIDAY_EVENING, ['2027-01-08'])).toBe('Garder vendredi soir');
+    expect(keepMomentLabel(null, [])).toBe('Choisis un moment');
     expect(keepWishesLabel(['Resto', 'Bar'])).toBe('Garder Resto et Bar');
     expect(keepWishesLabel([])).toBe('Coche une envie');
   });
 
-  it('names the moment too, when the group could also meet at another one', () => {
-    const recaps = [
-      { ...RECAP, commonSlots: [{ start: '09:00', end: '12:00' }, ...RECAP.commonSlots] },
-    ];
+  it('names the moment of a day when the group could also meet at another one', () => {
+    const commonSlots = [{ start: '09:00', end: '12:00' }, ...RECAP.commonSlots];
     expect(keptMoment([RECAP], RECAP.day)).toBeUndefined();
-    const action = groupAction(situation({ isOrganizer: true, recaps }));
-    expect(groupActionLabel(action, true, undefined, [RECAP.day])).toBe('On dit vendredi soir ?');
-    expect(keepDayLabel(RECAP.day, [RECAP.day], keptMoment(recaps, RECAP.day))).toBe(
-      'Garder vendredi soir',
-    );
+    expect(keptMoment([{ ...RECAP, commonSlots }], RECAP.day)).toBe('soir');
   });
 
   it('names the day, with its number when two of them share it', () => {
-    const action = { kind: 'decideDay', day: '2027-01-08' } as const;
+    const action = { kind: 'decideDay', choice: FRIDAY_EVENING } as const;
     const label = (days: string[]) => groupActionLabel(action, true, undefined, days);
-    expect(label(['2027-01-08', '2027-01-09'])).toBe('On dit vendredi ?');
-    expect(label(['2027-01-08', '2027-01-15'])).toBe('On dit ven. 8 ?');
+    expect(label(['2027-01-08', '2027-01-09'])).toBe('On dit vendredi soir ?');
+    expect(label(['2027-01-08', '2027-01-15'])).toBe('On dit ven. 8 soir ?');
   });
 });
 
 describe('what is proposed to the organizer', () => {
-  const day = (key: string, people: OutingMember[], hasSlot = true): DayRecap => ({
-    day: key,
-    availableMembers: people,
-    commonSlots: hasSlot ? [{ start: '18:00', end: '23:00' }] : [],
-    commonSlot: hasSlot ? { start: '18:00', end: '23:00' } : null,
-  });
-  const [alice, bob, ines, tom] = MEMBERS;
-
-  it('the day with the most people, the first one when level', () => {
-    expect(proposedDay([day('d2', [alice, bob]), day('d1', [alice, ines])])).toBe('d1');
-    expect(proposedDay([day('d1', [alice]), day('d2', [alice, bob])])).toBe('d2');
-  });
-
-  it('never a day without a common slot, nor one for people who said no', () => {
-    expect(proposedDay([day('d1', [alice, bob], false), day('d2', [alice])])).toBe('d2');
-    expect(proposedDay([day('d1', [tom])])).toBeNull();
-  });
-
   const wish = (id: string, acceptedUserIds: string[]): ActivityResult => ({
     activity: {
       id,

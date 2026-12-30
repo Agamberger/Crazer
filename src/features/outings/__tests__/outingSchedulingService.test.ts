@@ -113,6 +113,20 @@ describe('outingSchedulingService', () => {
     });
   });
 
+  it('voteSlots sends only the day and its hours, and reports a refusal', async () => {
+    const slots = [{ day: '2026-11-10', start: '19:00', end: '22:00' }];
+    mockRpc.mockResolvedValueOnce({ data: null, error: null });
+    await outingSchedulingService.voteSlots('outing-1', slots);
+    expect(mockRpc).toHaveBeenCalledWith('vote_outing_slots', {
+      p_outing_id: 'outing-1',
+      p_slots: slots,
+    });
+    mockRpc.mockResolvedValueOnce({ data: null, error: { message: 'already chosen' } });
+    await expect(outingSchedulingService.voteSlots('outing-1', slots)).rejects.toThrow(
+      'already chosen',
+    );
+  });
+
   it('setMySlots relaie les erreurs', async () => {
     mockRpc.mockResolvedValue({
       data: null,

@@ -2601,6 +2601,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      vote_outing_slots: {
+        Args: { p_outing_id: string; p_slots: Json }
+        Returns: undefined
+      }
       vote_place_hours: {
         Args: { p_is_correct: boolean; p_proposal_id: string }
         Returns: {

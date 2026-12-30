@@ -4,12 +4,15 @@ import { useOutingsStore } from '../store/useOutingsStore';
 import { DayRecap } from '../types/scheduling';
 import { buildStartDate } from '../utils/availabilityUtils';
 
+/** A day with the hours kept for the group. */
+export type DayToChoose = Pick<DayRecap, 'day' | 'commonSlot'>;
+
 export interface UseDayChoiceResult {
   isSaving: boolean;
   /** Day waiting for « continuer sans tout le monde ? », `null` otherwise. */
-  pendingChoice: DayRecap | null;
+  pendingChoice: DayToChoose | null;
   /** Chooses a day; asks for a confirmation first while some invitees have not answered. */
-  chooseDay: (recap: DayRecap) => void;
+  chooseDay: (choice: DayToChoose) => void;
   confirmPendingChoice: () => Promise<void>;
   cancelPendingChoice: () => void;
   /** Removes the chosen date: the outing becomes an undated `draft` again. */
@@ -33,14 +36,14 @@ export const useDayChoice = (
   onFailed?: () => void,
 ): UseDayChoiceResult => {
   const updateOuting = useOutingsStore((state) => state.updateOuting);
-  const [pendingChoice, setPendingChoice] = useState<DayRecap | null>(null);
+  const [pendingChoice, setPendingChoice] = useState<DayToChoose | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  const confirmDay = async (recap: DayRecap) => {
-    if (!recap.commonSlot) return;
+  const confirmDay = async ({ day, commonSlot }: DayToChoose) => {
+    if (!commonSlot) return;
     setIsSaving(true);
     const updated = await updateOuting(outingId, {
-      start_date: buildStartDate(recap.day, recap.commonSlot.start),
+      start_date: buildStartDate(day, commonSlot.start),
       status: 'planned',
     });
     setIsSaving(false);
@@ -64,9 +67,9 @@ export const useDayChoice = (
   return {
     isSaving,
     pendingChoice,
-    chooseDay: (recap) => {
-      if (pendingCount > 0) setPendingChoice(recap);
-      else void confirmDay(recap);
+    chooseDay: (choice) => {
+      if (pendingCount > 0) setPendingChoice(choice);
+      else void confirmDay(choice);
     },
     confirmPendingChoice: () => (pendingChoice ? confirmDay(pendingChoice) : Promise.resolve()),
     cancelPendingChoice: () => setPendingChoice(null),

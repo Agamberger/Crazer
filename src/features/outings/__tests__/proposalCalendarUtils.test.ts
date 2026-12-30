@@ -5,6 +5,7 @@ import {
   formatLongDay,
   formatWeeksTitle,
   isShortcutSelected,
+  weekOffsetOf,
 } from '../utils/proposalCalendarUtils';
 
 const TUESDAY = new Date(2027, 0, 5, 22);
@@ -79,5 +80,19 @@ describe('proposalCalendarUtils', () => {
     expect(
       isShortcutSelected(weekend, { '2027-01-09': ['evening'], '2027-01-10': ['afternoon'] }),
     ).toBe(false);
+  });
+});
+
+describe('weekOffsetOf', () => {
+  const today = new Date(2026, 11, 30, 18);
+
+  it.each([
+    ['this week', '2026-12-30', 0],
+    ['the last day of the first page', '2027-01-24', 0],
+    ['the first day of the second page', '2027-01-25', 4],
+    ['a day already over', '2026-11-01', 0],
+    ['further than the calendar goes', '2030-01-01', 48],
+  ])('shows %s', (_name, day, expected) => {
+    expect(weekOffsetOf(today, day)).toBe(expected);
   });
 });

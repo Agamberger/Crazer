@@ -107,6 +107,18 @@ export const outingSchedulingService = {
     if (error) throw new Error(error.message);
   },
 
+  /**
+   * Replaces all the slots of the current attendee, proposing to the group the days that were not.
+   * @throws Error when the caller does not attend the outing, a new day is past or the date is chosen.
+   */
+  voteSlots: async (outingId: string, slots: AvailabilitySlot[]): Promise<void> => {
+    const { error } = await supabase.rpc('vote_outing_slots', {
+      p_outing_id: outingId,
+      p_slots: slots.map(({ day, start, end }) => ({ day, start, end })),
+    });
+    if (error) throw new Error(error.message);
+  },
+
   fetchOutingDays: async (outingId: string): Promise<DayKey[]> => {
     const { data, error } = await supabase
       .from('outing_days')

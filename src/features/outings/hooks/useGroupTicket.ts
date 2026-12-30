@@ -5,18 +5,22 @@ import { GroupAction, GroupTab } from '../types/groupTicket';
 import { groupAction, groupActionLabel, titlesOf } from '../utils/groupTicketUtils';
 import { useGroupDecision, UseGroupDecisionResult } from './useGroupDecision';
 import { UseOutingHubResult } from './useOutingHub';
+import { useMomentVotes, UseMomentVotesResult } from './useMomentVotes';
+import { useProposalNews } from './useProposalNews';
 import { useOutingThread, UseOutingThreadResult } from './useOutingThread';
 
 export interface GroupTicketInput {
   outing: OutingRow;
   hub: UseOutingHubResult;
   userId: string;
+  now: Date;
   /** Opens the days, when there is none to keep. */
   onProposeDays: () => void;
 }
 
 export interface UseGroupTicketResult {
   thread: UseOutingThreadResult;
+  moments: UseMomentVotesResult;
   decision: UseGroupDecisionResult;
   tab: GroupTab;
   openTab: (tab: GroupTab) => void;
@@ -30,21 +34,25 @@ export const useGroupTicket = ({
   outing,
   hub,
   userId,
+  now,
   onProposeDays,
 }: GroupTicketInput): UseGroupTicketResult => {
   const { isOrganizer, recaps, scheduling } = hub;
   const thread = useOutingThread(outing, scheduling, userId);
-  const { members, wishes, myDays } = thread;
+  const { members, wishes } = thread;
+  const moments = useMomentVotes(outing, scheduling, userId, now);
+  const { votes } = moments;
+  useProposalNews(votes, userId);
   const [tab, setTab] = useState<GroupTab>(outing.start_date ? 'wishes' : 'when');
   const [isAddingWish, setIsAddingWish] = useState(false);
 
   const decision = useGroupDecision({
     outing,
-    recaps,
+    votes,
     wishes,
     members,
     addSteps: thread.addSteps,
-    onDayDecided: () => setTab('wishes'),
+    onMomentDecided: () => setTab('wishes'),
   });
   const keptTitles = titlesOf(wishes, decision.wishIds);
 
@@ -57,11 +65,11 @@ export const useGroupTicket = ({
     tab,
     isOrganizer,
     hasDate: outing.start_date !== null,
-    recaps,
-    hasMyDay: myDays.length > 0,
+    hasDays: recaps.length > 0,
+    hasMyDay: moments.hasVoted,
     wishCount: wishes.length,
     hasMyWish: wishes.some(({ myVote }) => myVote === 'accepted'),
-    day: decision.day,
+    choice: decision.choice,
     keptTitles,
     isPicking: decision.isPicking,
   });
@@ -71,13 +79,13 @@ export const useGroupTicket = ({
       case 'open':
         return openTab(next.tab);
       case 'takeAllDays':
-        return void thread.takeAllDays();
+        return void moments.takeAll();
       case 'wantAllWishes':
         return void thread.wantAllWishes();
       case 'proposeDays':
         return onProposeDays();
       case 'decideDay':
-        return decision.decideDay();
+        return decision.decideMoment();
       case 'addWish':
         return setIsAddingWish(true);
       case 'pickWishes':
@@ -93,6 +101,7 @@ export const useGroupTicket = ({
   const isDeciding = action.kind === 'decideDay' || action.kind === 'decideWishes';
   return {
     thread,
+    moments,
     decision,
     tab,
     openTab,
@@ -101,7 +110,7 @@ export const useGroupTicket = ({
         action,
         isOrganizer,
         members.find((member) => member.isOrganizer),
-        recaps.map(({ day }) => day),
+        votes.map(({ day }) => day),
       ),
       icon: isDeciding ? 'checkmark' : undefined,
       onPress: () => run(action),

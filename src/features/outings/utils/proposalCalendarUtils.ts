@@ -1,7 +1,8 @@
 import { DayMoment, DayShortcut } from '../types/creation';
+import { MomentChoice } from '../types/groupTicket';
 import { DayKey } from '../types/scheduling';
 import { dayKeyToDate, toDayKey } from './availabilityUtils';
-import { upcomingMoments } from './momentUtils';
+import { momentName, upcomingMoments } from './momentUtils';
 
 const DAYS_PER_WEEK = 7;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -34,6 +35,16 @@ export const buildWeeks = (today: Date, weekOffset: number): DayKey[][] => {
       toDayKey(addDays(monday, week * DAYS_PER_WEEK + day)),
     ),
   );
+};
+
+/** Weeks to skip, page by page, to show a day; none for a day already over. */
+export const weekOffsetOf = (today: Date, day: DayKey): number => {
+  const monday = addDays(today, -weekdayIndex(today)).getTime();
+  const weeks = Math.floor(
+    Math.round((dayKeyToDate(day).getTime() - monday) / MS_PER_DAY) / DAYS_PER_WEEK,
+  );
+  const offset = Math.floor(weeks / WEEKS_PER_PAGE) * WEEKS_PER_PAGE;
+  return Math.min(Math.max(offset, 0), MAX_WEEK_OFFSET);
 };
 
 /** « Janvier », or « Janvier et février » when the weeks cover two months. */
@@ -143,3 +154,13 @@ export const nameDay = (day: DayKey, proposed: ReadonlyArray<DayKey>): string =>
   );
   return isAmbiguous ? formatShortDay(day).toLowerCase() : weekdayOf(day);
 };
+
+/** « vendredi soir », or « ven. 8 soir » when several proposed days are the same weekday. */
+export const nameChoice = (
+  { day, moment }: MomentChoice,
+  proposedDays: ReadonlyArray<DayKey>,
+): string => `${nameDay(day, proposedDays)} ${momentName(moment)}`;
+
+/** « Vendredi 8 janvier, soir ». */
+export const spokenChoice = ({ day, moment }: MomentChoice): string =>
+  `${formatLongDay(day)}, ${momentName(moment)}`;

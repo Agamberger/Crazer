@@ -1,124 +1,108 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Button } from '@/shared/components';
-import { ILLUSTRATION_COLORS, spacing } from '@/shared/theme';
+import { spacing } from '@/shared/theme';
 import { UseGroupDecisionResult } from '../../hooks/useGroupDecision';
-import { DayKey, DayRecap, OutingMember } from '../../types/scheduling';
-import {
-  involvedMembers,
-  keepDayLabel,
-  keptMoment,
-  leadingIds,
-} from '../../utils/groupTicketUtils';
+import { UseMomentVotesResult } from '../../hooks/useMomentVotes';
+import { OutingMember } from '../../types/scheduling';
+import { involvedMembers, keepMomentLabel } from '../../utils/groupTicketUtils';
 import { formatOutingDate } from '../../utils/hubSummaryUtils';
-import { MOMENT_ILLUSTRATIONS } from '../../utils/illustrationUtils';
-import { momentsOfSlots } from '../../utils/momentUtils';
-import { formatLongDay } from '../../utils/proposalCalendarUtils';
-import { commonSlotsLabel } from '../../utils/slotUtils';
-import { PickSwitch } from './PickSwitch';
-import { VoteList } from './VoteList';
-import { VoteRowData } from './VoteRow';
+import { isSameChoice } from '../../utils/momentVoteUtils';
+import { DayPanelProps } from '../scheduling/DayPanel';
+import { KeepButton, PickToggle } from './PickSwitch';
+import { VoteCalendar } from './VoteCalendar';
 
 export interface GroupDaysProps {
   startDate: string | null;
-  recaps: ReadonlyArray<DayRecap>;
+  moments: UseMomentVotesResult;
   members: ReadonlyArray<OutingMember>;
   userId: string;
   isOrganizer: boolean;
-  disabled: boolean;
+  now: Date;
   decision: UseGroupDecisionResult;
-  onToggleDay: (day: DayKey) => void;
   /** Days and hours in detail. */
   onOpenDetails: () => void;
+  onPanelShown: DayPanelProps['onShown'];
 }
 
-/** « Quand » of the ticket: the days filled with the people who are free, or the chosen date. */
+const detailsTitle = (hasDate: boolean, isOrganizer: boolean): string => {
+  if (hasDate) return isOrganizer ? 'Changer de jour' : 'Voir les horaires';
+  return isOrganizer ? 'Jours et horaires' : 'Mes horaires';
+};
+
+/** « Quand » of the ticket: the calendar with the votes of the group, or the chosen date. */
 export const GroupDays: React.FC<GroupDaysProps> = ({
   startDate,
-  recaps,
+  moments,
   members,
   userId,
   isOrganizer,
-  disabled,
+  now,
   decision,
-  onToggleDay,
   onOpenDetails,
+  onPanelShown,
 }) => {
-  const { isPicking } = decision;
-  const canPick = isOrganizer && recaps.filter(({ commonSlot }) => commonSlot).length > 1;
-  const total = involvedMembers(members).length;
-  const involved = recaps.map((recap) => ({
-    recap,
-    voters: involvedMembers(recap.availableMembers),
-  }));
-  const leaders = leadingIds(
-    involved.map(({ recap, voters }) => ({ id: recap.day, count: voters.length })),
-  );
-
-  const rows = involved.map(({ recap, voters }): VoteRowData => {
-    const { day, commonSlot, commonSlots } = recap;
-    const detail = commonSlotsLabel(recap);
-    return {
-      id: day,
-      title: formatLongDay(day),
-      detail,
-      spokenTitle: [formatLongDay(day), detail].filter(Boolean).join(', '),
-      illustrations: commonSlot
-        ? momentsOfSlots(commonSlots).map((moment) => MOMENT_ILLUSTRATIONS[moment])
-        : [{ icon: 'calendar', color: ILLUSTRATION_COLORS.paper }],
-      voters,
-      total,
-      isLeading: leaders.includes(day),
-      isChecked: isPicking ? decision.day === day : voters.some((v) => v.userId === userId),
-      isUnavailable: isPicking && commonSlot === null,
-      onPress: () => (isPicking ? decision.pickDay(day) : onToggleDay(day)),
-      testID: `when-${day}`,
-    };
-  });
-
-  const detailsTitle = startDate
-    ? isOrganizer
-      ? 'Changer de jour'
-      : 'Voir les horaires'
-    : isOrganizer
-      ? 'Jours et horaires'
-      : 'Mes horaires';
-
+  const { isPicking, choice } = decision;
+  const { votes } = moments;
+  const canPick = isOrganizer && votes.length > 1;
   return (
     <View style={styles.container}>
       {startDate ? (
         <AppText variant="h2" testID="group-date">
           {formatOutingDate(startDate)}
         </AppText>
-      ) : rows.length > 0 ? (
+      ) : (
         <>
           {isPicking ? (
-            <AppText color="secondary">Coche le jour à garder pour tous.</AppText>
+            <AppText color="secondary">Touche le moment à garder pour tous.</AppText>
           ) : null}
-          <VoteList rows={rows} disabled={disabled} />
+          <VoteCalendar
+            votes={votes}
+            total={involvedMembers(members).length}
+            now={now}
+            isMarked={(vote) =>
+              isPicking
+                ? isSameChoice(vote, choice)
+                : vote.voters.some((voter) => voter.userId === userId)
+            }
+            keeping={
+              isPicking
+                ? {
+                    choice,
+                    button: (
+                      <KeepButton
+                        title={keepMomentLabel(
+                          choice,
+                          votes.map(({ day }) => day),
+                        )}
+                        canKeep={choice !== null}
+                        isSaving={decision.isSaving}
+                        onPress={decision.decideMoment}
+                      />
+                    ),
+                  }
+                : null
+            }
+            disabled={moments.isSaving || decision.isSaving}
+            onPressMoment={
+              isPicking ? decision.pickMoment : (tapped) => void moments.toggle(tapped)
+            }
+            onPanelShown={onPanelShown}
+          />
           {canPick || isPicking ? (
-            <PickSwitch
+            <PickToggle
               isPicking={isPicking}
-              title="Garder un autre jour"
-              keepTitle={keepDayLabel(
-                decision.day,
-                recaps.map(({ day }) => day),
-                keptMoment(recaps, decision.day),
-              )}
-              canKeep={decision.day !== null}
+              title="Garder un autre moment"
               isSaving={decision.isSaving}
-              onKeep={decision.decideDay}
               onStart={decision.startPicking}
-              onStop={decision.resetDay}
+              onStop={decision.resetMoment}
             />
           ) : null}
         </>
-      ) : (
-        <AppText color="secondary">Aucun jour proposé pour l’instant.</AppText>
       )}
       {isPicking ? null : (
         <Button
-          title={detailsTitle}
+          title={detailsTitle(startDate !== null, isOrganizer)}
           variant="ghost"
           onPress={onOpenDetails}
           testID="hub-row-when"

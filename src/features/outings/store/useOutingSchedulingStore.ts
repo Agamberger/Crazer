@@ -45,6 +45,11 @@ interface OutingSchedulingState {
     outing: Pick<OutingRow, 'id' | 'created_by'>,
     slots: AvailabilitySlot[],
   ) => Promise<void>;
+  /** Like `saveMySlots`, and proposes the days that were not yet. Throws on failure. */
+  voteSlots: (
+    outing: Pick<OutingRow, 'id' | 'created_by'>,
+    slots: AvailabilitySlot[],
+  ) => Promise<void>;
   /** Answers an invitation. Throws on failure. */
   respondToInvitation: (
     outingId: string,
@@ -178,6 +183,11 @@ export const useOutingSchedulingStore = create<OutingSchedulingState>((set, get)
   saveMySlots: (outing, slots) =>
     mutateScheduling(outing, 'Erreur lors de l’enregistrement des dispos', () =>
       outingSchedulingService.setMySlots(outing.id, slots),
+    ),
+
+  voteSlots: (outing, slots) =>
+    mutateScheduling(outing, 'Erreur lors de l’enregistrement des votes', () =>
+      outingSchedulingService.voteSlots(outing.id, slots),
     ),
 
   respondToInvitation: async (outingId, response, slots) => {

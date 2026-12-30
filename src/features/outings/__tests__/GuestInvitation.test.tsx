@@ -181,7 +181,7 @@ describe('GuestInvitation', () => {
     expect(getByTestId('guest-ticket')).toBeTruthy();
     await finishStamp();
     expect(queryByTestId('guest-ticket')).toBeNull();
-    expect(getByTestId(`when-${FRIDAY}`)).toBeTruthy();
+    expect(getByTestId('vote-calendar')).toBeTruthy();
     expect(getByTestId('btn-group-action')).toBeTruthy();
   });
 

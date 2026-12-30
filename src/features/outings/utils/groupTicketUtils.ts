@@ -1,9 +1,9 @@
 import { getFirstName } from '@/shared/utils/nameUtils';
 import { ActivityResult } from '../types/activities';
-import { GroupAction, GroupTab } from '../types/groupTicket';
+import { GroupAction, GroupTab, MomentChoice } from '../types/groupTicket';
 import { DayKey, DayRecap, OutingMember } from '../types/scheduling';
 import { formatMoments, momentsOfRange } from './momentUtils';
-import { nameDay } from './proposalCalendarUtils';
+import { nameChoice } from './proposalCalendarUtils';
 import { joinNames } from './threadUtils';
 
 const MAX_PROPOSED_WISHES = 3;
@@ -42,15 +42,6 @@ export const leadingIds = (votes: ReadonlyArray<{ id: string; count: number }>):
   const leaders = votes.filter(({ count }) => count === most);
   if (most < 2 || (leaders.length === votes.length && votes.length > 1)) return [];
   return leaders.map(({ id }) => id);
-};
-
-/** Day with the most people among those with a common slot, the first one when level. */
-export const proposedDay = (recaps: ReadonlyArray<DayRecap>): DayKey | null => {
-  const countOf = (recap: DayRecap) => involvedMembers(recap.availableMembers).length;
-  const [best] = recaps
-    .filter((recap) => recap.commonSlot !== null && countOf(recap) > 0)
-    .sort((a, b) => countOf(b) - countOf(a) || a.day.localeCompare(b.day));
-  return best?.day ?? null;
 };
 
 /**
@@ -105,43 +96,34 @@ export const keptMoment = (
     : undefined;
 };
 
-/** « samedi », « samedi soir » when the moment has to be told. */
-const nameDayAndMoment = (
-  day: DayKey,
+/** « Garder samedi soir », on the button under the calendar. */
+export const keepMomentLabel = (
+  choice: MomentChoice | null,
   proposedDays: ReadonlyArray<DayKey>,
-  moment: string | undefined,
-): string => [nameDay(day, proposedDays), moment].filter(Boolean).join(' ');
-
-/** « Garder samedi », on the button under the days. */
-export const keepDayLabel = (
-  day: DayKey | null,
-  proposedDays: ReadonlyArray<DayKey>,
-  moment?: string,
-): string => (day ? `Garder ${nameDayAndMoment(day, proposedDays, moment)}` : 'Coche un jour');
+): string => (choice ? `Garder ${nameChoice(choice, proposedDays)}` : 'Choisis un moment');
 
 export interface GroupSituation {
   tab: GroupTab;
   isOrganizer: boolean;
   hasDate: boolean;
-  recaps: ReadonlyArray<DayRecap>;
+  /** The group has at least one day to choose from. */
+  hasDays: boolean;
   hasMyDay: boolean;
   wishCount: number;
   hasMyWish: boolean;
   /** What the organizer is about to keep. */
-  day: DayKey | null;
+  choice: MomentChoice | null;
   keptTitles: ReadonlyArray<string>;
   isPicking: boolean;
 }
 
 const organizerAction = (situation: GroupSituation): GroupAction => {
-  const { tab, hasDate, recaps, day, wishCount, keptTitles, isPicking } = situation;
+  const { tab, hasDate, hasDays, choice, wishCount, keptTitles, isPicking } = situation;
   if (tab === 'who') return { kind: 'open', tab: hasDate ? 'wishes' : 'when' };
   if (tab === 'when') {
     if (hasDate) return { kind: 'open', tab: 'wishes' };
-    if (isPicking && recaps.length > 0) return { kind: 'waitForPick', tab };
-    return day
-      ? { kind: 'decideDay', day, moment: keptMoment(recaps, day) }
-      : { kind: 'proposeDays' };
+    if (isPicking && hasDays) return { kind: 'waitForPick', tab };
+    return choice ? { kind: 'decideDay', choice } : { kind: 'proposeDays' };
   }
   if (wishCount === 0) return { kind: 'addWish' };
   if (isPicking) return { kind: 'waitForPick', tab };
@@ -150,8 +132,8 @@ const organizerAction = (situation: GroupSituation): GroupAction => {
 };
 
 const memberAction = (situation: GroupSituation): GroupAction => {
-  const { tab, hasDate, recaps, hasMyDay, wishCount, hasMyWish } = situation;
-  if (!hasDate && recaps.length > 0 && !hasMyDay) {
+  const { tab, hasDate, hasDays, hasMyDay, wishCount, hasMyWish } = situation;
+  if (!hasDate && hasDays && !hasMyDay) {
     return tab === 'when' ? { kind: 'takeAllDays' } : { kind: 'open', tab: 'when' };
   }
   if (wishCount > 0 && !hasMyWish) {
@@ -183,7 +165,7 @@ export const groupActionLabel = (
     case 'proposeDays':
       return 'Proposer des jours';
     case 'decideDay':
-      return `On dit ${nameDayAndMoment(action.day, proposedDays, action.moment)} ?`;
+      return `On dit ${nameChoice(action.choice, proposedDays)} ?`;
     case 'addWish':
       return 'Ajouter une envie';
     case 'pickWishes':
@@ -191,7 +173,7 @@ export const groupActionLabel = (
     case 'decideWishes':
       return `On garde ${keptNames(action.titles)} ?`;
     case 'waitForPick':
-      return action.tab === 'when' ? 'Choix du jour en cours' : 'Choix des envies en cours';
+      return action.tab === 'when' ? 'Choix du moment en cours' : 'Choix des envies en cours';
     case 'wait':
       return organizer ? `C’est noté, ${getFirstName(organizer.displayName)} décide` : 'C’est noté';
   }
