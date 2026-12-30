@@ -141,8 +141,8 @@ The ticket lives the outing (`LiveTicket`, `useLiveTicket`, `isAtLiveStage`); no
 Opened from the « Quand ? » card. Saved with « Enregistrer »:
 
 - **Jours possibles**: the organizer picks them in a month calendar while no day is chosen (`set_outing_days` through `useOutingSchedulingStore.saveDays`); an added day is ticked in the organizer's own slots with the default 18:00–23:00. Others see the days as chips.
-- **Mes dispos** (`MySlotsEditor`): for each day, available or not, and the slot (`set_my_outing_slots` through `saveMySlots`). Organizer and members who said yes / « peut-être » only; a pending invitee is asked to answer the invitation first.
-- **Créneau commun par jour**: live recap (`computeDayRecaps`, `DayRecapRow`). Dates are never voted: the app intersects the slots of `accepted` / `maybe` members per day. The organizer taps « Choisir ce jour » (`useDayChoice`, with « Continuer sans tout le monde ? » while invitees have not answered): `start_date` = day + common slot start, status `planned`. « Changer de jour » clears the date (status back to `draft`) so that the days can be edited again — the database refuses any change of the days while a date is chosen, and the removal of a day whose activity is placed in the planning.
+- **Mes dispos** (`MySlotsEditor`): for each day, available or not, and one or several separate slots (`DaySlotsField`, `set_my_outing_slots` through `saveMySlots`; slots that touch or overlap are saved as one). Organizer and members who said yes / « peut-être » only; a pending invitee is asked to answer the invitation first.
+- **Créneaux communs par jour**: live recap (`computeDayRecaps`, `DayRecapRow`). Dates are never voted: the app intersects the slots of `accepted` / `maybe` members per day. The organizer taps « Choisir ce jour » (`useDayChoice`, with « Continuer sans tout le monde ? » while invitees have not answered): `start_date` = day + start of the common slot, the longest one when there are several (the button then names its moment, `keptMoment`), status `planned`. « Changer de jour » clears the date (status back to `draft`) so that the days can be edited again — the database refuses any change of the days while a date is chosen, and the removal of a day whose activity is placed in the planning.
 - Drafts follow the saved data until the user edits them (so data loaded after the panel opened is not mistaken for « no day »), and are reset each time the panel opens. A failed « Choisir ce jour » is reported in the panel.
 
 ### « Qui vient ? » (`WhoPanel`)
@@ -192,13 +192,13 @@ Data: `activityVotesService`, `useActivityVotesStore`, hook `useActivityVotes`; 
 
 ## 🕒 Planning of the day
 
-`OutingPlanning` (`useOutingPlanning`, `useOutingPlanningStore`, `outingPlanningService`, pure logic in `utils/planningUtils.ts`).
+`OutingPlanning` (`useOutingPlanning`, `useOutingPlanningStore`, `outingPlanningService`, pure logic in `utils/planningUtils.ts` for the view of a day, `utils/scheduleUtils.ts` for its changes).
 
 - The planning _is_ the outing's `planned_outings` of the selected day (the « Programme » steps). An activity of the pool becomes a step through `place_outing_activity` (« Placer » lists the pool activities not placed yet); manual steps appear too; cancelled and skipped steps are left out. « ✨ Proposer des horaires » packs the day's steps only, it never adds pool activities.
-- Suggested start: the earliest slot start at which more than half of the attendees of the day are available (`suggestStartTime`), 18:00 when nobody gave a slot.
+- Suggested start: the earliest slot start at which more than half of the attendees of the day are available (`suggestStartTime`), leaving out the slots over by the time chosen for the outing; 18:00 when nobody gave a slot.
 - Who comes to each step (`computeAttendance`): present, arrives late, leaves early or not available, with a warning per step.
 - The organizer orders (« ✨ Proposer des horaires », ↑ / ↓, « Durée », « Placer »); everything is saved in one transaction (`apply_outing_planning`).
-- Late arrival: each attendee sets « Mes horaires ce jour-là » (`set_my_outing_availability`).
+- Late arrival: each attendee sets « Mes horaires ce jour-là » (`DaySlotsField`, `set_my_outing_slots`).
 - Live through realtime on `planned_outings`, `outing_activities`, `outing_availabilities` and `outing_participants`.
 
 ## 📆 Outings without a date
@@ -237,7 +237,8 @@ src/features/outings/
 │   │                              # InvitationBody, InvitationRow, InvitationNote, InvitationDetails)
 │   ├── sending/                   # SendingScene (SendingSeat, FlyingTicket, SendingCard, SendingCaption), TornTicket
 │   ├── group/                     # GroupTicket: GroupPeople, GroupDays and GroupWishes (VoteList, VoteRow, VoterFaces, PickSwitch), GroupMenu
-│   ├── ticket/                    # Ticket (TicketPart), TicketFrame (stub, DashedLine), TileGrid, TicketTokens (faces, days, wishes), SkyFill
+│   ├── CheckBadge.tsx             # Round check over something chosen
+│   ├── ticket/                    # Ticket (TicketPart, TicketPartMarks), TicketFrame (stub, DashedLine), TileGrid, TicketTokens (faces, days, wishes), SkyFill
 │   ├── scheduling/                # Invitations, days, availabilities
 │   │   ├── DayRecapRow.tsx, MembersGrid.tsx, PersonTile.tsx, ParticipantAvatars.tsx
 │   │   └── InvitationCard.tsx, PendingInvitationsSection.tsx
@@ -245,17 +246,17 @@ src/features/outings/
 │   ├── activities/                # ActivityVotesContent (pool), ActivityVoteCard, ProposeActivityForm,
 │   │                              # ProposePlaceActivityModal (map)
 │   ├── planning/                  # OutingPlanning and its cards
-│   ├── OutingCard.tsx, PlannedOutingCard.tsx, PlannedOutingsTimeline.tsx, TimelineStep.tsx
+│   ├── OutingCard.tsx, PlannedOutingsTimeline.tsx, TimelineStep.tsx
 │   └── PlannedOutingEditForm.tsx, PlannedOutingFormActions.tsx, DurationField.tsx
 ├── hooks/                         # useOutingHub, useCreateOuting, useTicketFlights, useHop, useFriendSelection, useDayProposals, useWhenPanel, useDayChoice, useMyAnswer,
-│                                  # useInviteFriends, useOutingScheduling, useOutingThread, useOutingLive, useNow, usePlaceIdeas, useOutingQuestions,
+│                                  # useAcceptedFriends, useInviteFriends, useOutingScheduling, useOutingThread, useOutingLive, useNow, usePlaceIdeas, useOutingQuestions,
 │                                  # useActivityVotes, useProgrammePlacement, useOutingPlanning, useOutingPlannedOutings, …
 ├── services/                      # outingService, outingSchedulingService, outingAnswersService,
 │                                  # activityVotesService, stepChoicesService, outingLiveService, outingPlanningService, stepBaseDate
 ├── store/                         # useOutingsStore, useOutingSchedulingStore, useOutingAnswersStore,
 │                                  # useActivityVotesStore, useStepChoicesStore, useOutingLiveStore, useOutingPlanningStore
 ├── types/                         # creation, flight, sending, hub, scheduling, questions, activities, planning, thread, live
-├── utils/                         # hubSummaryUtils, availabilityUtils, answersUtils, activityUtils, planningUtils,
+├── utils/                         # hubSummaryUtils, availabilityUtils, slotUtils, timeUtils, answersUtils, activityUtils, planningUtils, scheduleUtils,
 │                                  # programmeUtils, dragUtils, momentUtils, wishUtils, proposalCalendarUtils,
 │                                  # illustrationUtils (icon and color of a moment, wish, person), creationDrawing, threadUtils, liveUtils
 ├── constants.ts, questionOptions.ts

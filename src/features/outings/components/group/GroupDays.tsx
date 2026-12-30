@@ -1,14 +1,20 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AppText, Button, formatTimeLabel } from '@/shared/components';
+import { AppText, Button } from '@/shared/components';
 import { ILLUSTRATION_COLORS, spacing } from '@/shared/theme';
 import { UseGroupDecisionResult } from '../../hooks/useGroupDecision';
 import { DayKey, DayRecap, OutingMember } from '../../types/scheduling';
-import { involvedMembers, keepDayLabel, leadingIds } from '../../utils/groupTicketUtils';
+import {
+  involvedMembers,
+  keepDayLabel,
+  keptMoment,
+  leadingIds,
+} from '../../utils/groupTicketUtils';
 import { formatOutingDate } from '../../utils/hubSummaryUtils';
 import { MOMENT_ILLUSTRATIONS } from '../../utils/illustrationUtils';
-import { momentsOfRange } from '../../utils/momentUtils';
+import { momentsOfSlots } from '../../utils/momentUtils';
 import { formatLongDay } from '../../utils/proposalCalendarUtils';
+import { commonSlotsLabel } from '../../utils/slotUtils';
 import { PickSwitch } from './PickSwitch';
 import { VoteList } from './VoteList';
 import { VoteRowData } from './VoteRow';
@@ -25,13 +31,6 @@ export interface GroupDaysProps {
   /** Days and hours in detail. */
   onOpenDetails: () => void;
 }
-
-const slotLabel = ({ commonSlot, availableMembers }: DayRecap): string | undefined => {
-  if (commonSlot) {
-    return `${formatTimeLabel(commonSlot.start)} – ${formatTimeLabel(commonSlot.end)}`;
-  }
-  return availableMembers.length > 0 ? 'Pas de créneau commun' : undefined;
-};
 
 /** « Quand » of the ticket: the days filled with the people who are free, or the chosen date. */
 export const GroupDays: React.FC<GroupDaysProps> = ({
@@ -57,15 +56,15 @@ export const GroupDays: React.FC<GroupDaysProps> = ({
   );
 
   const rows = involved.map(({ recap, voters }): VoteRowData => {
-    const { day, commonSlot } = recap;
-    const detail = slotLabel(recap);
+    const { day, commonSlot, commonSlots } = recap;
+    const detail = commonSlotsLabel(recap);
     return {
       id: day,
       title: formatLongDay(day),
       detail,
       spokenTitle: [formatLongDay(day), detail].filter(Boolean).join(', '),
       illustrations: commonSlot
-        ? momentsOfRange(commonSlot).map((moment) => MOMENT_ILLUSTRATIONS[moment])
+        ? momentsOfSlots(commonSlots).map((moment) => MOMENT_ILLUSTRATIONS[moment])
         : [{ icon: 'calendar', color: ILLUSTRATION_COLORS.paper }],
       voters,
       total,
@@ -104,6 +103,7 @@ export const GroupDays: React.FC<GroupDaysProps> = ({
               keepTitle={keepDayLabel(
                 decision.day,
                 recaps.map(({ day }) => day),
+                keptMoment(recaps, decision.day),
               )}
               canKeep={decision.day !== null}
               isSaving={decision.isSaving}

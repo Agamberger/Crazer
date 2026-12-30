@@ -1,9 +1,10 @@
 import React from 'react';
-import { AppText, formatTimeLabel } from '@/shared/components';
+import { AppText } from '@/shared/components';
 import { OutingRow } from '@/shared/types';
 import { DayRecap } from '../../types/scheduling';
 import { formatDayLabel } from '../../utils/availabilityUtils';
 import { formatOutingDate } from '../../utils/hubSummaryUtils';
+import { commonSlotsLabel } from '../../utils/slotUtils';
 import { ChoiceRow } from './ChoiceRow';
 import { ThreadCard } from './ThreadCard';
 
@@ -11,13 +12,6 @@ export interface WhenCardProps {
   outing: OutingRow;
   recaps: DayRecap[];
 }
-
-const slotOf = ({ commonSlot, availableMembers }: DayRecap): string | undefined => {
-  if (commonSlot) {
-    return `${formatTimeLabel(commonSlot.start)} – ${formatTimeLabel(commonSlot.end)}`;
-  }
-  return availableMembers.length > 0 ? 'Pas de créneau commun' : undefined;
-};
 
 /** First card of the thread: the date, or the days the group is choosing from. */
 export const WhenCard: React.FC<WhenCardProps> = ({ outing, recaps }) => {
@@ -48,7 +42,7 @@ export const WhenCard: React.FC<WhenCardProps> = ({ outing, recaps }) => {
         <ChoiceRow
           key={recap.day}
           title={formatDayLabel(recap.day)}
-          detail={slotOf(recap)}
+          detail={commonSlotsLabel(recap)}
           members={recap.availableMembers}
           emptyLabel="Personne pour l’instant"
           testID={`when-${recap.day}`}

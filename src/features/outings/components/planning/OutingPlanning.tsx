@@ -156,9 +156,9 @@ export const OutingPlanning: React.FC<OutingPlanningProps> = ({ outingId, onClos
 
           {plan.canSetMyAvailability ? (
             <MyAvailabilityCard
-              slot={plan.mySlot}
+              slots={plan.mySlots}
               isSaving={plan.isSaving}
-              onSave={(range) => void plan.saveMyAvailability(range)}
+              onSave={(slots) => void plan.saveMyAvailability(slots)}
             />
           ) : null}
         </>

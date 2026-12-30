@@ -6,19 +6,22 @@ import { toast } from '@/shared/store/useToastStore';
 import { OutingRow, PlannedOutingRow } from '@/shared/types';
 import { outingPlanningService } from '../services/outingPlanningService';
 import { useOutingPlanningStore } from '../store/useOutingPlanningStore';
+import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
 import { DayPlanning, MoveDirection, PlanningChanges } from '../types/planning';
 import { DayKey, OutingMember } from '../types/scheduling';
-import { attendingMembers } from '../utils/availabilityUtils';
+import { attendingMembers, memberSlotsByDay, slotsToPayload } from '../utils/availabilityUtils';
 import {
-  appendActivity,
   buildDayPlanning,
-  changeStepDuration,
   defaultPlanningDay,
   DEFAULT_TRAVEL_MIN,
-  moveStep,
   planningDays,
-  suggestPlanning,
 } from '../utils/planningUtils';
+import {
+  appendActivity,
+  changeStepDuration,
+  moveStep,
+  suggestPlanning,
+} from '../utils/scheduleUtils';
 import { useOutingScheduling } from './useOutingScheduling';
 
 export interface UseOutingPlanningResult {
@@ -31,10 +34,10 @@ export interface UseOutingPlanningResult {
   travelMin: number;
   setTravelMin: (minutes: number) => void;
   isOrganizer: boolean;
-  /** Attendees (organizer, accepted, « peut-être ») can change their own slot of a candidate day. */
+  /** Attendees (organizer, accepted, « peut-être ») can change their own slots of a candidate day. */
   canSetMyAvailability: boolean;
-  /** The current user's slot on the selected day, `null` when they gave none. */
-  mySlot: TimeRange | null;
+  /** The current user's slots on the selected day, none when they gave none. */
+  mySlots: TimeRange[];
   isReady: boolean;
   isSaving: boolean;
   loadFailed: boolean;
@@ -42,10 +45,11 @@ export interface UseOutingPlanningResult {
   move: (stepId: string, direction: MoveDirection) => Promise<void>;
   setDuration: (stepId: string, durationMin: number) => Promise<void>;
   place: (activityId: string) => Promise<void>;
-  saveMyAvailability: (range: TimeRange) => Promise<boolean>;
+  saveMyAvailability: (slots: TimeRange[]) => Promise<boolean>;
 }
 
 const NO_STEPS: PlannedOutingRow[] = [];
+const NO_SLOTS: TimeRange[] = [];
 
 /**
  * Planning of an outing's day: steps, retained activities and everyone's
@@ -58,7 +62,9 @@ export const useOutingPlanning = (outingId: string | undefined): UseOutingPlanni
   const steps = useOutingPlanningStore((state) =>
     outingId ? state.stepsByOutingId[outingId] : undefined,
   );
-  const isSaving = useOutingPlanningStore((state) => state.isSaving);
+  const isSavingPlanning = useOutingPlanningStore((state) => state.isSaving);
+  const isSavingSlots = useOutingSchedulingStore((state) => state.isSubmitting);
+  const saveMySlots = useOutingSchedulingStore((state) => state.saveMySlots);
   const planningError = useOutingPlanningStore((state) => state.error);
   const activities = useOutingPlanningStore((state) =>
     outingId ? state.activitiesByOutingId[outingId] : undefined,
@@ -90,6 +96,7 @@ export const useOutingPlanning = (outingId: string | undefined): UseOutingPlanni
       ? pickedDay
       : defaultPlanningDay(days, outing?.start_date ?? null);
 
+  const startDate = outing?.start_date ?? null;
   const planning = useMemo(() => {
     if (!selectedDay || !scheduling || !steps) return null;
     return buildDayPlanning(
@@ -98,8 +105,9 @@ export const useOutingPlanning = (outingId: string | undefined): UseOutingPlanni
       activities ?? [],
       scheduling.availabilities,
       scheduling.members,
+      startDate,
     );
-  }, [selectedDay, scheduling, steps, activities]);
+  }, [selectedDay, scheduling, steps, activities, startDate]);
 
   const isOrganizer = !!userId && outing?.created_by === userId;
   const canSetMyAvailability =
@@ -107,12 +115,10 @@ export const useOutingPlanning = (outingId: string | undefined): UseOutingPlanni
     !!selectedDay &&
     !!scheduling?.days.includes(selectedDay) &&
     attendingMembers(members).some((m) => m.userId === userId);
-  const mySlot = useMemo(() => {
-    const slot = scheduling?.availabilities.find(
-      (a) => a.userId === userId && a.day === selectedDay,
-    );
-    return slot ? { start: slot.start, end: slot.end } : null;
-  }, [scheduling, userId, selectedDay]);
+  const myDaySlots = useMemo(
+    () => (scheduling && userId ? memberSlotsByDay(scheduling.availabilities, userId) : {}),
+    [scheduling, userId],
+  );
 
   const apply = useCallback(
     async (changes: PlanningChanges | null, failure: string) => {
@@ -175,10 +181,11 @@ export const useOutingPlanning = (outingId: string | undefined): UseOutingPlanni
   );
 
   const saveMyAvailability = useCallback(
-    async (range: TimeRange) => {
-      if (!outingId || !selectedDay) return false;
+    async (slots: TimeRange[]) => {
+      if (!outing || !selectedDay) return false;
+      const changed = { ...myDaySlots, [selectedDay]: slots };
       try {
-        await useOutingPlanningStore.getState().setMyAvailability(outingId, selectedDay, range);
+        await saveMySlots(outing, slotsToPayload(Object.keys(changed), changed));
         toast.success('Tes horaires sont enregistrés.');
         return true;
       } catch {
@@ -186,7 +193,7 @@ export const useOutingPlanning = (outingId: string | undefined): UseOutingPlanni
         return false;
       }
     },
-    [outingId, selectedDay],
+    [outing, selectedDay, myDaySlots, saveMySlots],
   );
 
   return {
@@ -200,9 +207,9 @@ export const useOutingPlanning = (outingId: string | undefined): UseOutingPlanni
     setTravelMin,
     isOrganizer,
     canSetMyAvailability,
-    mySlot,
+    mySlots: (selectedDay && myDaySlots[selectedDay]) || NO_SLOTS,
     isReady: !!outing && !!scheduling && !!steps,
-    isSaving,
+    isSaving: isSavingPlanning || isSavingSlots,
     loadFailed: (!steps && !!planningError) || (!scheduling && !!schedulingError),
     suggest,
     move,

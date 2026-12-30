@@ -13,7 +13,7 @@ import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
 import { useOutingsStore } from '../store/useOutingsStore';
 import { OutingActivity } from '../types/activities';
 import { MemberAvailability, OutingMember } from '../types/scheduling';
-import { dateAtMinutes } from '../utils/planningUtils';
+import { dateAtMinutes } from '../utils/availabilityUtils';
 
 jest.setTimeout(20000);
 
@@ -27,7 +27,6 @@ jest.mock('@/features/auth', () => ({
 jest.mock('../services/outingPlanningService', () => ({
   outingPlanningService: {
     applyPlanning: jest.fn(),
-    setMyAvailability: jest.fn(),
     subscribeToPlanning: jest.fn(),
   },
 }));
@@ -45,6 +44,7 @@ jest.mock('../services/outingSchedulingService', () => ({
     fetchOutingDays: jest.fn(),
     fetchAvailabilities: jest.fn(),
     fetchMembers: jest.fn(),
+    setMySlots: jest.fn(),
     subscribeToOutingScheduling: jest.fn(),
   },
 }));
@@ -159,7 +159,7 @@ beforeEach(() => {
     member('charlie', 'Charlie'),
   ]);
   planning.applyPlanning.mockResolvedValue();
-  planning.setMyAvailability.mockResolvedValue();
+  scheduling.setMySlots.mockResolvedValue();
 });
 
 describe('OutingPlanning', () => {
@@ -263,10 +263,30 @@ describe('OutingPlanning', () => {
 
     fireEvent.press(getByTestId('btn-save-my-slot'));
     await waitFor(() =>
-      expect(planning.setMyAvailability).toHaveBeenCalledWith('o1', DAY, {
-        start: '18:00',
-        end: '23:00',
-      }),
+      expect(scheduling.setMySlots).toHaveBeenCalledWith('o1', [
+        { day: DAY, start: '18:00', end: '23:00' },
+      ]),
+    );
+  });
+
+  it('member: keeps their other days and moments when they change the hours of a day', async () => {
+    mockUserId = 'charlie';
+    const mine = { userId: 'charlie', start: '09:00', end: '12:00' };
+    availabilities = [
+      { ...mine, day: DAY },
+      { ...mine, day: DAY, start: '20:00', end: '23:00' },
+      { ...mine, day: '2026-11-15' },
+    ];
+    const { findByTestId, getByTestId, getByLabelText } = renderPlanning();
+    await findByTestId('planning-step-karting');
+    expect(getByTestId('btn-save-my-slot')).toBeDisabled();
+    fireEvent.press(getByLabelText('Retirer 9h – 12h'));
+    fireEvent.press(getByTestId('btn-save-my-slot'));
+    await waitFor(() =>
+      expect(scheduling.setMySlots).toHaveBeenCalledWith('o1', [
+        { day: DAY, start: '20:00', end: '23:00' },
+        { day: '2026-11-15', start: '09:00', end: '12:00' },
+      ]),
     );
   });
 

@@ -13,6 +13,7 @@ import {
 } from '@/shared/theme';
 import { useHop } from '../../hooks/useHop';
 import { wishIllustration } from '../../utils/illustrationUtils';
+import { CheckBadge } from '../CheckBadge';
 import { Sparks } from './Sparks';
 
 export interface WishTileProps {
@@ -65,9 +66,12 @@ export const WishTile: React.FC<WishTileProps> = ({
             {title}
           </AppText>
           {selected ? (
-            <View style={styles.check}>
-              <Ionicons name="checkmark" size={13} color={paper} />
-            </View>
+            <CheckBadge
+              size={20}
+              iconSize={13}
+              tint={{ fill: ink, check: paper }}
+              style={styles.check}
+            />
           ) : null}
         </TouchableOpacity>
       </Animated.View>
@@ -77,15 +81,9 @@ export const WishTile: React.FC<WishTileProps> = ({
 
 const useStyles = makeStyles(({ colors }) => ({
   check: {
-    alignItems: 'center',
-    backgroundColor: ILLUSTRATION_COLORS.ink,
-    borderRadius: 10,
-    height: 20,
-    justifyContent: 'center',
     position: 'absolute',
     right: 7,
     top: 7,
-    width: 20,
   },
   iconSelected: {
     transform: [{ rotate: '-6deg' }, { scale: 1.08 }],

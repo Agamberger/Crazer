@@ -288,7 +288,7 @@ describe('OutingHub', () => {
     const hub = renderHub();
     await waitFor(() => expect(service.fetchMembers).toHaveBeenCalled());
     await openWho(hub);
-    expect(hub.getByText('Impossible de charger tes amis')).toBeTruthy();
+    expect(await hub.findByText('Impossible de charger tes amis')).toBeTruthy();
     expect(hub.getByTestId('members-grid')).toBeTruthy();
   });
 

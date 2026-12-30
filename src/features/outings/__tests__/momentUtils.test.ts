@@ -1,34 +1,48 @@
 import {
   formatMoments,
-  momentsToRange,
+  freeMomentRange,
+  momentsOfSlots,
+  momentsToSlots,
   suggestOutingTitle,
   toggleMoment,
   upcomingMoments,
 } from '../utils/momentUtils';
 
 describe('momentUtils', () => {
-  describe('toggleMoment', () => {
-    it('adds and removes a moment', () => {
-      expect(toggleMoment([], 'evening')).toEqual(['evening']);
-      expect(toggleMoment(['evening'], 'evening')).toEqual([]);
-      expect(toggleMoment(['evening'], 'afternoon')).toEqual(['afternoon', 'evening']);
-      expect(toggleMoment(['morning', 'afternoon'], 'morning')).toEqual(['afternoon']);
-    });
-
-    it('never leaves a gap: there is one slot per day', () => {
-      expect(toggleMoment(['morning'], 'evening')).toEqual(['morning', 'afternoon', 'evening']);
-      expect(toggleMoment(['morning', 'afternoon', 'evening'], 'afternoon')).toEqual(['evening']);
-    });
+  it('toggleMoment adds and removes a moment, and leaves the others alone', () => {
+    expect(toggleMoment([], 'evening')).toEqual(['evening']);
+    expect(toggleMoment(['evening'], 'evening')).toEqual([]);
+    expect(toggleMoment(['evening'], 'morning')).toEqual(['morning', 'evening']);
+    expect(toggleMoment(['morning', 'afternoon', 'evening'], 'afternoon')).toEqual([
+      'morning',
+      'evening',
+    ]);
   });
 
-  it('momentsToRange covers the moments, or the evening without any', () => {
-    expect(momentsToRange(['evening'])).toEqual({ start: '18:00', end: '23:00' });
-    expect(momentsToRange(['morning', 'afternoon'])).toEqual({ start: '09:00', end: '18:00' });
-    expect(momentsToRange([])).toEqual({ start: '18:00', end: '23:00' });
-    expect(momentsToRange(['morning', 'afternoon', 'evening'])).toEqual({
+  it('momentsToSlots joins the moments that follow each other, or gives the evening', () => {
+    expect(momentsToSlots([])).toEqual([{ start: '18:00', end: '23:00' }]);
+    expect(momentsToSlots(['morning', 'afternoon'])).toEqual([{ start: '09:00', end: '18:00' }]);
+    expect(momentsToSlots(['morning', 'evening'])).toEqual([
+      { start: '09:00', end: '12:00' },
+      { start: '18:00', end: '23:00' },
+    ]);
+  });
+
+  it('momentsOfSlots reads them back', () => {
+    expect(momentsOfSlots(momentsToSlots(['morning', 'evening']))).toEqual(['morning', 'evening']);
+    expect(momentsOfSlots([{ start: '09:00', end: '18:00' }])).toEqual(['morning', 'afternoon']);
+  });
+
+  it('freeMomentRange gives the first moment left', () => {
+    expect(freeMomentRange([{ start: '18:00', end: '23:00' }])).toEqual({
       start: '09:00',
+      end: '12:00',
+    });
+    expect(freeMomentRange([{ start: '10:00', end: '13:00' }])).toEqual({
+      start: '18:00',
       end: '23:00',
     });
+    expect(freeMomentRange([{ start: '09:00', end: '23:00' }])).toBeNull();
   });
 
   it('upcomingMoments leaves out what is over today, down to the evening', () => {
@@ -44,6 +58,7 @@ describe('momentUtils', () => {
     expect(formatMoments([])).toBe('Soir, à confirmer');
     expect(formatMoments(['evening'])).toBe('Soir');
     expect(formatMoments(['morning', 'afternoon'])).toBe('Matin et aprem');
+    expect(formatMoments(['morning', 'evening'])).toBe('Matin et soir');
     expect(formatMoments(['morning', 'afternoon', 'evening'])).toBe('Toute la journée');
   });
 

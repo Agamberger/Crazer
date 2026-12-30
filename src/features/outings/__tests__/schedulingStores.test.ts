@@ -39,8 +39,8 @@ describe('useOutingSchedulingStore', () => {
       outingType: 'precise',
       days: ['2026-11-11', '2026-11-10'],
       slots: {
-        '2026-11-10': { start: '12:00', end: '21:00' },
-        '2026-11-11': { start: '18:00', end: '23:00' },
+        '2026-11-10': [{ start: '12:00', end: '21:00' }],
+        '2026-11-11': [{ start: '18:00', end: '23:00' }],
       },
       inviteeIds: ['bob'],
     });
@@ -125,7 +125,7 @@ describe('useOutingSchedulingStore', () => {
         title: 'X',
         outingType: null,
         days: ['2026-11-10'],
-        slots: { '2026-11-10': DEFAULT_TIME_RANGE },
+        slots: { '2026-11-10': [DEFAULT_TIME_RANGE] },
         inviteeIds: [],
       }),
     ).rejects.toThrow('RLS');

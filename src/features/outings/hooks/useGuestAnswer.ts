@@ -87,7 +87,7 @@ export const useGuestAnswer = ({
   const save = async (response: InvitationResponse) => {
     const { respondToInvitation, fetchScheduling } = useOutingSchedulingStore.getState();
     const slots = Object.fromEntries(
-      selectedDays.map((day) => [day, mySlots[day] ?? organizerSlots[day] ?? DEFAULT_TIME_RANGE]),
+      selectedDays.map((day) => [day, mySlots[day] ?? organizerSlots[day] ?? [DEFAULT_TIME_RANGE]]),
     );
     const isDeclined = response === 'declined';
     await respondToInvitation(

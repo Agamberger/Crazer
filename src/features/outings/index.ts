@@ -3,7 +3,6 @@ export * from './store/useOutingsStore';
 export * from './components/OutingCard';
 export * from './components/OutingsCalendar';
 export * from './utils/calendarUtils';
-export * from './components/PlannedOutingCard';
 export * from './components/PlannedOutingEditForm';
 export * from './components/PlannedOutingsTimeline';
 
@@ -40,6 +39,8 @@ export type { ProposalPlace } from './components/activities/ProposeActivityForm'
 // Planning of the day (step 6)
 export * from './types/planning';
 export * from './utils/planningUtils';
+export * from './utils/scheduleUtils';
+export * from './utils/timeUtils';
 export * from './services/outingPlanningService';
 export * from './store/useOutingPlanningStore';
 export * from './hooks/useOutingPlanning';

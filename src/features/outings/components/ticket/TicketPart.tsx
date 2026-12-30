@@ -6,6 +6,7 @@ import { makeStyles, mix, opacity } from '@/shared/theme';
 import { followKeyframes } from '@/shared/utils/keyframes';
 import { useFillAnimation } from '../../hooks/useFillAnimation';
 import { DashedLine } from './DashedLine';
+import { CurrentMark, EmptySlot } from './TicketPartMarks';
 
 /** Share of the empty color in the filling of something not complete yet: text stays readable. */
 export const PARTIAL_FILL_LIGHTNESS = 0.7;
@@ -96,23 +97,11 @@ export const TicketPart: React.FC<TicketPartProps> = ({ part, hasSeparator, disa
           {isFilled || isPartial ? (
             part.content
           ) : (
-            <View
-              style={[
-                styles.slot,
-                part.emptyShape === 'square' && styles.slotSquare,
-                isCurrent && styles.slotCurrent,
-              ]}
-            />
+            <EmptySlot shape={part.emptyShape} isCurrent={isCurrent} />
           )}
         </View>
         {isMarked ? (
-          <View
-            style={[
-              styles.marker,
-              markerPosition === 'top' && styles.markerTop,
-              isFilled && styles.markerFilled,
-            ]}
-          />
+          <CurrentMark position={markerPosition ?? 'bottom'} isOnFill={isFilled} />
         ) : null}
       </TouchableOpacity>
     </Animated.View>
@@ -153,22 +142,6 @@ const useStyles = makeStyles(({ colors }) => ({
   labelFilled: {
     color: colors.onPrimary,
   },
-  /** Under the part whose content is on screen. */
-  marker: {
-    backgroundColor: colors.textPrimary,
-    borderRadius: 2,
-    bottom: 4,
-    height: 3,
-    position: 'absolute',
-    width: 28,
-  },
-  markerFilled: {
-    backgroundColor: colors.onPrimary,
-  },
-  markerTop: {
-    bottom: undefined,
-    top: 4,
-  },
   part: {
     alignItems: 'center',
     flex: 1,
@@ -184,20 +157,5 @@ const useStyles = makeStyles(({ colors }) => ({
   },
   separatorColor: {
     color: colors.background,
-  },
-  slot: {
-    borderColor: colors.textSecondary,
-    borderRadius: 13,
-    borderStyle: 'dashed',
-    borderWidth: 2,
-    height: 26,
-    opacity: 0.55,
-    width: 26,
-  },
-  slotCurrent: {
-    opacity: 1,
-  },
-  slotSquare: {
-    borderRadius: 9,
   },
 }));

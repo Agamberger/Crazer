@@ -43,9 +43,10 @@ const RECAPS: DayRecap[] = [
   {
     day: DAY_1,
     availableMembers: [member('alice', 'accepted')],
+    commonSlots: [{ start: '18:00', end: '23:00' }],
     commonSlot: { start: '18:00', end: '23:00' },
   },
-  { day: DAY_2, availableMembers: [], commonSlot: null },
+  { day: DAY_2, availableMembers: [], commonSlots: [], commonSlot: null },
 ];
 
 const saveDays = jest.fn();
@@ -81,7 +82,7 @@ describe('WhenPanel', () => {
     const { getByTestId, getByText } = renderPanel();
     expect(getByTestId('when-calendar')).toBeTruthy();
     expect(getByTestId(`my-slot-${DAY_1}-start`)).toBeTruthy();
-    expect(getByText('Créneau commun par jour')).toBeTruthy();
+    expect(getByText('Créneaux communs par jour')).toBeTruthy();
     expect(getByTestId(`btn-choose-day-${DAY_1}`)).toBeTruthy();
     expect(getByTestId('btn-when-save')).toBeDisabled();
   });
@@ -151,6 +152,25 @@ describe('WhenPanel', () => {
       fireEvent.press(getByTestId('btn-when-save'));
     });
     expect(saveMySlots).toHaveBeenCalledWith(OUTING, []);
+  });
+
+  it('adds a separate slot to a day, and takes it back', async () => {
+    const { getByTestId, queryByTestId } = renderPanel();
+    fireEvent.press(getByTestId(`my-slot-${DAY_1}-add`));
+    expect(getByTestId(`my-slot-${DAY_1}-2-start`)).toBeTruthy();
+    fireEvent.press(getByTestId(`my-slot-${DAY_1}-2-remove`));
+    expect(queryByTestId(`my-slot-${DAY_1}-2-start`)).toBeNull();
+    expect(queryByTestId(`my-slot-${DAY_1}-remove`)).toBeNull();
+    expect(getByTestId('btn-when-save')).toBeDisabled();
+
+    fireEvent.press(getByTestId(`my-slot-${DAY_1}-add`));
+    await act(async () => {
+      fireEvent.press(getByTestId('btn-when-save'));
+    });
+    expect(saveMySlots).toHaveBeenCalledWith(OUTING, [
+      { day: DAY_1, start: '09:00', end: '12:00' },
+      { day: DAY_1, start: '18:00', end: '23:00' },
+    ]);
   });
 
   it('affiche une erreur d’enregistrement dans le panneau', async () => {

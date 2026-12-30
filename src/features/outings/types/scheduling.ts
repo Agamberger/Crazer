@@ -4,12 +4,15 @@ import { OutingRow, OutingType, ParticipantStatus } from '@/shared/types';
 /** Local calendar day, formatted `YYYY-MM-DD`. */
 export type DayKey = string;
 
+/** Separate slots of each day, in order; no entry for a day without any. */
+export type DaySlots = Record<DayKey, TimeRange[]>;
+
 /** One availability slot for one day (`HH:mm` times). */
 export interface AvailabilitySlot extends TimeRange {
   day: DayKey;
 }
 
-/** A member's availability slot, as stored in `outing_availabilities`. */
+/** One of a member's availability slots, as stored in `outing_availabilities`. */
 export interface MemberAvailability extends AvailabilitySlot {
   userId: string;
 }
@@ -23,11 +26,13 @@ export interface OutingMember {
   isOrganizer: boolean;
 }
 
-/** Live recap of one candidate day: who is available and the common slot. */
+/** Live recap of one candidate day: who is available and their common slots. */
 export interface DayRecap {
   day: DayKey;
   availableMembers: OutingMember[];
-  /** Intersection of the available members' slots, `null` when they do not overlap. */
+  /** Times when all of them are available, none when their slots do not overlap. */
+  commonSlots: TimeRange[];
+  /** The common slot kept when the day is chosen: the longest one. */
   commonSlot: TimeRange | null;
 }
 
@@ -51,6 +56,6 @@ export interface OutingDraft {
   /** Chosen right after the name; `null` until picked. */
   outingType: OutingType | null;
   days: DayKey[];
-  slots: Record<DayKey, TimeRange>;
+  slots: DaySlots;
   inviteeIds: string[];
 }

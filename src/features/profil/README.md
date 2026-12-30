@@ -28,7 +28,7 @@ src/features/profil/
 │   ├── useFriendsStore.ts             # État réactif de la recherche et de la liste d'amis
 │   └── useProfilStore.ts              # État du profil utilisateur courant
 ├── types/                       # Définitions TypeScript
-│   └── index.ts                       # FriendStatus, UserSearchResult, Friendship...
+│   └── index.ts                       # FriendStatus, UserSearchResult, FriendGroup
 ├── utils/                       # Helpers purs
 │   └── userDisplay.ts                 # getUserDisplayName (nom, sinon email, sinon libellé générique)
 ├── __tests__/                   # Tests automatisés (unitaires & composants)

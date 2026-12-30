@@ -207,40 +207,43 @@ SELECT throws_ok(
 );
 
 -- ============================================================
--- 3. set_my_outing_availability (late arrival)
+-- 3. set_my_outing_slots: late arrival, separate slots of a day
 -- ============================================================
 SELECT pg_temp.login('33333333-3333-3333-3333-333333333333'); -- Charlie
 
 SELECT lives_ok(
-  $$ SELECT public.set_my_outing_availability('c4444444-4444-4444-4444-444444444444',
-       CURRENT_DATE + 3, '19:00', '23:00') $$,
-  'availability : a member changes their arrival time'
+  $$ SELECT public.set_my_outing_slots('c4444444-4444-4444-4444-444444444444', jsonb_build_array(
+       jsonb_build_object('day', CURRENT_DATE + 3, 'start', '09:00', 'end', '12:00'),
+       jsonb_build_object('day', CURRENT_DATE + 3, 'start', '19:00', 'end', '23:00'))) $$,
+  'slots : a member is available at two separate times of a day'
 );
 
-SELECT is(
-  (SELECT row(start_time, end_time)::text FROM public.outing_availabilities
-   WHERE outing_id = 'c4444444-4444-4444-4444-444444444444'
-     AND user_id = '33333333-3333-3333-3333-333333333333'),
-  row('19:00'::time, '23:00'::time)::text,
-  'availability : the slot of the day is replaced'
-);
-
-SELECT throws_ok(
-  $$ SELECT public.set_my_outing_availability('c4444444-4444-4444-4444-444444444444',
-       CURRENT_DATE + 3, '23:00', '19:00') $$,
-  '22023', NULL, 'availability : the slot must end after it starts'
+SELECT results_eq(
+  $$ SELECT start_time, end_time FROM public.outing_availabilities
+     WHERE outing_id = 'c4444444-4444-4444-4444-444444444444'
+       AND user_id = '33333333-3333-3333-3333-333333333333' ORDER BY start_time $$,
+  $$ VALUES ('09:00'::time, '12:00'::time), ('19:00'::time, '23:00'::time) $$,
+  'slots : both replace the former slot of the day'
 );
 
 SELECT throws_ok(
-  $$ SELECT public.set_my_outing_availability('c4444444-4444-4444-4444-444444444444',
-       CURRENT_DATE + 30, '19:00', '23:00') $$,
-  '22023', NULL, 'availability : only a candidate day'
+  $$ SELECT public.set_my_outing_slots('c4444444-4444-4444-4444-444444444444', jsonb_build_array(
+       jsonb_build_object('day', CURRENT_DATE + 3, 'start', '09:00', 'end', '12:00'),
+       jsonb_build_object('day', CURRENT_DATE + 3, 'start', '11:00', 'end', '14:00'))) $$,
+  '23P01', NULL, 'slots : two slots of a day cannot overlap'
+);
+
+SELECT lives_ok(
+  $$ SELECT public.set_my_outing_slots('c4444444-4444-4444-4444-444444444444', jsonb_build_array(
+       jsonb_build_object('day', CURRENT_DATE + 3, 'start', '12:00', 'end', '18:00'),
+       jsonb_build_object('day', CURRENT_DATE + 3, 'start', '18:00', 'end', '23:00'))) $$,
+  'slots : two slots may follow each other'
 );
 
 SELECT throws_ok(
-  $$ SELECT public.set_my_outing_availability('c2222222-2222-2222-2222-222222222222',
-       CURRENT_DATE + 5, '19:00', '23:00') $$,
-  '42501', NULL, 'availability : a non-member cannot add a slot'
+  $$ SELECT public.set_my_outing_slots('c4444444-4444-4444-4444-444444444444', jsonb_build_array(
+       jsonb_build_object('day', CURRENT_DATE + 3, 'start', '23:00', 'end', '19:00'))) $$,
+  '23514', NULL, 'slots : a slot must end after it starts'
 );
 
 -- ============================================================

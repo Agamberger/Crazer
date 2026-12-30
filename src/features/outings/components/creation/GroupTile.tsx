@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Animated, TouchableOpacity, View } from 'react-native';
 import { getUserDisplayName } from '@/features/profil';
@@ -9,6 +8,7 @@ import { useHop } from '../../hooks/useHop';
 import { ReadyGroup } from '../../utils/friendGroupUtils';
 import { faceColor } from '../../utils/illustrationUtils';
 import { joinNames } from '../../utils/threadUtils';
+import { CheckBadge } from '../CheckBadge';
 import { MatchedName } from './MatchedName';
 
 const FACE_SIZE = 26;
@@ -73,9 +73,12 @@ export const GroupTile: React.FC<GroupTileProps> = ({
           </AppText>
         ) : null}
         {selected ? (
-          <View style={styles.check}>
-            <Ionicons name="checkmark" size={13} color={colors.primary} />
-          </View>
+          <CheckBadge
+            size={22}
+            iconSize={13}
+            tint={{ fill: colors.onPrimary, check: colors.primary }}
+            style={styles.check}
+          />
         ) : null}
       </Animated.View>
       <MatchedName name={name} query={query} />
@@ -99,15 +102,9 @@ const useStyles = makeStyles(({ colors }) => ({
     backgroundColor: colors.primary,
   },
   check: {
-    alignItems: 'center',
-    backgroundColor: colors.onPrimary,
-    borderRadius: 11,
-    height: 22,
-    justifyContent: 'center',
     position: 'absolute',
     right: -4,
     top: -4,
-    width: 22,
   },
   face: {
     borderColor: colors.surface,

@@ -2,24 +2,25 @@ import { PlanningChanges } from '../types/planning';
 import { PlannedOutingRow } from '@/shared/types';
 import { OutingActivity } from '../types/activities';
 import { MemberAvailability, OutingMember } from '../types/scheduling';
+import { dateAtMinutes } from '../utils/availabilityUtils';
 import {
-  appendActivity,
   buildDayPlanning,
-  changeStepDuration,
   computeAttendance,
   computeGap,
-  dateAtMinutes,
   defaultPlanningDay,
   DEFAULT_PLANNING_START,
-  fromMinutes,
-  moveStep,
   planningDays,
   stepDuration,
-  suggestPlanning,
   suggestStartTime,
-  toMinutes,
   unplacedActivitiesOf,
 } from '../utils/planningUtils';
+import {
+  appendActivity,
+  changeStepDuration,
+  moveStep,
+  suggestPlanning,
+} from '../utils/scheduleUtils';
+import { fromMinutes, toMinutes } from '../utils/timeUtils';
 
 const DAY = '2026-11-14';
 const OTHER_DAY = '2026-11-15';
@@ -129,7 +130,7 @@ describe('planningUtils — attendance', () => {
     ['19:30', '20:00', 'partial', '19:30', '20:00'],
     ['21:00', '23:00', 'absent', null, null],
   ])('slot %s–%s during a 19:00–21:00 step → %s', (start, end, kind, arrival, departure) => {
-    expect(computeAttendance(alice, 19 * 60, 21 * 60, slot('alice', start, end))).toEqual({
+    expect(computeAttendance(alice, 19 * 60, 21 * 60, [slot('alice', start, end)])).toEqual({
       member: alice,
       kind,
       arrival,
@@ -138,7 +139,37 @@ describe('planningUtils — attendance', () => {
   });
 
   it('a member without a slot that day is absent', () => {
-    expect(computeAttendance(alice, 600, 660, undefined).kind).toBe('absent');
+    expect(computeAttendance(alice, 600, 660, []).kind).toBe('absent');
+  });
+});
+
+describe('planningUtils — separate slots', () => {
+  const MORNING_AND_EVENING = [
+    slot('alice', '09:00', '12:00'),
+    slot('alice', '18:00', '23:00'),
+    slot('bob', '09:00', '12:00'),
+    slot('bob', '18:00', '23:00'),
+    slot('charlie', '18:00', '23:00'),
+  ];
+
+  it('counts the slot the member is there the longest with', () => {
+    const slots = [slot('alice', '09:00', '12:00'), slot('alice', '13:00', '18:00')];
+    expect(computeAttendance(member('alice'), 11 * 60, 15 * 60, slots)).toMatchObject({
+      kind: 'arrivesLate',
+      arrival: '13:00',
+    });
+  });
+
+  it('starts when most people, not most slots, are available', () => {
+    expect(suggestStartTime(DAY, MORNING_AND_EVENING, MEMBERS)).toBe('09:00');
+  });
+
+  it('leaves out the slots over by the time chosen for the outing', () => {
+    expect(suggestStartTime(DAY, MORNING_AND_EVENING, MEMBERS, '18:00')).toBe('18:00');
+    const evening = dateAtMinutes(DAY, 18 * 60);
+    expect(
+      buildDayPlanning(DAY, [], [], MORNING_AND_EVENING, MEMBERS, evening).suggestedStart,
+    ).toBe('18:00');
   });
 });
 

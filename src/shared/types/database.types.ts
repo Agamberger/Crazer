@@ -1985,15 +1985,6 @@ export type Database = {
         Args: { p_activity_id: string }
         Returns: undefined
       }
-      set_my_outing_availability: {
-        Args: {
-          p_day: string
-          p_end: string
-          p_outing_id: string
-          p_start: string
-        }
-        Returns: undefined
-      }
       set_my_outing_slots: {
         Args: { p_outing_id: string; p_slots: Json }
         Returns: undefined

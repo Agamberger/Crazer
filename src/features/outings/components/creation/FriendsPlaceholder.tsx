@@ -1,6 +1,6 @@
 import React from 'react';
 import { EmptyState, Loader } from '@/shared/components';
-import { FriendsStatus } from '../../hooks/useCreateOuting';
+import { FriendsStatus } from '../../types/creation';
 
 export interface FriendsPlaceholderProps {
   status: FriendsStatus;

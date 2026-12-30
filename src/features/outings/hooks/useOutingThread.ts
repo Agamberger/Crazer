@@ -8,9 +8,9 @@ import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
 import { useOutingsStore } from '../store/useOutingsStore';
 import { useStepChoicesStore } from '../store/useStepChoicesStore';
 import { ActivityResult } from '../types/activities';
-import { DayKey, OutingMember, OutingScheduling } from '../types/scheduling';
+import { DayKey, DaySlots, OutingMember, OutingScheduling } from '../types/scheduling';
 import { OutingPlace, ThreadStep } from '../types/thread';
-import { DEFAULT_TIME_RANGE, memberSlotsByDay, slotsToPayload } from '../utils/availabilityUtils';
+import { organizerSlotsOn, memberSlotsByDay, slotsToPayload } from '../utils/availabilityUtils';
 import { buildThreadSteps, NO_STEP_CHOICES } from '../utils/threadUtils';
 import { isSameWish } from '../utils/wishUtils';
 import { useActivityVotes } from './useActivityVotes';
@@ -24,8 +24,6 @@ export interface UseOutingThreadResult {
   wishes: ActivityResult[];
   members: OutingMember[];
   places: OutingPlace[];
-  /** The organizer, and members who said yes or « peut-être ». */
-  canTakePart: boolean;
   isSaving: boolean;
   isSavingDays: boolean;
   /** Days the user is available. */
@@ -82,7 +80,7 @@ export const useOutingThread = (
   const [isAdding, setIsAdding] = useState(false);
   const isAddingRef = useRef(false);
   /** Hours of the days unticked on this page, given back when they are ticked again. */
-  const removedSlots = useRef<Record<DayKey, TimeRange>>({});
+  const removedSlots = useRef<DaySlots>({});
   const pool = useActivityVotesStore((state) => state.activitiesByOutingId[outing.id]);
 
   // A wish or a step added elsewhere may bring a new place: loaded again with the pool.
@@ -107,15 +105,13 @@ export const useOutingThread = (
 
   const mySlots = scheduling && userId ? memberSlotsByDay(scheduling.availabilities, userId) : {};
 
-  /** My own hours, else the organizer's slot, so that the answers overlap. */
-  const slotFor = (day: DayKey): TimeRange =>
+  const slotsFor = (day: DayKey): TimeRange[] =>
     mySlots[day] ??
     removedSlots.current[day] ??
-    memberSlotsByDay(scheduling?.availabilities ?? [], outing.created_by)[day] ??
-    DEFAULT_TIME_RANGE;
+    organizerSlotsOn(scheduling, outing.created_by, day);
 
   const saveDays = async (days: ReadonlyArray<DayKey>) => {
-    const slots = Object.fromEntries(days.map((day) => [day, slotFor(day)]));
+    const slots = Object.fromEntries(days.map((day) => [day, slotsFor(day)]));
     await attempt(
       () => useOutingSchedulingStore.getState().saveMySlots(outing, slotsToPayload(days, slots)),
       'Impossible d’enregistrer ta dispo.',
@@ -208,7 +204,6 @@ export const useOutingThread = (
     wishes: votes.pool,
     members,
     places: data?.places ?? NO_STEP_CHOICES.places,
-    canTakePart: votes.canVote,
     isSaving: isAdding || isSavingChoice || votes.isSaving,
     isSavingDays: isSavingSlots,
     myDays: Object.keys(mySlots),

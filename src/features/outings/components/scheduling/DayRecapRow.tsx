@@ -1,9 +1,11 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AppText, Avatar, Button, Card, formatTimeLabel } from '@/shared/components';
+import { AppText, Avatar, Button, Card } from '@/shared/components';
 import { spacing } from '@/shared/theme';
 import { DayRecap } from '../../types/scheduling';
 import { formatDayLabel } from '../../utils/availabilityUtils';
+import { keptMoment } from '../../utils/groupTicketUtils';
+import { commonSlotsLabel } from '../../utils/slotUtils';
 
 export interface DayRecapRowProps {
   recap: DayRecap;
@@ -11,14 +13,11 @@ export interface DayRecapRowProps {
   onChooseDay?: (recap: DayRecap) => void;
 }
 
-/** One candidate day: who is available and the common slot. */
+/** One candidate day: who is available and the common slots. */
 export const DayRecapRow: React.FC<DayRecapRowProps> = ({ recap, onChooseDay }) => {
   const { commonSlot, availableMembers } = recap;
-  const slotLabel = commonSlot
-    ? `${formatTimeLabel(commonSlot.start)} – ${formatTimeLabel(commonSlot.end)}`
-    : availableMembers.length > 0
-      ? 'Pas de créneau commun'
-      : 'Personne de dispo';
+  const slotLabel = commonSlotsLabel(recap) ?? 'Personne de dispo';
+  const moment = keptMoment([recap], recap.day);
 
   return (
     <Card style={styles.card} testID={`day-recap-${recap.day}`}>
@@ -48,7 +47,7 @@ export const DayRecapRow: React.FC<DayRecapRowProps> = ({ recap, onChooseDay }) 
       </View>
       {onChooseDay && commonSlot ? (
         <Button
-          title="Choisir ce jour"
+          title={moment ? `Choisir ce jour, ${moment}` : 'Choisir ce jour'}
           size="sm"
           variant="secondary"
           onPress={() => onChooseDay(recap)}

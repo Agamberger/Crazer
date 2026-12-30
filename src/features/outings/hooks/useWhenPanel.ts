@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { TimeRange } from '@/shared/components';
+import { isValidTimeRange, TimeRange } from '@/shared/components';
 import { OutingRow } from '@/shared/types';
 import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
 import { PanelFeedback } from '../types/hub';
-import { DayKey, OutingScheduling } from '../types/scheduling';
+import { DayKey, DaySlots, OutingScheduling } from '../types/scheduling';
 import {
   attendingMembers,
   DEFAULT_TIME_RANGE,
   haveSameDays,
   haveSameSlots,
   memberSlotsByDay,
+  organizerSlotsOn,
   slotsToPayload,
 } from '../utils/availabilityUtils';
 import { useDayChoice, UseDayChoiceResult } from './useDayChoice';
@@ -33,9 +34,9 @@ export interface UseWhenPanelResult {
   setDays: (days: DayKey[]) => void;
   /** Organizer and members who said yes or « peut-être » give their slots. */
   canGiveSlots: boolean;
-  mySlots: Record<DayKey, TimeRange>;
+  mySlots: DaySlots;
   setAvailable: (day: DayKey, available: boolean) => void;
-  setSlot: (day: DayKey, range: TimeRange) => void;
+  setSlots: (day: DayKey, slots: TimeRange[]) => void;
   canSave: boolean;
   isSaving: boolean;
   save: () => Promise<void>;
@@ -45,8 +46,8 @@ export interface UseWhenPanelResult {
   clearDay: () => Promise<void>;
 }
 
-const areRangesValid = (slots: Record<DayKey, TimeRange>): boolean =>
-  Object.values(slots).every((range) => range.end > range.start);
+const areRangesValid = (slots: DaySlots): boolean =>
+  Object.values(slots).flat().every(isValidTimeRange);
 
 /**
  * State of the « Quand ? » panel: candidate days (organizer), my slots per day and the choice
@@ -73,7 +74,7 @@ export const useWhenPanel = ({
     [scheduling, userId],
   );
   const [draftDays, setDraftDays] = useState<DayKey[]>(savedDays);
-  const [draftSlots, setDraftSlots] = useState<Record<DayKey, TimeRange>>(savedSlots);
+  const [draftSlots, setDraftSlots] = useState<DaySlots>(savedSlots);
 
   const wasVisible = useRef(visible);
   const isEdited = useRef(false);
@@ -116,28 +117,24 @@ export const useWhenPanel = ({
     setDraftDays(sorted);
     setDraftSlots((current) => ({
       ...Object.fromEntries(Object.entries(current).filter(([day]) => sorted.includes(day))),
-      ...Object.fromEntries(added.map((day) => [day, DEFAULT_TIME_RANGE])),
+      ...Object.fromEntries(added.map((day) => [day, [DEFAULT_TIME_RANGE]])),
     }));
   };
 
   const setAvailable = (day: DayKey, available: boolean) => {
     isEdited.current = true;
     setFeedback(null);
-    // My saved hours, else those the organizer proposed, so that the answers overlap.
-    const proposed =
-      savedSlots[day] ??
-      memberSlotsByDay(scheduling?.availabilities ?? [], outing.created_by)[day] ??
-      DEFAULT_TIME_RANGE;
+    const proposed = savedSlots[day] ?? organizerSlotsOn(scheduling, outing.created_by, day);
     setDraftSlots((current) => {
       const { [day]: removed, ...others } = current;
       return available ? { ...others, [day]: removed ?? proposed } : others;
     });
   };
 
-  const setSlot = (day: DayKey, range: TimeRange) => {
+  const setSlots = (day: DayKey, slots: TimeRange[]) => {
     isEdited.current = true;
     setFeedback(null);
-    setDraftSlots((current) => ({ ...current, [day]: range }));
+    setDraftSlots((current) => ({ ...current, [day]: slots }));
   };
 
   const save = async () => {
@@ -172,7 +169,7 @@ export const useWhenPanel = ({
     canGiveSlots,
     mySlots: draftSlots,
     setAvailable,
-    setSlot,
+    setSlots,
     canSave:
       scheduling !== null &&
       (daysChanged || slotsChanged) &&

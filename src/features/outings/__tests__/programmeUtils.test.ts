@@ -113,7 +113,7 @@ describe('defaultProgrammeStart', () => {
   });
 
   it('at the hour already proposed for that day, when there is one', () => {
-    const slots = { [DAY]: { start: '12:00', end: '15:00' } };
+    const slots = { [DAY]: [{ start: '12:00', end: '15:00' }] };
     expect(defaultProgrammeStart({ start_date: null }, [NEXT_DAY, DAY], now, slots)).toBe(
       buildStartDate(DAY, '12:00'),
     );

@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Animated, TouchableOpacity, View } from 'react-native';
 import { getUserDisplayName, UserSearchResult } from '@/features/profil';
@@ -9,6 +8,7 @@ import { followAngle, followKeyframes } from '@/shared/utils/keyframes';
 import { useHop } from '../../hooks/useHop';
 import { shownFriendName } from '../../utils/friendSearch';
 import { faceColor } from '../../utils/illustrationUtils';
+import { CheckBadge } from '../CheckBadge';
 import { MatchedName } from './MatchedName';
 import { Sparks } from './Sparks';
 
@@ -91,9 +91,12 @@ export const FriendTile: React.FC<FriendTileProps> = ({
             tint={faceColor(friend.id)}
           />
           {selected ? (
-            <View style={styles.check}>
-              <Ionicons name="checkmark" size={15} color={colors.onPrimary} />
-            </View>
+            <CheckBadge
+              size={28}
+              iconSize={15}
+              ringColor={colors.background}
+              style={styles.check}
+            />
           ) : null}
         </Animated.View>
       </Animated.View>
@@ -104,17 +107,9 @@ export const FriendTile: React.FC<FriendTileProps> = ({
 
 const useStyles = makeStyles(({ colors }) => ({
   check: {
-    alignItems: 'center',
-    backgroundColor: colors.primary,
-    borderColor: colors.background,
-    borderRadius: radii.full,
-    borderWidth: 3,
     bottom: -4,
-    height: 28,
-    justifyContent: 'center',
     position: 'absolute',
     right: -4,
-    width: 28,
   },
   ring: {
     borderColor: colors.transparent,

@@ -66,7 +66,7 @@ Les données de test sont découpées de manière modulaire dans le dossier `sup
 5. **`outing_participants`** : Participants invités/inscrits aux sorties (`invited`, `accepted`, `declined`, `maybe`).
 6. **`planned_outings`** : Étapes planifiées au sein d'une sortie, liées à des lieux et triées par heure.
 7. **`outing_days`**: candidate days of an outing, chosen by the organizer (unique per outing).
-8. **`outing_availabilities`**: one time slot (`start_time` < `end_time`) per member and per candidate day; a composite FK guarantees the day is one of the outing's `outing_days`.
+8. **`outing_availabilities`**: time slots (`start_time` < `end_time`) of each member per candidate day, several when they are separate (« matin et soir »); those of a member never overlap (`outing_availabilities_no_overlap`, `btree_gist`); a composite FK guarantees the day is one of the outing's `outing_days`.
 9. **`outing_answers`**: guided answers (step 4), one row per member and outing (`UNIQUE (outing_id, user_id)`) with typed columns; which columns are used depends on `outings.outing_type`.
 10. **`outing_activities`** / **`outing_activity_votes`**: activity proposals and their votes (step 5, see below).
 11. **`planned_outings.activity_id`**: links a step to the retained activity it comes from (step 6, planning of the day, see below).
@@ -134,7 +134,6 @@ Les données de test sont découpées de manière modulaire dans le dossier `sup
   - `reschedule_outing_steps(p_outing_id, p_steps)` (organizer only): `p_steps` = `[{"id", "scheduled_for", "duration_min"}]`, every id must belong to the outing; saves all times atomically (reorder, durations, suggested schedule).
   - `apply_outing_planning(p_outing_id, p_steps, p_placements)` (organizer only): runs both in **one transaction** (`p_placements` = `[{"activity_id", "scheduled_for", "duration_min"}]`, activities of the outing only). This is the RPC the app calls.
   - Both move `outings.start_date` back to the earliest step when it is later (internal `lower_outing_start_date`), so a planning can start before the common slot (e.g. a late arrival made the common slot start at 20:00).
-  - `set_my_outing_availability(p_outing_id, p_day, p_start, p_end)` (attendees only, candidate day, end > start): replaces the caller's slot of the day — this is how a **late arrival** (or an early departure) is recorded.
 - Realtime: `planned_outings` is in the `supabase_realtime` publication with `REPLICA IDENTITY FULL`, so every member sees the planning live (the app debounces the refetch, so a re-pack of N steps triggers one reload).
 - Seeds: « Samedi entre potes » (`c4444…`, Alice, one day = today + 3, start 14:00 Paris): Bob available 14:00–22:00, **Charlie only from 20:00**; retained activities Karting (`f5555…`, placed as step `e3333…` at 14:00, 90 min) and Restaurant (`f6666…`, « any day », not placed). Tests: `supabase/tests/database/outing_planning.test.sql`.
 

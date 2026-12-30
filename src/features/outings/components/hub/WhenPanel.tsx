@@ -112,14 +112,14 @@ export const WhenPanel: React.FC<WhenPanelProps> = (props) => {
             days={panel.days}
             slots={panel.mySlots}
             onChangeAvailable={panel.setAvailable}
-            onChangeSlot={panel.setSlot}
+            onChangeSlots={panel.setSlots}
           />
         ) : null}
         {panel.days.length > 0 && !panel.canGiveSlots ? (
           <InlineAlert tone="info" message="Réponds à l’invitation pour donner tes dispos." />
         ) : null}
 
-        {recaps.length > 0 ? <SectionHeader title="Créneau commun par jour" /> : null}
+        {recaps.length > 0 ? <SectionHeader title="Créneaux communs par jour" /> : null}
         {pendingCount > 0 && recaps.length > 0 ? (
           <InlineAlert tone="info" message={pendingMessage(pendingCount)} testID="when-pending" />
         ) : null}

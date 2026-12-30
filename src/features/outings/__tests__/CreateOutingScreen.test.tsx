@@ -114,7 +114,7 @@ describe('CreateOutingScreen', () => {
       title: 'Samedi soir',
       outingType: null,
       days: [SATURDAY],
-      slots: { [SATURDAY]: { start: '18:00', end: '23:00' } },
+      slots: { [SATURDAY]: [{ start: '18:00', end: '23:00' }] },
       inviteeIds: [],
     });
     expect(proposeWishes).toHaveBeenCalledWith('o1', 'alice', [
@@ -638,6 +638,7 @@ describe('CreateOutingScreen', () => {
       const { getByTestId } = renderDays();
       fireEvent.press(getByTestId(`day-${SATURDAY}`));
       fireEvent.press(getByTestId(`moment-${SATURDAY}-morning`));
+      fireEvent.press(getByTestId(`moment-${SATURDAY}-afternoon`));
       fireEvent.press(getByTestId('day-2027-01-05'));
       expect(labelOf(getByTestId('day-2027-01-05'))).toBe('Mardi 5 janvier, aprem et soir');
       const morning = getByTestId('moment-2027-01-05-morning');

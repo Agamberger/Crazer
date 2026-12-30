@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { Animated, TouchableOpacity, View } from 'react-native';
+import { Animated, TouchableOpacity } from 'react-native';
 import { AppText } from '@/shared/components';
 import { usePop } from '@/shared/hooks';
 import {
@@ -13,6 +13,7 @@ import {
 } from '@/shared/theme';
 import { DayMoment } from '../../types/creation';
 import { MOMENT_ILLUSTRATIONS } from '../../utils/illustrationUtils';
+import { CheckBadge } from '../CheckBadge';
 
 export interface MomentButtonProps {
   label: string;
@@ -66,9 +67,7 @@ export const MomentButton: React.FC<MomentButtonProps> = ({
         </AppText>
       </TouchableOpacity>
       {selected ? (
-        <View style={styles.check} pointerEvents="none">
-          <Ionicons name="checkmark" size={14} color={colors.onPrimary} />
-        </View>
+        <CheckBadge size={28} iconSize={14} ringColor={colors.surface} style={styles.check} />
       ) : null}
     </Animated.View>
   );
@@ -87,17 +86,9 @@ const useStyles = makeStyles(({ colors }) => ({
     minHeight: 80,
   },
   check: {
-    alignItems: 'center',
-    backgroundColor: colors.primary,
-    borderColor: colors.surface,
-    borderRadius: radii.full,
-    borderWidth: 3,
-    height: 28,
-    justifyContent: 'center',
     position: 'absolute',
     right: -6,
     top: -6,
-    width: 28,
   },
   item: {
     flex: 1,

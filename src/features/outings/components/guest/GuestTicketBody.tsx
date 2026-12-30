@@ -10,7 +10,7 @@ import { OutingScheduling } from '../../types/scheduling';
 import { memberSlotsByDay } from '../../utils/availabilityUtils';
 import { formatOutingDate } from '../../utils/hubSummaryUtils';
 import { faceColor, MOMENT_ILLUSTRATIONS, wishIllustration } from '../../utils/illustrationUtils';
-import { formatMoments, momentsOfRange } from '../../utils/momentUtils';
+import { formatMoments, momentsOfSlots } from '../../utils/momentUtils';
 import { formatLongDay, formatShortDay } from '../../utils/proposalCalendarUtils';
 import { ChoiceTileData, ChoiceTiles } from './ChoiceTiles';
 
@@ -37,15 +37,15 @@ export const GuestTicketBody: React.FC<GuestTicketBodyProps> = ({
   const note = outing.description?.trim();
 
   const dayTiles = [...scheduling.days].sort().map((day): ChoiceTileData => {
-    const slot = organizerSlots[day];
-    const moments = slot ? momentsOfRange(slot) : [];
-    const detail = slot ? formatMoments(moments) : undefined;
+    const slots = organizerSlots[day];
+    const moments = slots ? momentsOfSlots(slots) : [];
+    const detail = slots ? formatMoments(moments) : undefined;
     return {
       id: day,
       title: formatShortDay(day),
       detail,
       accessibilityLabel: [formatLongDay(day), detail?.toLowerCase()].filter(Boolean).join(', '),
-      illustrations: slot
+      illustrations: slots
         ? moments.map((moment) => MOMENT_ILLUSTRATIONS[moment])
         : [{ icon: 'calendar', color: ILLUSTRATION_COLORS.paper }],
       isSelected: choice.selectedDays.includes(day),

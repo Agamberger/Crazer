@@ -3,14 +3,12 @@ import { activityVotesService } from '../services/activityVotesService';
 import { outingPlanningService } from '../services/outingPlanningService';
 import { outingService } from '../services/outingService';
 import { useOutingPlanningStore } from '../store/useOutingPlanningStore';
-import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
 import { useOutingsStore } from '../store/useOutingsStore';
 
 jest.mock('@/shared/lib/supabase', () => ({ supabase: {} }));
 jest.mock('../services/outingPlanningService', () => ({
   outingPlanningService: {
     applyPlanning: jest.fn(),
-    setMyAvailability: jest.fn(),
     subscribeToPlanning: jest.fn(),
   },
 }));
@@ -127,31 +125,6 @@ describe('useOutingPlanningStore', () => {
       'already placed',
     );
     expect(useOutingPlanningStore.getState().error).toBe('already placed');
-    expect(useOutingPlanningStore.getState().isSaving).toBe(false);
-  });
-
-  it('setMyAvailability saves the slot and refreshes the scheduling', async () => {
-    planning.setMyAvailability.mockResolvedValue();
-    const fetchScheduling = jest
-      .spyOn(useOutingSchedulingStore.getState(), 'fetchScheduling')
-      .mockResolvedValue(null);
-
-    await useOutingPlanningStore
-      .getState()
-      .setMyAvailability('o1', '2026-11-14', { start: '20:00', end: '23:00' });
-
-    expect(planning.setMyAvailability).toHaveBeenCalledWith('o1', '2026-11-14', {
-      start: '20:00',
-      end: '23:00',
-    });
-    expect(fetchScheduling).toHaveBeenCalledWith(OUTING);
-  });
-
-  it('setMyAvailability rethrows failures', async () => {
-    planning.setMyAvailability.mockRejectedValue(new Error('not a candidate day'));
-    await expect(
-      useOutingPlanningStore.getState().setMyAvailability('o1', 'x', { start: '1', end: '2' }),
-    ).rejects.toThrow('not a candidate day');
     expect(useOutingPlanningStore.getState().isSaving).toBe(false);
   });
 });

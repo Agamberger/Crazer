@@ -1,7 +1,6 @@
 import { OutingRow, PlannedOutingRow } from '@/shared/types';
-import { TimeRange } from '@/shared/components';
 import { isKeptStep } from '@/shared/utils/outingUtils';
-import { DayKey } from '../types/scheduling';
+import { DayKey, DaySlots } from '../types/scheduling';
 import { buildStartDate, DEFAULT_TIME_RANGE, toDayKey } from './availabilityUtils';
 import { DEFAULT_STEP_DURATION_MIN } from './planningUtils';
 
@@ -38,11 +37,11 @@ export const defaultProgrammeStart = (
   outing: Pick<OutingRow, 'start_date'>,
   days: ReadonlyArray<DayKey>,
   now: Date,
-  slots: Record<DayKey, TimeRange> = {},
+  slots: DaySlots = {},
 ): string => {
   if (outing.start_date) return new Date(outing.start_date).toISOString();
   const firstDay = [...days].sort()[0] ?? toDayKey(now);
-  return buildStartDate(firstDay, (slots[firstDay] ?? DEFAULT_TIME_RANGE).start);
+  return buildStartDate(firstDay, (slots[firstDay]?.[0] ?? DEFAULT_TIME_RANGE).start);
 };
 
 /**

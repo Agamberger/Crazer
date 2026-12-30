@@ -9,7 +9,7 @@ export type GroupAction =
   | { kind: 'takeAllDays' }
   | { kind: 'wantAllWishes' }
   | { kind: 'proposeDays' }
-  | { kind: 'decideDay'; day: DayKey }
+  | { kind: 'decideDay'; day: DayKey; moment?: string }
   | { kind: 'addWish' }
   | { kind: 'pickWishes' }
   | { kind: 'decideWishes'; titles: ReadonlyArray<string> }

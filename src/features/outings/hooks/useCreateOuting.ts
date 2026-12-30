@@ -1,15 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/features/auth';
-import { UserSearchResult, useFriendsStore } from '@/features/profil';
+import { UserSearchResult } from '@/features/profil';
 import { toast } from '@/shared/store/useToastStore';
 import { useActivityVotesStore } from '../store/useActivityVotesStore';
 import { useOutingsStore } from '../store/useOutingsStore';
 import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
-import { CreationStage, OutingWish, RepeatedOuting } from '../types/creation';
+import { CreationStage, FriendsStatus, OutingWish, RepeatedOuting } from '../types/creation';
 import { Sending } from '../types/sending';
 import { toggleAll, toTicketPerson } from '../utils/inviteeUtils';
-import { momentsToRange, suggestOutingTitle } from '../utils/momentUtils';
+import { momentsToSlots, suggestOutingTitle } from '../utils/momentUtils';
 import { addWish, isSameWish, removeWish, resolveTypedWish } from '../utils/wishUtils';
+import { useAcceptedFriends } from './useAcceptedFriends';
 import { DayProposals, useDayProposals } from './useDayProposals';
 
 /** A saved place the outing is created around (it becomes the first wish). */
@@ -19,8 +20,6 @@ export interface CreationPlace {
 }
 
 const STAGES: ReadonlyArray<CreationStage> = ['who', 'when', 'wishes', 'invitation'];
-
-export type FriendsStatus = 'loading' | 'ready' | 'error';
 
 export interface UseCreateOutingResult {
   stage: CreationStage;
@@ -87,8 +86,6 @@ export const useCreateOuting = (
 ): UseCreateOutingResult => {
   const { user } = useAuth();
   const userId = user?.id ?? null;
-  const allFriends = useFriendsStore((state) => state.friends);
-  const fetchFriendsList = useFriendsStore((state) => state.fetchFriendsList);
   const createOutingWithInvites = useOutingSchedulingStore((s) => s.createOutingWithInvites);
   const inviteFriends = useOutingSchedulingStore((state) => state.inviteFriends);
   const updateOuting = useOutingsStore((state) => state.updateOuting);
@@ -96,7 +93,7 @@ export const useCreateOuting = (
 
   const [stage, setStage] = useState<CreationStage>('who');
   const [isGoingBack, setIsGoingBack] = useState(false);
-  const [friendsStatus, setFriendsStatus] = useState<FriendsStatus>('loading');
+  const { friends, friendsStatus, retryFriends } = useAcceptedFriends();
   const [selectedIds, setSelectedIds] = useState<string[]>([...(repeated?.friendIds ?? [])]);
   const [today] = useState(() => new Date());
   const proposals = useDayProposals(today);
@@ -123,23 +120,6 @@ export const useCreateOuting = (
     };
   }, []);
 
-  const loadFriends = useCallback(async () => {
-    if (!userId) return;
-    setFriendsStatus('loading');
-    await fetchFriendsList(userId);
-    if (isMounted.current) {
-      setFriendsStatus(useFriendsStore.getState().error ? 'error' : 'ready');
-    }
-  }, [userId, fetchFriendsList]);
-
-  useEffect(() => {
-    void loadFriends();
-  }, [loadFriends]);
-
-  const friends = useMemo(
-    () => allFriends.filter((friend) => friend.friendshipStatus === 'accepted'),
-    [allFriends],
-  );
   // Someone who is no longer a friend cannot be invited, and would make every invitation fail.
   const invitees = friends.filter((friend) => selectedIds.includes(friend.id));
   const inviteeIds = invitees.map((friend) => friend.id);
@@ -220,7 +200,7 @@ export const useCreateOuting = (
         outingType: null,
         days,
         slots: Object.fromEntries(
-          days.map((day) => [day, momentsToRange(momentsByDay[day] ?? [])]),
+          days.map((day) => [day, momentsToSlots(momentsByDay[day] ?? [])]),
         ),
         inviteeIds: [],
       });
@@ -247,7 +227,7 @@ export const useCreateOuting = (
     back: () => openStage(stageAt(-1)),
     friends,
     friendsStatus: friends.length > 0 ? 'ready' : friendsStatus,
-    retryFriends: () => void loadFriends(),
+    retryFriends,
     invitees,
     lastInviteeId: [...selectedIds].reverse().find((id) => inviteeIds.includes(id)) ?? null,
     toggleInvitees: (ids) => setSelectedIds((current) => toggleAll(current, ids)),

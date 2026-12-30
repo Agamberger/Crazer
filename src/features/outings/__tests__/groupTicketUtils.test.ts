@@ -8,6 +8,7 @@ import {
   involvedMembers,
   keepDayLabel,
   keepWishesLabel,
+  keptMoment,
   leadingIds,
   proposedDay,
   proposedWishIds,
@@ -32,6 +33,7 @@ const MEMBERS = [
 const RECAP: DayRecap = {
   day: '2027-01-08',
   availableMembers: [MEMBERS[0]],
+  commonSlots: [{ start: '18:00', end: '23:00' }],
   commonSlot: { start: '18:00', end: '23:00' },
 };
 
@@ -150,6 +152,18 @@ describe('groupActionLabel', () => {
     expect(keepWishesLabel([])).toBe('Coche une envie');
   });
 
+  it('names the moment too, when the group could also meet at another one', () => {
+    const recaps = [
+      { ...RECAP, commonSlots: [{ start: '09:00', end: '12:00' }, ...RECAP.commonSlots] },
+    ];
+    expect(keptMoment([RECAP], RECAP.day)).toBeUndefined();
+    const action = groupAction(situation({ isOrganizer: true, recaps }));
+    expect(groupActionLabel(action, true, undefined, [RECAP.day])).toBe('On dit vendredi soir ?');
+    expect(keepDayLabel(RECAP.day, [RECAP.day], keptMoment(recaps, RECAP.day))).toBe(
+      'Garder vendredi soir',
+    );
+  });
+
   it('names the day, with its number when two of them share it', () => {
     const action = { kind: 'decideDay', day: '2027-01-08' } as const;
     const label = (days: string[]) => groupActionLabel(action, true, undefined, days);
@@ -162,6 +176,7 @@ describe('what is proposed to the organizer', () => {
   const day = (key: string, people: OutingMember[], hasSlot = true): DayRecap => ({
     day: key,
     availableMembers: people,
+    commonSlots: hasSlot ? [{ start: '18:00', end: '23:00' }] : [],
     commonSlot: hasSlot ? { start: '18:00', end: '23:00' } : null,
   });
   const [alice, bob, ines, tom] = MEMBERS;

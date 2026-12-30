@@ -4,9 +4,13 @@ import {
   AvailabilitySlot,
   DayKey,
   DayRecap,
+  DaySlots,
   MemberAvailability,
   OutingMember,
+  OutingScheduling,
 } from '../types/scheduling';
+import { intersectSlots, longestSlot, mergeSlots } from './slotUtils';
+import { toMinutes } from './timeUtils';
 
 /** Default slot proposed when a day is selected (evening outing). */
 export const DEFAULT_TIME_RANGE: TimeRange = { start: '18:00', end: '23:00' };
@@ -37,65 +41,63 @@ export const formatDayLabel = (day: DayKey): string =>
 /** Postgres `time` (`HH:mm:ss`) → `HH:mm`. */
 export const normalizeTime = (time: string): string => time.slice(0, 5);
 
-/** Day + `HH:mm` → ISO timestamp (local time). */
-export const buildStartDate = (day: DayKey, time: string): string => {
+/** Day + minutes since its midnight (may go past midnight) → ISO timestamp, local time. */
+export const dateAtMinutes = (day: DayKey, minutes: number): string => {
   const date = dayKeyToDate(day);
-  const [hours, minutes] = time.split(':').map(Number);
-  date.setHours(hours || 0, minutes || 0, 0, 0);
+  date.setHours(0, minutes, 0, 0);
   return date.toISOString();
 };
 
-/** Intersection of several time ranges, `null` when empty. */
-export const intersectTimeRanges = (ranges: ReadonlyArray<TimeRange>): TimeRange | null => {
-  if (ranges.length === 0) return null;
-  const start = ranges.reduce((max, r) => (r.start > max ? r.start : max), ranges[0].start);
-  const end = ranges.reduce((min, r) => (r.end < min ? r.end : min), ranges[0].end);
-  return end > start ? { start, end } : null;
-};
+/** Day + `HH:mm` → ISO timestamp (local time). */
+export const buildStartDate = (day: DayKey, time: string): string =>
+  dateAtMinutes(day, toMinutes(time));
 
-/** Converts the wizard's per-day slots into the RPC payload, sorted by day. */
-export const slotsToPayload = (
-  days: ReadonlyArray<DayKey>,
-  slots: Record<DayKey, TimeRange>,
-): AvailabilitySlot[] =>
-  [...days]
-    .sort()
-    .filter((day) => slots[day] !== undefined)
-    .map((day) => ({ day, start: slots[day].start, end: slots[day].end }));
+/** Converts the slots of the days into the RPC payload, sorted, with no overlap. */
+export const slotsToPayload = (days: ReadonlyArray<DayKey>, slots: DaySlots): AvailabilitySlot[] =>
+  [...days].sort().flatMap((day) => mergeSlots(slots[day] ?? []).map((slot) => ({ day, ...slot })));
 
 /**
  * Slots of one member, per day.
  * @param availabilities slots of every member of the outing.
  * @param userId the member.
- * @returns the member's slot of each day they are available.
+ * @returns the member's separate slots of each day they are available.
  */
 export const memberSlotsByDay = (
   availabilities: ReadonlyArray<MemberAvailability>,
   userId: string,
-): Record<DayKey, TimeRange> =>
-  Object.fromEntries(
-    availabilities
-      .filter((slot) => slot.userId === userId)
-      .map((slot) => [slot.day, { start: slot.start, end: slot.end }]),
+): DaySlots => {
+  const mine = availabilities.filter((slot) => slot.userId === userId);
+  return Object.fromEntries(
+    mine.map(({ day }) => [day, mergeSlots(mine.filter((slot) => slot.day === day))]),
   );
+};
+
+/** Hours proposed to a guest for a day: those of the organizer, so that the answers overlap. */
+export const organizerSlotsOn = (
+  scheduling: OutingScheduling | null,
+  organizerId: string,
+  day: DayKey,
+): TimeRange[] =>
+  memberSlotsByDay(scheduling?.availabilities ?? [], organizerId)[day] ?? [DEFAULT_TIME_RANGE];
 
 /** Same days (order ignored). */
 export const haveSameDays = (a: ReadonlyArray<DayKey>, b: ReadonlyArray<DayKey>): boolean =>
   a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
-/** Same slot for each day of both records. */
-export const haveSameSlots = (
-  a: Record<DayKey, TimeRange>,
-  b: Record<DayKey, TimeRange>,
-): boolean =>
-  haveSameDays(Object.keys(a), Object.keys(b)) &&
-  Object.keys(a).every((day) => a[day].start === b[day].start && a[day].end === b[day].end);
+/** Same times for each day of both records, however they are cut into slots. */
+export const haveSameSlots = (a: DaySlots, b: DaySlots): boolean => {
+  const timesOf = (slots: DaySlots) =>
+    slotsToPayload(Object.keys(slots), slots)
+      .map(({ day, start, end }) => `${day} ${start} ${end}`)
+      .join();
+  return timesOf(a) === timesOf(b);
+};
 
 /** Members who come to the outing (accepted or « peut-être »). */
 export const attendingMembers = (members: ReadonlyArray<OutingMember>): OutingMember[] =>
   members.filter((m) => ATTENDING_STATUSES.includes(m.status));
 
-/** Live recap: for each candidate day, who is available and their common slot. */
+/** Live recap: for each candidate day, who is available and their common slots. */
 export const computeDayRecaps = (
   days: ReadonlyArray<DayKey>,
   availabilities: ReadonlyArray<MemberAvailability>,
@@ -106,31 +108,13 @@ export const computeDayRecaps = (
   return [...days].sort().map((day) => {
     const daySlots = availabilities.filter((a) => a.day === day);
     const availableMembers = attending.filter((m) => daySlots.some((s) => s.userId === m.userId));
-    const ranges = daySlots
-      .filter((s) => availableMembers.some((m) => m.userId === s.userId))
-      .map(({ start, end }) => ({ start, end }));
-    return { day, availableMembers, commonSlot: intersectTimeRanges(ranges) };
+    const commonSlots = intersectSlots(
+      availableMembers.map((m) => daySlots.filter((s) => s.userId === m.userId)),
+    );
+    return { day, availableMembers, commonSlots, commonSlot: longestSlot(commonSlots) };
   });
 };
 
 /** Number of invitees who have not answered yet. */
 export const countPendingResponses = (members: ReadonlyArray<OutingMember>): number =>
   members.filter((m) => m.status === 'invited').length;
-
-/** Every slot of the drafted range must end after it starts. */
-export const areSlotsValid = (
-  days: ReadonlyArray<DayKey>,
-  slots: Record<DayKey, TimeRange>,
-): boolean =>
-  days.length > 0 && days.every((day) => slots[day] && slots[day].end > slots[day].start);
-
-/**
- * Keeps the slots of kept days and gives a slot to newly selected days.
- * @param proposed slot to start from for each day (the organizer's), else the default evening.
- */
-export const syncSlotsWithDays = (
-  days: ReadonlyArray<DayKey>,
-  slots: Record<DayKey, TimeRange>,
-  proposed: Record<DayKey, TimeRange> = {},
-): Record<DayKey, TimeRange> =>
-  Object.fromEntries(days.map((day) => [day, slots[day] ?? proposed[day] ?? DEFAULT_TIME_RANGE]));

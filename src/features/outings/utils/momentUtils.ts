@@ -2,6 +2,8 @@ import { TimeRange } from '@/shared/components';
 import { DayMoment, OutingWish } from '../types/creation';
 import { DayKey } from '../types/scheduling';
 import { dayKeyToDate, DEFAULT_TIME_RANGE, toDayKey } from './availabilityUtils';
+import { mergeSlots } from './slotUtils';
+import { minutesOfDate, toMinutes } from './timeUtils';
 
 /** Moments in the order of the day, with the slot each one stands for (no gap between them). */
 export const DAY_MOMENTS: ReadonlyArray<{ value: DayMoment; label: string; range: TimeRange }> = [
@@ -17,32 +19,18 @@ const WEEKEND_OUTING_TITLE = 'Week-end entre amis';
 const indexOfMoment = (moment: DayMoment): number =>
   DAY_MOMENTS.findIndex(({ value }) => value === moment);
 
-/**
- * Adds or removes a moment of a day. A member has a single slot per day in the database, so the
- * moments always follow each other: adding « Soir » to « Matin » also adds « Aprem », and
- * removing « Aprem » from the whole day keeps « Soir ».
- */
-export const toggleMoment = (moments: ReadonlyArray<DayMoment>, moment: DayMoment): DayMoment[] => {
-  const target = indexOfMoment(moment);
-  const indexes = moments.map(indexOfMoment);
-  if (!moments.includes(moment)) {
-    const first = Math.min(target, ...indexes);
-    const last = Math.max(target, ...indexes);
-    return DAY_MOMENTS.slice(first, last + 1).map(({ value }) => value);
-  }
-  const isBetween = indexes.some((i) => i < target) && indexes.some((i) => i > target);
-  return DAY_MOMENTS.map(({ value }) => value).filter(
-    (value, i) => moments.includes(value) && (isBetween ? i > target : i !== target),
+/** Adds or removes a moment of a day; the others stay as they are. */
+export const toggleMoment = (moments: ReadonlyArray<DayMoment>, moment: DayMoment): DayMoment[] =>
+  DAY_MOMENTS.map(({ value }) => value).filter(
+    (value) => moments.includes(value) !== (value === moment),
   );
-};
 
 /** Whether a moment is over and can no longer be proposed. */
 export const isMomentPast = (day: DayKey, moment: DayMoment, now: Date): boolean => {
   const today = toDayKey(now);
   if (day !== today) return day < today;
   const { end } = DAY_MOMENTS[indexOfMoment(moment)].range;
-  const [hours, minutes] = end.split(':').map(Number);
-  return now.getHours() * 60 + now.getMinutes() >= hours * 60 + minutes;
+  return minutesOfDate(now) >= toMinutes(end);
 };
 
 /** The moments still to come, or the evening when they are all over. */
@@ -56,20 +44,34 @@ export const upcomingMoments = (
 };
 
 /**
- * Slot covering the moments. Without any, the default evening slot: the start of the slot becomes
- * the time of the outing when the day is chosen, so « any time » must not mean 9 in the morning.
+ * Slots covering the moments, those that follow each other in one. Without any, the default
+ * evening slot: the start of a slot becomes the time of the outing when the day is chosen, so
+ * « any time » must not mean 9 in the morning.
  */
-export const momentsToRange = (moments: ReadonlyArray<DayMoment>): TimeRange => {
+export const momentsToSlots = (moments: ReadonlyArray<DayMoment>): TimeRange[] => {
   const covered = DAY_MOMENTS.filter(({ value }) => moments.includes(value));
-  if (covered.length === 0) return DEFAULT_TIME_RANGE;
-  return { start: covered[0].range.start, end: covered[covered.length - 1].range.end };
+  return covered.length === 0
+    ? [DEFAULT_TIME_RANGE]
+    : mergeSlots(covered.map(({ range }) => range));
 };
+
+/** First moment of the day none of the slots goes through, `null` when there is none left. */
+export const freeMomentRange = (slots: ReadonlyArray<TimeRange>): TimeRange | null =>
+  DAY_MOMENTS.find(({ range }) =>
+    slots.every(({ start, end }) => end <= range.start || start >= range.end),
+  )?.range ?? null;
 
 /** Moments a slot goes through; a slot outside of all of them takes the closest one. */
 export const momentsOfRange = ({ start, end }: TimeRange): DayMoment[] => {
   const crossed = DAY_MOMENTS.filter(({ range }) => range.start < end && range.end > start);
   if (crossed.length > 0) return crossed.map(({ value }) => value);
   return [start < DAY_MOMENTS[0].range.start ? 'morning' : 'evening'];
+};
+
+/** Moments several slots go through, in the order of the day. */
+export const momentsOfSlots = (slots: ReadonlyArray<TimeRange>): DayMoment[] => {
+  const crossed = slots.flatMap(momentsOfRange);
+  return DAY_MOMENTS.map(({ value }) => value).filter((value) => crossed.includes(value));
 };
 
 /** « Matin et aprem », « Toute la journée », or the default evening when there is none. */
