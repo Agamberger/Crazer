@@ -118,3 +118,14 @@ export const isShortcutSelected = (
   Object.entries(shortcut.moments).every(([day, moments]) =>
     moments.every((moment) => momentsByDay[day]?.includes(moment)),
   );
+
+const weekdayOf = (day: DayKey): string =>
+  dayKeyToDate(day).toLocaleDateString('fr-FR', { weekday: 'long' });
+
+/** « samedi », or « sam. 9 » when several of the proposed days are the same day of the week. */
+export const nameDay = (day: DayKey, proposed: ReadonlyArray<DayKey>): string => {
+  const isAmbiguous = proposed.some(
+    (other) => other !== day && weekdayOf(other) === weekdayOf(day),
+  );
+  return isAmbiguous ? formatShortDay(day).toLowerCase() : weekdayOf(day);
+};

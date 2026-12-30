@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
-import { Animated, Keyboard, ScrollView, View } from 'react-native';
-import { makeStyles, spacing } from '@/shared/theme';
+import { Animated, Keyboard, StyleSheet } from 'react-native';
+import { spacing } from '@/shared/theme';
 import { followKeyframes } from '@/shared/utils/keyframes';
 import { UseCreateOutingResult } from '../../hooks/useCreateOuting';
-import { useUnfold } from '../../hooks/useUnfold';
 import { inviteActionLabel, sendingLabel, toTicketPerson } from '../../utils/inviteeUtils';
 import { TornTicket } from '../sending/TornTicket';
-import { TICKET_PARTS_HEIGHT } from '../ticket/Ticket';
-import { TICKET_CORNER_RADIUS, TicketFrame } from '../ticket/TicketFrame';
+import { TicketFrame } from '../ticket/TicketFrame';
+import { UnfoldedTicket } from '../ticket/UnfoldedTicket';
 import { InvitationBody } from './InvitationBody';
 
 export interface InvitationTicketProps {
@@ -21,7 +20,7 @@ export interface InvitationTicketProps {
   fanFromBottom: number;
 }
 
-/** The ticket unfolded into the invitation; it scrolls inside when the screen is too small. */
+/** The ticket unfolded into the invitation. */
 export const InvitationTicket: React.FC<InvitationTicketProps> = ({
   creation,
   onOpenWhen,
@@ -29,8 +28,6 @@ export const InvitationTicket: React.FC<InvitationTicketProps> = ({
   isLanded,
   fanFromBottom,
 }) => {
-  const styles = useStyles();
-  const { onLayout, opacity, translateY } = useUnfold(TICKET_PARTS_HEIGHT);
   const [frameHeight, setFrameHeight] = useState(0);
   const people = creation.invitees.map(toTicketPerson);
   const { sending } = creation;
@@ -76,7 +73,7 @@ export const InvitationTicket: React.FC<InvitationTicketProps> = ({
           },
         ],
       }}
-      secondaryAction={people.length > 0 ? createAlone : undefined}
+      secondaryActions={people.length > 0 ? [createAlone] : []}
       secondaryStyle={{
         opacity: followKeyframes(intro, [
           { at: 0, value: 1 },
@@ -90,46 +87,16 @@ export const InvitationTicket: React.FC<InvitationTicketProps> = ({
         isTearing={sending !== null}
         turnOriginY={frameHeight + spacing.sm - fanFromBottom}
       >
-        <View style={styles.window}>
-          <Animated.View
-            style={[styles.body, { opacity, transform: [{ translateY }] }]}
-            onLayout={onLayout}
-            testID="invitation-body"
-          >
-            <ScrollView
-              style={styles.scroll}
-              contentContainerStyle={styles.content}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-            >
-              <InvitationBody creation={creation} people={people} onOpenWhen={onOpenWhen} />
-            </ScrollView>
-          </Animated.View>
-        </View>
+        <UnfoldedTicket testID="invitation-body">
+          <InvitationBody creation={creation} people={people} onOpenWhen={onOpenWhen} />
+        </UnfoldedTicket>
       </TornTicket>
     </TicketFrame>
   );
 };
 
-const useStyles = makeStyles(({ colors }) => ({
-  body: {
-    backgroundColor: colors.primary,
-    borderTopLeftRadius: TICKET_CORNER_RADIUS,
-    borderTopRightRadius: TICKET_CORNER_RADIUS,
-    flexShrink: 1,
-    overflow: 'hidden',
-  },
-  content: {
-    padding: 20,
-  },
+const styles = StyleSheet.create({
   frame: {
     flexShrink: 1,
   },
-  scroll: {
-    flexGrow: 0,
-  },
-  window: {
-    flexShrink: 1,
-    overflow: 'hidden',
-  },
-}));
+});

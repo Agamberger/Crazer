@@ -157,11 +157,11 @@ beforeEach(() => {
   choices.fetchStepChoices.mockResolvedValue(POLL);
 });
 
-describe('OutingThread: when', () => {
+describe('Group ticket: when', () => {
   it('« Je peux » adds the organizer’s slot of the day to mine', async () => {
     mockUserId = 'bob';
     const { getByTestId } = await renderPage();
-    await act(async () => fireEvent.press(getByTestId('when-2026-11-14-toggle')));
+    await act(async () => fireEvent.press(getByTestId('when-2026-11-14')));
     expect(scheduling.setMySlots).toHaveBeenCalledWith('o1', [
       { day: '2026-11-14', start: '18:00', end: '23:00' },
       { day: '2026-11-15', start: '12:00', end: '14:00' },
@@ -171,7 +171,7 @@ describe('OutingThread: when', () => {
   it('« Je peux » again withdraws the day only', async () => {
     mockUserId = 'bob';
     const { getByTestId } = await renderPage();
-    await act(async () => fireEvent.press(getByTestId('when-2026-11-15-toggle')));
+    await act(async () => fireEvent.press(getByTestId('when-2026-11-15')));
     expect(scheduling.setMySlots).toHaveBeenCalledWith('o1', []);
   });
 
@@ -181,51 +181,97 @@ describe('OutingThread: when', () => {
     ]);
     const { getByTestId } = await renderPage();
     scheduling.fetchAvailabilities.mockResolvedValue([]);
-    await act(async () => fireEvent.press(getByTestId('when-2026-11-14-toggle')));
+    await act(async () => fireEvent.press(getByTestId('when-2026-11-14')));
     expect(scheduling.setMySlots).toHaveBeenLastCalledWith('o1', []);
-    await act(async () => fireEvent.press(getByTestId('when-2026-11-14-toggle')));
+    await act(async () => fireEvent.press(getByTestId('when-2026-11-14')));
     expect(scheduling.setMySlots).toHaveBeenLastCalledWith('o1', [
       { day: '2026-11-14', start: '09:00', end: '12:00' },
     ]);
   });
 
-  it('the organizer decides the day even if someone has not answered', async () => {
+  it('the organizer keeps the winner in one tap, even if someone has not answered', async () => {
     const { getByTestId, getByText } = await renderPage();
-    fireEvent.press(getByTestId('btn-decide-day'));
-    expect(getByText('1 ami n’a pas encore répondu.')).toBeTruthy();
-    await act(async () => fireEvent.press(getByTestId('btn-choose-day-2026-11-15')));
+    expect(getByTestId('btn-group-action')).toHaveTextContent(/On dit dimanche \?/);
+    await act(async () => fireEvent.press(getByTestId('btn-group-action')));
+    expect(updateOuting).toHaveBeenCalledWith('o1', {
+      status: 'planned',
+      start_date: new Date(2026, 10, 15, 12, 0).toISOString(),
+    });
+    expect(getByText('On fait quoi ?')).toBeTruthy();
+  });
+
+  it('the organizer keeps another day, without changing their own vote', async () => {
+    const { getByTestId } = await renderPage();
+    fireEvent.press(getByTestId('btn-group-pick'));
+    expect(getByTestId('when-2026-11-15')).toBeChecked();
+    fireEvent.press(getByTestId('when-2026-11-14'));
+    expect(scheduling.setMySlots).not.toHaveBeenCalled();
+    expect(getByTestId('btn-group-action')).toHaveTextContent(/On dit samedi \?/);
+    await act(async () => fireEvent.press(getByTestId('btn-group-action')));
     expect(updateOuting).toHaveBeenCalledWith(
       'o1',
-      expect.objectContaining({ status: 'planned', start_date: expect.any(String) }),
+      expect.objectContaining({ start_date: new Date(2026, 10, 14, 18, 0).toISOString() }),
     );
+  });
+
+  it('stays on the days when the choice could not be saved', async () => {
+    updateOuting.mockResolvedValue(null);
+    const { getByTestId } = await renderPage();
+    await act(async () => fireEvent.press(getByTestId('btn-group-action')));
+    expect(getByTestId('when-2026-11-15')).toBeTruthy();
+    expect(useToastStore.getState().queue[0].message).toMatch(/Impossible de planifier/);
   });
 });
 
-describe('OutingThread: wishes', () => {
-  it('several wishes are chained in the order they were picked', async () => {
+describe('Group ticket: wishes', () => {
+  it('without a winner, the organizer picks wishes, done in the order they were picked', async () => {
     const { getByTestId } = await renderPage();
-    fireEvent.press(getByTestId('btn-decide-wishes'));
-    fireEvent.press(getByTestId('pick-a2'));
-    fireEvent.press(getByTestId('pick-a1'));
-    await act(async () => fireEvent.press(getByTestId('btn-confirm-wishes')));
+    fireEvent.press(getByTestId('ticket-wishes'));
+    expect(getByTestId('btn-group-action')).toHaveTextContent(/Choisir ce qu’on fait/);
+    fireEvent.press(getByTestId('btn-group-action'));
+    expect(getByTestId('btn-group-action')).toBeDisabled();
+    fireEvent.press(getByTestId('wish-a2'));
+    fireEvent.press(getByTestId('wish-a1'));
+    expect(votes.castVote).not.toHaveBeenCalled();
+    expect(getByTestId('btn-group-action')).toHaveTextContent(/On garde Ciné et Bowling \?/);
+    await act(async () => fireEvent.press(getByTestId('btn-group-action')));
     expect(placeActivity.mock.calls.map(([placement]) => placement.activityId)).toEqual([
       'a2',
       'a1',
     ]);
   });
 
+  it('the most wanted wish is proposed, and comes back after another choice', async () => {
+    votes.fetchVotes.mockResolvedValue([{ activityId: 'a2', userId: 'bob', vote: 'accepted' }]);
+    const { getByTestId } = await renderPage();
+    fireEvent.press(getByTestId('ticket-wishes'));
+    expect(getByTestId('btn-group-action')).toHaveTextContent(/On garde Ciné \?/);
+    fireEvent.press(getByTestId('btn-group-pick'));
+    fireEvent.press(getByTestId('wish-a1'));
+    fireEvent.press(getByTestId('ticket-who'));
+    fireEvent.press(getByTestId('ticket-wishes'));
+    expect(getByTestId('btn-group-action')).toHaveTextContent(/On garde Ciné et Bowling \?/);
+    fireEvent.press(getByTestId('btn-group-pick'));
+    fireEvent.press(getByTestId('btn-group-pick'));
+    expect(getByTestId('btn-group-action')).toHaveTextContent(/On garde Ciné \?/);
+  });
+
   it('a guest cannot decide', async () => {
     mockUserId = 'bob';
-    const { queryByTestId, getByTestId } = await renderPage();
+    const { getByTestId, queryByTestId } = await renderPage();
+    expect(getByTestId('btn-group-action')).not.toHaveTextContent(/On dit/);
+    expect(queryByTestId('btn-group-pick')).toBeNull();
+    fireEvent.press(getByTestId('ticket-wishes'));
     expect(getByTestId('btn-thread-add-wish')).toBeTruthy();
-    expect(queryByTestId('btn-decide-wishes')).toBeNull();
-    expect(queryByTestId('btn-decide-day')).toBeNull();
+    expect(getByTestId('btn-group-action')).not.toHaveTextContent(/On garde|Choisir/);
+    expect(queryByTestId('btn-group-pick')).toBeNull();
   });
 
   it('a wish typed in the sheet is added to the group’s', async () => {
     votes.proposeActivity.mockResolvedValue(wish('a3', 'Laser game'));
     votes.castVote.mockResolvedValue(undefined);
     const { getByTestId, queryByTestId } = await renderPage();
+    fireEvent.press(getByTestId('ticket-wishes'));
     fireEvent.press(getByTestId('btn-thread-add-wish'));
     fireEvent.changeText(getByTestId('input-idea'), ' Laser game ');
     await act(async () => fireEvent.press(getByTestId('btn-propose-idea')));
@@ -238,11 +284,33 @@ describe('OutingThread: wishes', () => {
   it('keeps the sheet open with an error when the idea is not saved', async () => {
     votes.proposeActivity.mockRejectedValue(new Error('offline'));
     const { getByTestId, getByText } = await renderPage();
+    fireEvent.press(getByTestId('ticket-wishes'));
     fireEvent.press(getByTestId('btn-thread-add-wish'));
     fireEvent.changeText(getByTestId('input-idea'), 'Laser game');
     await act(async () => fireEvent.press(getByTestId('btn-propose-idea')));
     expect(getByText('Impossible d’enregistrer cette idée. Réessaie.')).toBeTruthy();
     expect(getByTestId('input-idea').props.value).toBe('Laser game');
+  });
+});
+
+describe('OutingThread: before the date or the programme', () => {
+  it('with steps but no date, the days are still chosen on the page', async () => {
+    mockUserId = 'bob';
+    setSteps([STEP]);
+    const { getByTestId, queryByTestId } = await renderPage();
+    expect(queryByTestId('btn-group-action')).toBeNull();
+    await act(async () => fireEvent.press(getByTestId('when-2026-11-15-toggle')));
+    expect(scheduling.setMySlots).toHaveBeenCalledWith('o1', []);
+  });
+
+  it('on the day without a programme, the page replaces the ticket to start the outing', async () => {
+    useOutingsStore.setState({
+      outings: [{ ...OUTING, status: 'planned', start_date: new Date().toISOString() }],
+    });
+    const { getByTestId, queryByTestId } = await renderPage();
+    expect(getByTestId('btn-start-outing')).toBeTruthy();
+    expect(getByTestId('btn-decide-wishes')).toBeTruthy();
+    expect(queryByTestId('btn-group-action')).toBeNull();
   });
 });
 
@@ -370,6 +438,7 @@ describe('OutingThread: options of a step', () => {
     votes.fetchActivities.mockResolvedValue([wish('a1', 'Resto')]);
     votes.castVote.mockResolvedValue(undefined);
     const { getByTestId } = await renderPage();
+    fireEvent.press(getByTestId('ticket-wishes'));
     fireEvent.press(getByTestId('btn-thread-add-wish'));
     fireEvent.changeText(getByTestId('input-idea'), ' resto ');
     await act(async () => fireEvent.press(getByTestId('btn-propose-idea')));
@@ -468,6 +537,7 @@ describe('OutingThread: live', () => {
 describe('OutingThread: map', () => {
   it('is hidden without a known position, and opens in full page otherwise', async () => {
     const { queryByTestId, getByTestId } = await renderPage();
+    fireEvent.press(getByTestId('ticket-wishes'));
     expect(queryByTestId('outing-map')).toBeNull();
 
     act(() =>

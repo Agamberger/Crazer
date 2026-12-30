@@ -1,14 +1,19 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, ConfirmDialog, EmptyState, IconButton, Loader, Screen } from '@/shared/components';
-import { toast } from '@/shared/store/useToastStore';
+import { EmptyState, IconButton, Loader, Screen } from '@/shared/components';
 import { spacing } from '@/shared/theme';
 import { useMyAnswer } from '../../hooks/useMyAnswer';
+import { useNow } from '../../hooks/useNow';
 import { useOutingHub } from '../../hooks/useOutingHub';
 import { useOutingsStore } from '../../store/useOutingsStore';
 import { HubSection } from '../../types/hub';
+import { isAtTicketStage } from '../../utils/guestAnswerUtils';
+import { canStartOuting } from '../../utils/liveUtils';
+import { GroupTicket } from '../group/GroupTicket';
+import { GuestInvitation } from '../guest/GuestInvitation';
 import { AnswerBar } from '../thread/AnswerBar';
 import { OutingThread } from '../thread/OutingThread';
+import { DeleteOutingButton } from './DeleteOutingButton';
 import { WhatPanel } from './WhatPanel';
 import { OutingHubTitle } from './OutingHubTitle';
 import { WhenPanel } from './WhenPanel';
@@ -22,16 +27,17 @@ export interface OutingHubProps {
 }
 
 /**
- * Main screen of an outing, the same for the organizer and the guests: its name, then one thread
- * (`OutingThread`). An invitee reads it before answering, from the bar at the bottom. The
+ * Main screen of an outing. While it is prepared, it is a ticket: an invitee answers on theirs
+ * (`GuestInvitation`), the group chooses on the common one (`GroupTicket`). Once there is a
+ * programme, or on the day, it is one thread (`OutingThread`), with a bar to answer. The
  * « Quand ? », « Qui ? » and « Quoi ? » panels hold the details of each part.
  */
 export const OutingHub: React.FC<OutingHubProps> = ({ outingId, onClose, onOpenPlanning }) => {
   const hub = useOutingHub(outingId);
   const [openSection, setOpenSection] = useState<HubSection | null>(null);
-  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const deleteOuting = useOutingsStore((state) => state.deleteOuting);
+  const [isTicketHeld, setIsTicketHeld] = useState(false);
+  const steps = useOutingsStore((state) => state.plannedOutings);
+  const now = useNow(true);
   const { outing } = hub;
   const { myStatus, isSaving, answer } = useMyAnswer(
     outing ?? { id: outingId, created_by: '' },
@@ -40,15 +46,6 @@ export const OutingHub: React.FC<OutingHubProps> = ({ outingId, onClose, onOpenP
     hub.isOrganizer,
     true,
   );
-
-  const confirmDelete = async () => {
-    setIsDeleting(true);
-    const deleted = await deleteOuting(outingId);
-    setIsDeleting(false);
-    setIsConfirmingDelete(false);
-    if (deleted) onClose();
-    else toast.error('Impossible de supprimer la sortie.', { title: 'Erreur' });
-  };
 
   const header = (
     <View style={styles.header}>
@@ -62,7 +59,10 @@ export const OutingHub: React.FC<OutingHubProps> = ({ outingId, onClose, onOpenP
     </View>
   );
 
-  if (!outing) {
+  /** The ticket or the page comes at once, never one after the other. */
+  const isLoading = !hub.error && !(hub.scheduling && hub.hasLoadedProgramme);
+
+  if (!outing || isLoading) {
     return (
       <Screen header={header} testID="outing-hub">
         {hub.error ? (
@@ -78,15 +78,48 @@ export const OutingHub: React.FC<OutingHubProps> = ({ outingId, onClose, onOpenP
     );
   }
 
-  const answerBar =
-    myStatus === 'invited' || myStatus === 'declined' ? (
-      <AnswerBar status={myStatus} disabled={isSaving} onAnswer={(status) => void answer(status)} />
-    ) : undefined;
+  const isAnswering = myStatus === 'invited' || myStatus === 'declined';
+  const answerBar = isAnswering ? (
+    <AnswerBar status={myStatus} disabled={isSaving} onAnswer={(status) => void answer(status)} />
+  ) : undefined;
 
-  return (
+  const isAtTicket = isAtTicketStage(outing, steps);
+  const isOnGuestTicket = isTicketHeld || (isAnswering && isAtTicket);
+  // On the day, the page takes over: it is where the outing starts.
+  const isOnGroupTicket = !isAnswering && isAtTicket && !canStartOuting(outing, now);
+
+  const page = (
     <Screen scrollable avoidKeyboard header={header} footer={answerBar} testID="outing-hub">
       <OutingHubTitle title={outing.title} editable={hub.isOrganizer} onRename={hub.rename} />
       <OutingThread outing={outing} hub={hub} onOpenSection={setOpenSection} />
+      {hub.isOrganizer ? (
+        <DeleteOutingButton outing={outing} onDeleted={onClose} style={styles.deleteButton} />
+      ) : null}
+    </Screen>
+  );
+
+  return (
+    <View style={styles.container}>
+      {isOnGuestTicket && hub.scheduling && hub.userId ? (
+        <GuestInvitation
+          outing={outing}
+          scheduling={hub.scheduling}
+          userId={hub.userId}
+          onClose={onClose}
+          onOpenWho={() => setOpenSection('who')}
+          onHold={setIsTicketHeld}
+        />
+      ) : isOnGroupTicket && hub.scheduling && hub.userId ? (
+        <GroupTicket
+          outing={outing}
+          hub={hub}
+          userId={hub.userId}
+          onClose={onClose}
+          onOpenSection={setOpenSection}
+        />
+      ) : (
+        page
+      )}
       <WhenPanel
         visible={openSection === 'when'}
         onClose={() => setOpenSection(null)}
@@ -105,29 +138,6 @@ export const OutingHub: React.FC<OutingHubProps> = ({ outingId, onClose, onOpenP
         isOrganizer={hub.isOrganizer}
         onOpenPlanning={onOpenPlanning}
       />
-      {hub.isOrganizer ? (
-        <Button
-          title="Supprimer la sortie"
-          variant="danger"
-          leftIcon="trash-outline"
-          fullWidth
-          loading={isDeleting}
-          onPress={() => setIsConfirmingDelete(true)}
-          style={styles.deleteButton}
-          testID="btn-hub-delete"
-        />
-      ) : null}
-      <ConfirmDialog
-        visible={isConfirmingDelete}
-        title="Supprimer la sortie"
-        message={`Êtes-vous sûr de vouloir supprimer "${outing.title}" ? Cette action est définitive.`}
-        confirmLabel="Supprimer"
-        destructive
-        loading={isDeleting}
-        onConfirm={() => void confirmDelete()}
-        onCancel={() => setIsConfirmingDelete(false)}
-        testID="confirm-delete-outing"
-      />
       <WhoPanel
         visible={openSection === 'who'}
         onClose={() => setOpenSection(null)}
@@ -137,11 +147,14 @@ export const OutingHub: React.FC<OutingHubProps> = ({ outingId, onClose, onOpenP
         userId={hub.userId}
         isOrganizer={hub.isOrganizer}
       />
-    </Screen>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
   deleteButton: {
     marginTop: spacing.xl,
   },

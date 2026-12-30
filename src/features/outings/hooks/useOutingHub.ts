@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useAuth } from '@/features/auth';
 import { toast } from '@/shared/store/useToastStore';
@@ -18,6 +18,8 @@ export interface UseOutingHubResult {
   pendingCount: number;
   members: OutingMember[];
   isLoading: boolean;
+  /** The steps and the wishes were asked for, and came back (or failed). */
+  hasLoadedProgramme: boolean;
   error: string | null;
   /** Renames the outing (organizer); resolves with `true` on success. */
   rename: (title: string) => Promise<boolean>;
@@ -39,6 +41,7 @@ export const useOutingHub = (outingId: string): UseOutingHubResult => {
   const selectOuting = useOutingsStore((state) => state.selectOuting);
   const fetchPlannedOutings = useOutingsStore((state) => state.fetchPlannedOutings);
   const refreshOuting = useOutingsStore((state) => state.refreshOuting);
+  const [programmeLoadedFor, setProgrammeLoadedFor] = useState<string | null>(null);
   const fetchAnswers = useOutingAnswersStore((state) => state.fetchAnswers);
   const fetchActivities = useActivityVotesStore((state) => state.fetchActivities);
 
@@ -52,11 +55,13 @@ export const useOutingHub = (outingId: string): UseOutingHubResult => {
   useFocusEffect(
     useCallback(() => {
       selectOuting(outingId);
-      void fetchPlannedOutings(outingId);
+      void (async () => {
+        await Promise.all([fetchPlannedOutings(outingId), fetchActivities(outingId)]);
+        setProgrammeLoadedFor(outingId);
+      })();
       // The one known from the list may be old: a date chosen, or the outing started since.
       void refreshOuting(outingId);
       void fetchAnswers(outingId);
-      void fetchActivities(outingId);
     }, [outingId, selectOuting, fetchPlannedOutings, refreshOuting, fetchAnswers, fetchActivities]),
   );
 
@@ -82,6 +87,7 @@ export const useOutingHub = (outingId: string): UseOutingHubResult => {
     pendingCount,
     members,
     isLoading: isLoading && !scheduling,
+    hasLoadedProgramme: programmeLoadedFor === outingId,
     error,
     rename,
   };

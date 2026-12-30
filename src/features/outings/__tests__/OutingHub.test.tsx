@@ -76,6 +76,18 @@ const onOpenPlanning = jest.fn();
 const renderHub = () =>
   render(<OutingHub outingId="o1" onClose={onClose} onOpenPlanning={onOpenPlanning} />);
 
+type Hub = ReturnType<typeof renderHub>;
+
+/** The outing is loaded, then its menu is opened. */
+const openMenu = async ({ findByTestId }: Hub) =>
+  fireEvent.press(await findByTestId('btn-group-menu'));
+
+/** « Avec » of the ticket, then its details. */
+const openWho = async ({ findByTestId, getByTestId }: Hub) => {
+  fireEvent.press(await findByTestId('ticket-who'));
+  fireEvent.press(getByTestId('hub-row-who'));
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockUserId = 'alice';
@@ -107,12 +119,13 @@ beforeEach(() => {
 });
 
 describe('OutingHub', () => {
-  it('shows who comes, the days and the wishes in one page', async () => {
-    const { getByTestId, findByTestId, getByText, getByLabelText } = renderHub();
+  it('shows who comes, the days and the wishes on one ticket', async () => {
+    const { getByTestId, findByTestId, getByText } = renderHub();
 
-    expect(getByTestId('hub-title-input').props.value).toBe('Glouglou');
     expect(await findByTestId('when-2026-11-14')).toHaveTextContent(/18h – 23h/);
-    expect(getByLabelText('1 participant · 1 en attente')).toBeTruthy();
+    expect(getByTestId('hub-title')).toHaveTextContent('Glouglou');
+    expect(getByTestId('ticket-who')).toHaveTextContent(/1\/2/);
+    fireEvent.press(getByTestId('ticket-wishes'));
     expect(getByText('On fait quoi ?')).toBeTruthy();
     expect(fetchAnswers).toHaveBeenCalledWith('o1');
     expect(fetchActivities).toHaveBeenCalledWith('o1');
@@ -134,10 +147,10 @@ describe('OutingHub', () => {
   it('l’organisateur supprime la sortie après confirmation, quel que soit son statut', async () => {
     const deleteOuting = jest.fn().mockResolvedValue(true);
     useOutingsStore.setState({ outings: [{ ...OUTING, status: 'cancelled' }], deleteOuting });
-    const { getByTestId, queryByTestId } = renderHub();
+    const { getByTestId, queryByTestId, findByTestId } = renderHub();
     expect(queryByTestId('confirm-delete-outing-confirm')).toBeNull();
 
-    fireEvent.press(getByTestId('btn-hub-delete'));
+    fireEvent.press(await findByTestId('btn-hub-delete'));
     expect(deleteOuting).not.toHaveBeenCalled();
     await act(async () => {
       fireEvent.press(getByTestId('confirm-delete-outing-confirm'));
@@ -150,7 +163,9 @@ describe('OutingHub', () => {
   it('garde la sortie ouverte si la suppression échoue', async () => {
     const deleteOuting = jest.fn().mockResolvedValue(false);
     useOutingsStore.setState({ deleteOuting });
-    const { getByTestId } = renderHub();
+    const hub = renderHub();
+    const { getByTestId } = hub;
+    await openMenu(hub);
     fireEvent.press(getByTestId('btn-hub-delete'));
     await act(async () => {
       fireEvent.press(getByTestId('confirm-delete-outing-confirm'));
@@ -175,7 +190,9 @@ describe('OutingHub', () => {
 
   it('renomme la sortie quand le champ perd le focus', async () => {
     updateOuting.mockResolvedValue({ ...OUTING, title: 'Bowling' });
-    const { getByTestId } = renderHub();
+    const hub = renderHub();
+    const { getByTestId } = hub;
+    await openMenu(hub);
     fireEvent.changeText(getByTestId('hub-title-input'), ' Bowling ');
     await act(async () => {
       fireEvent(getByTestId('hub-title-input'), 'blur');
@@ -185,7 +202,9 @@ describe('OutingHub', () => {
 
   it('remet l’ancien nom si le renommage échoue ou si le nom est vide', async () => {
     updateOuting.mockResolvedValue(null);
-    const { getByTestId } = renderHub();
+    const hub = renderHub();
+    const { getByTestId } = hub;
+    await openMenu(hub);
     fireEvent.changeText(getByTestId('hub-title-input'), '   ');
     await act(async () => {
       fireEvent(getByTestId('hub-title-input'), 'blur');
@@ -194,19 +213,20 @@ describe('OutingHub', () => {
     expect(getByTestId('hub-title-input').props.value).toBe('Glouglou');
   });
 
-  it('un membre voit le nom sans pouvoir le modifier', () => {
+  it('un membre voit le nom sans pouvoir le modifier', async () => {
     mockUserId = 'bob';
-    const { getByTestId, queryByTestId } = renderHub();
-    expect(getByTestId('hub-title')).toHaveTextContent('Glouglou');
+    const { findByTestId, queryByTestId } = renderHub();
+    expect(await findByTestId('hub-title')).toHaveTextContent('Glouglou');
     expect(queryByTestId('hub-title-input')).toBeNull();
   });
 
   it('Qui ? : l’organisateur voit les membres et invite un ami qui n’est pas encore invité', async () => {
     service.inviteToOuting.mockResolvedValue(1);
-    const { getByTestId, queryByTestId, findByTestId } = renderHub();
+    const hub = renderHub();
+    const { getByTestId, queryByTestId, findByTestId } = hub;
     await waitFor(() => expect(service.fetchMembers).toHaveBeenCalled());
 
-    fireEvent.press(getByTestId('hub-row-who'));
+    await openWho(hub);
     expect(await findByTestId('member-bob')).toBeTruthy();
     expect(queryByTestId('checkbox-friend-bob')).toBeNull();
 
@@ -221,9 +241,10 @@ describe('OutingHub', () => {
 
   it('Qui ? : un échec d’invitation est affiché dans le panneau', async () => {
     service.inviteToOuting.mockRejectedValue(new Error('only the organizer can invite'));
-    const { getByTestId } = renderHub();
+    const hub = renderHub();
+    const { getByTestId } = hub;
     await waitFor(() => expect(service.fetchMembers).toHaveBeenCalled());
-    fireEvent.press(getByTestId('hub-row-who'));
+    await openWho(hub);
     fireEvent.press(getByTestId('checkbox-friend-dave'));
     await act(async () => {
       fireEvent.press(getByTestId('btn-hub-invite'));
@@ -242,9 +263,10 @@ describe('OutingHub', () => {
   });
 
   it('Qui ? : l’organisateur n’a pas de réponse à donner', async () => {
-    const { getByTestId, queryByTestId } = renderHub();
+    const hub = renderHub();
+    const { queryByTestId } = hub;
     await waitFor(() => expect(service.fetchMembers).toHaveBeenCalled());
-    fireEvent.press(getByTestId('hub-row-who'));
+    await openWho(hub);
     expect(queryByTestId('my-answer-accepted')).toBeNull();
   });
 
@@ -274,9 +296,10 @@ describe('OutingHub', () => {
       { userId: 'bob', day: '2026-11-14', start: '19:00', end: '22:00' },
     ]);
     service.respondToInvitation.mockResolvedValue();
-    const { getByTestId, queryByTestId } = renderHub();
+    const hub = renderHub();
+    const { getByTestId, queryByTestId } = hub;
     await waitFor(() => expect(service.fetchAvailabilities).toHaveBeenCalled());
-    fireEvent.press(getByTestId('hub-row-who'));
+    await openWho(hub);
     expect(queryByTestId('my-answer-pending')).toBeNull();
 
     await act(async () => {
@@ -323,16 +346,18 @@ describe('OutingHub', () => {
   });
 
   it('ne charge les amis qu’à l’ouverture de « Qui ? » par l’organisateur', async () => {
-    const { getByTestId } = renderHub();
+    const hub = renderHub();
     await waitFor(() => expect(service.fetchMembers).toHaveBeenCalled());
     expect(fetchFriendsList).not.toHaveBeenCalled();
-    fireEvent.press(getByTestId('hub-row-who'));
+    await openWho(hub);
     expect(fetchFriendsList).toHaveBeenCalledWith('alice');
   });
 
   it('Entrée puis perte du focus ne renomment qu’une fois', async () => {
     updateOuting.mockResolvedValue({ ...OUTING, title: 'Bowling' });
-    const { getByTestId } = renderHub();
+    const hub = renderHub();
+    const { getByTestId } = hub;
+    await openMenu(hub);
     fireEvent.changeText(getByTestId('hub-title-input'), 'Bowling');
     await act(async () => {
       fireEvent(getByTestId('hub-title-input'), 'submitEditing');

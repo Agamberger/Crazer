@@ -46,6 +46,13 @@ export const momentsToRange = (moments: ReadonlyArray<DayMoment>): TimeRange => 
   return { start: covered[0].range.start, end: covered[covered.length - 1].range.end };
 };
 
+/** Moments a slot goes through; a slot outside of all of them takes the closest one. */
+export const momentsOfRange = ({ start, end }: TimeRange): DayMoment[] => {
+  const crossed = DAY_MOMENTS.filter(({ range }) => range.start < end && range.end > start);
+  if (crossed.length > 0) return crossed.map(({ value }) => value);
+  return [start < DAY_MOMENTS[0].range.start ? 'morning' : 'evening'];
+};
+
 /** « Matin et aprem », « Toute la journée », or the default evening when there is none. */
 export const formatMoments = (moments: ReadonlyArray<DayMoment>): string => {
   if (moments.length === 0) return 'Soir, à confirmer';

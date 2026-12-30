@@ -8,11 +8,11 @@ Outings between friends in **Crazer**: creation, invitations, availabilities, ou
 
 An outing is prepared in **two steps** (who and when, then the wishes) and its invitation is sent **explicitly**. It is then completed from a single screen, the **outing hub**. Every step can be left empty: nothing blocks the creation.
 
-| Route                    | Screen               | Purpose                                                                                                                                                                                                                                  |
-| :----------------------- | :------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/outing/create` (modal) | `CreateOutingScreen` | Who and when → wishes → invitation, then **replaces** itself with the hub.                                                                                                                                                               |
-| `/outing/[id]`           | `OutingHub`          | The page of the outing, the same for the organizer and the guests: one thread (when, what, each step, what next) with its map; an invitee answers from the bar at the bottom. Details open in full-page panels (`AppModal` `slideOver`). |
-| `/outing/[id]/planning`  | `OutingPlanning`     | Planning of the day; closing it goes back to the hub.                                                                                                                                                                                    |
+| Route                    | Screen               | Purpose                                                                                                                                                                                                                                         |
+| :----------------------- | :------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/outing/create` (modal) | `CreateOutingScreen` | Who and when → wishes → invitation, then **replaces** itself with the hub.                                                                                                                                                                      |
+| `/outing/[id]`           | `OutingHub`          | The page of the outing: a ticket while it is prepared (an invitee answers on theirs, then the group chooses on the common one), then one thread (each step, what next) with its map. Details open in full-page panels (`AppModal` `slideOver`). |
+| `/outing/[id]/planning`  | `OutingPlanning`     | Planning of the day; closing it goes back to the hub.                                                                                                                                                                                           |
 
 Entry points:
 
@@ -57,12 +57,36 @@ Everything is a local draft (`useCreateOuting`): nothing is saved nor sent befor
 
 ### Outing page (`OutingHub`, `OutingThread`)
 
+#### The ticket of a guest (`components/guest/`, `useGuestAnswer`)
+
+Someone invited to an outing without a programme yet gets the ticket the organizer sent (`GuestInvitation`, `isAtTicketStage`) instead of the thread: who already comes (opens « Qui ? »), the word of the organizer (the description of the outing), then the days and the wishes as large tiles to tick.
+
+- **One answer**: nothing is saved before « Je viens » (completed with the ticked days, `comeActionLabel`), « Peut-être » or « Je ne peux pas ». Ticking is optional. A ticked day takes the organizer's slot of that day.
+- **Order**: the answer and its slots first (`respond_to_outing_invitation`), then the votes, because the database only lets someone who comes vote. If a vote fails, the answer stands and a toast says so.
+- **Stamp** (`AnswerStamp`): shown once everything is saved, then the ticket of the group takes over (`STAMP_DURATION_MS`). Meanwhile the ticket is held on screen, even though the realtime refresh already says that the guest answered. With reduced motion the stamp appears without moving.
+- **« Je ne peux pas »**: the ticket fades; ticking something or « Finalement, je viens » takes it back.
+- Once the date is chosen, it replaces the days.
+
+#### The ticket of the group (`components/group/`, `utils/groupTicketUtils.ts`)
+
+Until the outing has a programme, whoever comes (the organizer included) sees one ticket (`GroupTicket`) whose parts show the answers, and lead to them:
+
+- **« Avec »** (`GroupPeople`): everybody invited with their answer. « Inviter des amis » (organizer) or « Changer ma réponse » opens « Qui ? ».
+- **« Quand »** (`GroupDays`) and **« Envies »** (`GroupWishes`): one full-width line per choice (`VoteRow`, compact enough for a phone), which fills from left to right with the share of the group that wants it, next to their faces. A tap adds or removes one's own. « En tête » needs at least two people, and not everything level (`leadingIds`). Whoever declined is not counted any more. The wishes stay in the order they were proposed, so that they do not move while the group votes.
+- **Fill** of a part: the share of the group that answered. Its colour is quieter until it is complete.
+- **Stub** (`groupAction`): the one thing to do next. A member says when they can, then what they like, then reads who decides. The organizer is offered the winner (« On dit samedi ? », then « On garde Resto et Bar ? »), without waiting for anybody.
+- **The organizer's choice** (`useGroupDecision`): the day with the most people and a common slot, the first one when level (`proposedDay`); the most wanted wishes (`proposedWishIds`), none when more than three are level. « Garder un autre jour » / « Garder autre chose » turns the same lines into the choice, the wishes being numbered in the order they will be done; « Revenir aux votes » proposes the winner again.
+- **« … »** (`GroupMenu`): renaming and deletion (organizer), details (« Quoi ? »).
+- A programme, or the day of the outing (`canStartOuting`), replaces the ticket with the thread.
+
+#### The thread
+
 Everything follows in one thread (`components/thread/`, hook `useOutingThread`, pure logic in `utils/threadUtils.ts`). Cards take the full width; nothing blocks anything: each card can be answered, decided or left open.
 
 1. **Who**: `ParticipantAvatars`, « Inviter » (opens « Qui ? »).
 2. **Map** (`OutingMap`): places of the steps, options and wishes. A still preview (the page scrolls over it) and « Voir la carte » in full page. Hidden while no place has a known position: a free text has none, and a Google place only stores its ID.
 3. **When** (`WhenCard`): the days with who can come and « Je peux », which takes the organizer's slot of that day; « Décider » (organizer, `DecideDaySheet`, says how many have not answered). « Horaires » opens « Quand ? ».
-4. **What** (`WishesCard`), until something is in the programme: « Ça me tente » (the « Partant » vote), « + Une envie », « Décider » (organizer, `ChooseWishesSheet`: one or several wishes, in order).
+4. **What** (`WishesCard`), on the day, until something is in the programme: « Ça me tente » (the « Partant » vote), « + Une envie », « Décider » (organizer, `ChooseWishesSheet`: one or several wishes, in order).
 5. **Each step** (`StepCard`), in chronological order (hours are shown once the outing has a date):
    - `poll`: no place yet, or a question reopened. « On mange où ? » (`stepQuestion`) with **several options in the same step**, one choice per person, « + Une idée »;
    - `fixed`: its place is known or decided. « Proposer autre chose » turns it into a question whose first option is its current place;
@@ -71,7 +95,7 @@ Everything follows in one thread (`components/thread/`, hook `useOutingThread`, 
      The organizer ends a poll in `DecideStepSheet`: « Tous à : … » or « On se sépare en n groupes » (at least two chosen options), and can « Rouvrir le choix ».
 6. **« Et après ? »** (`NextCard`): the wishes left and general ideas, added after the last step.
 
-- **Invitee**: reads the whole page without acting on it, and answers in one tap (`AnswerBar`); the cards then become active in place. After « Je ne peux pas », « Finalement, je viens » stays available.
+- **Invitee**: answers on their ticket (see « The ticket of a guest »). Once the outing has a programme or has begun, they read the whole page without acting on it and answer in one tap (`AnswerBar`); the cards then become active in place. After « Je ne peux pas », « Finalement, je viens » stays available.
 - **Ideas** (`IdeaSheet`, `usePlaceIdeas`): general ideas, free text, or a place found by name (Crazer's places around the user, and the map's search provider, which only gets the centre of the map rounded to about 1 km, never the user's position). While the map shows a whole country, Crazer's places are searched everywhere.
 - **Data** (`outing_step_choices` migration): `outing_step_options` and `outing_step_votes` are read by the members and written only through RPCs: `propose_step_option`, `choose_step_option` (attendees), `decide_outing_step`, `reopen_outing_step` (organizer). `planned_outings.choice_status` is `NULL`, `open`, `decided` or `split`; `place_id` is the place of the decided option, `NULL` while open or split. `outing_map_places` returns the places with their coordinates.
 - Live: `stepChoicesService.subscribeToSteps` (outing, steps, options, choices), besides the scheduling and activities subscriptions.
@@ -96,8 +120,8 @@ The same thread lives the outing; nothing starts or ends by itself.
 
 ### Hub shell (`useOutingHub`)
 
-- The organizer renames the outing in place (`OutingHubTitle`, saved on blur); members see the name.
-- The organizer can delete the outing (whatever its status: cancelled, finished…) with the « Supprimer la sortie » button at the bottom of the hub, behind a `ConfirmDialog`; on success the hub closes, on failure a toast is shown. Without it, finished / cancelled outings stayed in the list forever.
+- The organizer renames the outing in place (`OutingHubTitle`, saved on blur), at the top of the thread or in the menu of the ticket; members see the name.
+- The organizer can delete the outing (whatever its status: cancelled, finished…) with « Supprimer la sortie » (`DeleteOutingButton`, at the bottom of the thread or in the menu of the ticket), behind a `ConfirmDialog`; on success the hub closes, on failure a toast is shown. Without it, finished / cancelled outings stayed in the list forever.
 - `useOutingHub(outingId)` combines `useOutingScheduling` (realtime on participants, candidate days and availabilities) with the answers and activities, reloaded each time the hub gets the focus (`useFocusEffect`). While the hub is open, its outing is **selected** in `useOutingsStore` (that store keeps the steps of the selected outing only, and the planning refreshes them for it).
 - Panels show the result of their own actions inline (`PanelFeedback` + `InlineAlert`), because a toast is drawn under an open modal. Screens opened from a panel (tie-break, planning, map, new outing) close the panel first, because a screen pushed under a modal stays hidden.
 - Known limit: errors reported by toasts from reused hooks (vote, proposal, type change) are drawn under the modal.
@@ -200,7 +224,8 @@ src/features/outings/
 │   │                              # DayShortcuts, DayCell, DayMomentsPanel), WishesStep (WishTile), InvitationStep (InvitationTicket,
 │   │                              # InvitationBody, InvitationRow, InvitationNote, InvitationDetails)
 │   ├── sending/                   # SendingScene (SendingSeat, FlyingTicket, SendingCard, SendingCaption), TornTicket
-│   ├── ticket/                    # Ticket (TicketPart), TicketFrame (stub, DashedLine), TicketTokens (faces, days, wishes), SkyFill
+│   ├── group/                     # GroupTicket: GroupPeople, GroupDays and GroupWishes (VoteList, VoteRow, VoterFaces, PickSwitch), GroupMenu
+│   ├── ticket/                    # Ticket (TicketPart), TicketFrame (stub, DashedLine), TileGrid, TicketTokens (faces, days, wishes), SkyFill
 │   ├── scheduling/                # Invitations, days, availabilities
 │   │   ├── InviteFriendsStep.tsx
 │   │   ├── DayRecapRow.tsx, MembersList.tsx, ParticipantAvatars.tsx

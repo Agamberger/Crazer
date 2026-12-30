@@ -1,0 +1,160 @@
+import React, { useState } from 'react';
+import { StyleSheet } from 'react-native';
+import { IconButton, Screen } from '@/shared/components';
+import { ILLUSTRATION_COLORS, radii, spacing } from '@/shared/theme';
+import { OutingRow } from '@/shared/types';
+import { useGroupTicket } from '../../hooks/useGroupTicket';
+import { UseOutingHubResult } from '../../hooks/useOutingHub';
+import { GroupTab } from '../../types/groupTicket';
+import { HubSection } from '../../types/hub';
+import { IdeaSheet } from '../thread/IdeaSheet';
+import { Ticket } from '../ticket/Ticket';
+import { TicketHeader, TicketHeaderProps } from '../ticket/TicketHeader';
+import { GroupDays } from './GroupDays';
+import { GroupMenu } from './GroupMenu';
+import { GroupPeople } from './GroupPeople';
+import { groupTicketParts } from './groupTicketParts';
+import { GroupWishes } from './GroupWishes';
+
+const { faces, sky, wishes: wishColors } = ILLUSTRATION_COLORS;
+
+const TAB_HEADERS: Record<GroupTab, Required<Pick<TicketHeaderProps, 'title' | 'drawing'>>> = {
+  who: { title: 'Qui vient ?', drawing: { icon: 'people', color: faces[0] } },
+  when: { title: 'Quand ?', drawing: { icon: 'calendar', color: sky.evening } },
+  wishes: { title: 'On fait quoi ?', drawing: { icon: 'sparkles', color: wishColors.bar } },
+};
+
+export interface GroupTicketProps {
+  outing: OutingRow;
+  hub: UseOutingHubResult;
+  userId: string;
+  onClose: () => void;
+  onOpenSection: (section: HubSection) => void;
+}
+
+/**
+ * The ticket while the group prepares the outing: each part shows what everybody answered, and
+ * the stub is the one thing to do next. Nothing blocks: every part can be opened at any time.
+ */
+export const GroupTicket: React.FC<GroupTicketProps> = ({
+  outing,
+  hub,
+  userId,
+  onClose,
+  onOpenSection,
+}) => {
+  const { isOrganizer, recaps } = hub;
+  const { thread, decision, tab, openTab, stub, addWish } = useGroupTicket({
+    outing,
+    hub,
+    userId,
+    onProposeDays: () => onOpenSection('when'),
+  });
+  const { members, wishes } = thread;
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const { title, drawing } = TAB_HEADERS[tab];
+
+  return (
+    <Screen
+      scrollable
+      testID="outing-hub"
+      header={
+        <TicketHeader
+          title={tab === 'when' && outing.start_date ? 'C’est calé !' : title}
+          context={outing.title}
+          contextTestID="hub-title"
+          drawing={drawing}
+          back={{ icon: 'arrow-back', label: 'Retour', onPress: onClose, testID: 'btn-hub-close' }}
+          action={
+            <IconButton
+              icon="ellipsis-horizontal"
+              accessibilityLabel="Plus d’actions"
+              onPress={() => setIsMenuOpen(true)}
+              style={styles.menuButton}
+              testID="btn-group-menu"
+            />
+          }
+        />
+      }
+      footer={
+        <Ticket
+          parts={groupTicketParts({
+            tab,
+            startDate: outing.start_date,
+            members,
+            recaps,
+            wishes,
+            onOpen: openTab,
+          })}
+          stub={stub}
+        />
+      }
+      footerVariant="floating"
+      contentStyle={styles.content}
+    >
+      {tab === 'who' ? (
+        <GroupPeople
+          members={members}
+          userId={userId}
+          isOrganizer={isOrganizer}
+          onOpenDetails={() => onOpenSection('who')}
+        />
+      ) : null}
+      {tab === 'when' ? (
+        <GroupDays
+          startDate={outing.start_date}
+          recaps={recaps}
+          members={members}
+          userId={userId}
+          isOrganizer={isOrganizer}
+          disabled={thread.isSavingDays || decision.isSaving}
+          decision={decision}
+          onToggleDay={(day) => void thread.toggleDay(day)}
+          onOpenDetails={() => onOpenSection('when')}
+        />
+      ) : null}
+      {tab === 'wishes' ? (
+        <GroupWishes
+          wishes={wishes}
+          members={members}
+          places={thread.places}
+          isOrganizer={isOrganizer}
+          disabled={thread.isSaving || decision.isSaving}
+          decision={decision}
+          onToggle={(id) => void thread.toggleWish(id)}
+          onAdd={addWish.open}
+        />
+      ) : null}
+      {addWish.isOpen ? (
+        <IdeaSheet
+          title="Une envie ?"
+          showSuggestions
+          onClose={addWish.close}
+          onSubmit={thread.addWish}
+        />
+      ) : null}
+      {isMenuOpen ? (
+        <GroupMenu
+          outing={outing}
+          isOrganizer={isOrganizer}
+          onRename={hub.rename}
+          onOpenDetails={() => {
+            setIsMenuOpen(false);
+            onOpenSection('what');
+          }}
+          onDeleted={onClose}
+          onClose={() => setIsMenuOpen(false)}
+        />
+      ) : null}
+    </Screen>
+  );
+};
+
+const styles = StyleSheet.create({
+  content: {
+    paddingTop: spacing.sm,
+  },
+  menuButton: {
+    borderRadius: radii.full,
+  },
+});

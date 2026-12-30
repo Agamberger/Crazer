@@ -13,6 +13,14 @@ export interface TicketStub {
   icon?: IconName;
   onPress: () => void;
   loading?: boolean;
+  disabled?: boolean;
+  testID: string;
+}
+
+/** Something quieter to do instead of the main action. */
+export interface TicketSecondaryAction {
+  title: string;
+  onPress: () => void;
   testID: string;
 }
 
@@ -20,10 +28,9 @@ export interface TicketFrameProps {
   /** Upper part of the ticket, above the perforation. */
   children: React.ReactNode;
   stub: TicketStub;
-  /** Something quieter to do instead of the main action. */
-  secondaryAction?: { title: string; onPress: () => void; testID: string };
+  secondaryActions?: ReadonlyArray<TicketSecondaryAction>;
   style?: StyleProp<ViewStyle>;
-  /** Movement of the stub and of the secondary action. */
+  /** Movement of the stub and of the secondary actions. */
   stubStyle?: Animated.WithAnimatedValue<ViewStyle>;
   secondaryStyle?: Animated.WithAnimatedValue<ViewStyle>;
   onLayout?: (event: LayoutChangeEvent) => void;
@@ -34,7 +41,7 @@ export interface TicketFrameProps {
 export const TicketFrame: React.FC<TicketFrameProps> = ({
   children,
   stub,
-  secondaryAction,
+  secondaryActions = [],
   style,
   stubStyle,
   secondaryStyle,
@@ -63,21 +70,26 @@ export const TicketFrame: React.FC<TicketFrameProps> = ({
           rightIcon={stub.icon}
           fullWidth
           loading={isBusy}
+          disabled={stub.disabled}
           onPress={stub.onPress}
           style={styles.stub}
+          textStyle={stub.disabled ? styles.stubInformation : undefined}
           testID={stub.testID}
         />
       </Animated.View>
-      {secondaryAction ? (
-        <Animated.View style={secondaryStyle}>
-          <Button
-            title={secondaryAction.title}
-            variant="ghost"
-            fullWidth
-            disabled={isBusy}
-            onPress={secondaryAction.onPress}
-            testID={secondaryAction.testID}
-          />
+      {secondaryActions.length > 0 ? (
+        <Animated.View style={[styles.secondary, secondaryStyle]}>
+          {secondaryActions.map((action) => (
+            <Button
+              key={action.testID}
+              title={action.title}
+              variant="ghost"
+              disabled={isBusy}
+              onPress={action.onPress}
+              style={styles.secondaryAction}
+              testID={action.testID}
+            />
+          ))}
         </Animated.View>
       ) : null}
     </View>
@@ -114,10 +126,20 @@ const useStyles = makeStyles(({ colors }) => ({
     right: spacing.md,
     top: -1,
   },
+  secondary: {
+    flexDirection: 'row',
+  },
+  secondaryAction: {
+    flex: 1,
+  },
   stub: {
     borderRadius: 0,
     borderBottomLeftRadius: TICKET_CORNER_RADIUS,
     borderBottomRightRadius: TICKET_CORNER_RADIUS,
     minHeight: 58,
+  },
+  /** Without an action, the stub is still something to read. */
+  stubInformation: {
+    color: colors.textPrimary,
   },
 }));

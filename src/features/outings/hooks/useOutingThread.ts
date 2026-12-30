@@ -31,7 +31,11 @@ export interface UseOutingThreadResult {
   /** Days the user is available. */
   myDays: DayKey[];
   toggleDay: (day: DayKey) => Promise<void>;
+  /** « Je peux » on every proposed day, keeping the hours already given. */
+  takeAllDays: () => Promise<void>;
   toggleWish: (activityId: string) => Promise<void>;
+  /** « Ça me tente » on every wish. */
+  wantAllWishes: () => Promise<boolean>;
   /** The actions below resolve `true` once saved; a failure is reported by a toast. */
   addWish: (title: string, placeId: string | null) => Promise<boolean>;
   addSteps: (activityIds: ReadonlyArray<string>) => Promise<boolean>;
@@ -103,19 +107,44 @@ export const useOutingThread = (
 
   const mySlots = scheduling && userId ? memberSlotsByDay(scheduling.availabilities, userId) : {};
 
-  const toggleDay = async (day: DayKey) => {
-    if (!scheduling || isSavingSlots) return;
-    if (mySlots[day]) removedSlots.current[day] = mySlots[day];
-    // My own hours, else the organizer's slot, so that the answers overlap.
-    const proposed =
-      removedSlots.current[day] ??
-      memberSlotsByDay(scheduling.availabilities, outing.created_by)[day];
-    const next = { ...mySlots, [day]: proposed ?? DEFAULT_TIME_RANGE };
-    const days = Object.keys(next).filter((key) => key !== day || !mySlots[day]);
+  /** My own hours, else the organizer's slot, so that the answers overlap. */
+  const slotFor = (day: DayKey): TimeRange =>
+    mySlots[day] ??
+    removedSlots.current[day] ??
+    memberSlotsByDay(scheduling?.availabilities ?? [], outing.created_by)[day] ??
+    DEFAULT_TIME_RANGE;
+
+  const saveDays = async (days: ReadonlyArray<DayKey>) => {
+    const slots = Object.fromEntries(days.map((day) => [day, slotFor(day)]));
     await attempt(
-      () => useOutingSchedulingStore.getState().saveMySlots(outing, slotsToPayload(days, next)),
+      () => useOutingSchedulingStore.getState().saveMySlots(outing, slotsToPayload(days, slots)),
       'Impossible d’enregistrer ta dispo.',
     );
+  };
+
+  const toggleDay = async (day: DayKey) => {
+    if (!scheduling || isSavingSlots) return;
+    const myDays = Object.keys(mySlots);
+    if (!mySlots[day]) {
+      await saveDays([...myDays, day]);
+      return;
+    }
+    removedSlots.current[day] = mySlots[day];
+    await saveDays(myDays.filter((key) => key !== day));
+  };
+
+  const takeAllDays = async () => {
+    if (scheduling && !isSavingSlots) await saveDays(scheduling.days);
+  };
+
+  const wantAllWishes = async () => {
+    if (!userId) return false;
+    const missing = votes.pool.filter(({ myVote }) => myVote !== 'accepted');
+    return attempt(async () => {
+      for (const { activity } of missing) {
+        await useActivityVotesStore.getState().vote(outing.id, activity.id, userId, 'accepted');
+      }
+    }, 'Impossible d’enregistrer toutes tes envies.');
   };
 
   /** One addition at a time: a second tap before the first one is saved does nothing. */
@@ -184,6 +213,8 @@ export const useOutingThread = (
     isSavingDays: isSavingSlots,
     myDays: Object.keys(mySlots),
     toggleDay,
+    takeAllDays,
+    wantAllWishes: () => once(wantAllWishes),
     toggleWish: (activityId) => votes.toggleVote(activityId, 'accepted'),
     hasFailed,
     reload: () => void choices().fetchStepChoices(outing.id),
