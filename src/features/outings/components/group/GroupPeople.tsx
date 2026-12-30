@@ -11,18 +11,12 @@ const FACE_SIZE = 72;
 export interface GroupPeopleProps {
   members: ReadonlyArray<OutingMember>;
   userId: string;
-  isOrganizer: boolean;
-  /** Invites friends, or changes the answer of the user. */
+  /** Changes the answer of the user. */
   onOpenDetails: () => void;
 }
 
-/** « Avec » of the ticket: everybody invited, with their answer. */
-export const GroupPeople: React.FC<GroupPeopleProps> = ({
-  members,
-  userId,
-  isOrganizer,
-  onOpenDetails,
-}) => {
+/** « Avec » of the ticket for a member: everybody invited, with their answer. */
+export const GroupPeople: React.FC<GroupPeopleProps> = ({ members, userId, onOpenDetails }) => {
   return (
     <View style={styles.container}>
       <TileGrid
@@ -32,8 +26,7 @@ export const GroupPeople: React.FC<GroupPeopleProps> = ({
         )}
       />
       <Button
-        title={isOrganizer ? 'Inviter des amis' : 'Changer ma réponse'}
-        leftIcon={isOrganizer ? 'person-add-outline' : undefined}
+        title="Changer ma réponse"
         variant="outline"
         fullWidth
         onPress={onOpenDetails}

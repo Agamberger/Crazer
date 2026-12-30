@@ -96,6 +96,18 @@ export const outingSchedulingService = {
   },
 
   /**
+   * Asks a guest for their answer with a notification (organizer only).
+   * @throws Error when the guest answered, or was already reminded within a day.
+   */
+  remindGuest: async (outingId: string, userId: string): Promise<void> => {
+    const { error } = await supabase.rpc('remind_outing_guest', {
+      p_outing_id: outingId,
+      p_user_id: userId,
+    });
+    if (error) throw new Error(error.message);
+  },
+
+  /**
    * Replaces all the slots of the current attendee.
    * @throws Error when the caller does not attend the outing or a slot targets a non candidate day.
    */
@@ -147,7 +159,7 @@ export const outingSchedulingService = {
   fetchMembers: async (outingId: string, organizerId: string): Promise<OutingMember[]> => {
     const { data, error } = await supabase
       .from('outing_participants')
-      .select('user_id, status, invited_at')
+      .select('user_id, status, invited_at, reminded_at')
       .eq('outing_id', outingId)
       .order('invited_at', { ascending: true });
     if (error) throw new Error(error.message);
@@ -160,6 +172,7 @@ export const outingSchedulingService = {
       avatarUrl: profiles.get(row.user_id)?.avatar_url ?? null,
       status: row.status,
       isOrganizer: row.user_id === organizerId,
+      remindedAt: row.reminded_at ?? undefined,
     }));
     return [...members].sort((a, b) => Number(b.isOrganizer) - Number(a.isOrganizer));
   },

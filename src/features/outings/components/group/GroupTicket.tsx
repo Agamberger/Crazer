@@ -6,9 +6,11 @@ import { ILLUSTRATION_COLORS, radii, spacing } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
 import { useGroupTicket } from '../../hooks/useGroupTicket';
 import { useNow } from '../../hooks/useNow';
+import { useReminders } from '../../hooks/useReminders';
 import { UseOutingHubResult } from '../../hooks/useOutingHub';
 import { GroupTab } from '../../types/groupTicket';
 import { HubSection } from '../../types/hub';
+import { OrganizerPeople } from '../scheduling/OrganizerPeople';
 import { IdeaSheet } from '../thread/IdeaSheet';
 import { Ticket } from '../ticket/Ticket';
 import { TicketHeader, TicketHeaderProps } from '../ticket/TicketHeader';
@@ -48,20 +50,25 @@ export const GroupTicket: React.FC<GroupTicketProps> = ({
   const { isOrganizer, recaps } = hub;
   const now = useNow(true);
   const scroll = useScrollReveal();
-  const { thread, moments, decision, tab, openTab, stub, addWish } = useGroupTicket({
+  const ticket = useGroupTicket({
     outing,
     hub,
     userId,
     now,
     onProposeDays: () => onOpenSection('when'),
   });
+  const { thread, moments, decision, invitation, tab, openTab, stub, addWish } = ticket;
   const { members, wishes } = thread;
+  /** The list of friends scrolls by itself. */
+  const isInviting = tab === 'who' && isOrganizer;
+  const reminders = useReminders(outing, isInviting);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { title, drawing } = TAB_HEADERS[tab];
 
   return (
     <Screen
-      scrollable
+      scrollable={!isInviting}
+      avoidKeyboard
       testID="outing-hub"
       header={
         <TicketHeader
@@ -99,12 +106,19 @@ export const GroupTicket: React.FC<GroupTicketProps> = ({
       scrollEvents={scroll.scrollEvents}
       contentStyle={styles.content}
     >
-      <View ref={scroll.contentRef}>
-        {tab === 'who' ? (
+      <View ref={scroll.contentRef} style={isInviting && styles.fill}>
+        {isInviting ? (
+          <OrganizerPeople
+            members={members}
+            userId={userId}
+            invitation={invitation}
+            reminders={reminders}
+          />
+        ) : null}
+        {tab === 'who' && !isOrganizer ? (
           <GroupPeople
             members={members}
             userId={userId}
-            isOrganizer={isOrganizer}
             onOpenDetails={() => onOpenSection('who')}
           />
         ) : null}
@@ -163,6 +177,9 @@ export const GroupTicket: React.FC<GroupTicketProps> = ({
 const styles = StyleSheet.create({
   content: {
     paddingTop: spacing.sm,
+  },
+  fill: {
+    flex: 1,
   },
   menuButton: {
     borderRadius: radii.full,

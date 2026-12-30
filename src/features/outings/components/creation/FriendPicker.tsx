@@ -30,6 +30,8 @@ export interface FriendPickerProps {
   flights?: TicketFlights;
   /** Groups can be saved, renamed and deleted from here. */
   canManageGroups?: boolean;
+  /** What the search is for. */
+  searchLabel?: string;
   /** Shown above the choice, out of the way during a search. */
   header?: React.ReactNode;
 }
@@ -41,6 +43,7 @@ export const FriendPicker: React.FC<FriendPickerProps> = ({
   onToggle,
   flights,
   canManageGroups = true,
+  searchLabel = 'Chercher un ami',
   header,
 }) => {
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -62,7 +65,7 @@ export const FriendPicker: React.FC<FriendPickerProps> = ({
         }
       : null;
 
-  const placeholder = selection.hasGroups ? 'Chercher un ami ou un groupe' : 'Chercher un ami';
+  const placeholder = selection.hasGroups ? `${searchLabel} ou un groupe` : searchLabel;
   const { exactGroup, canSaveGroup } = selection;
   const tiles: PickerTile[] = [
     ...selection.groups.map((group) => ({ kind: 'group' as const, group })),

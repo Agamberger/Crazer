@@ -529,6 +529,7 @@ export type Database = {
           id: string
           invited_at: string
           outing_id: string
+          reminded_at: string | null
           responded_at: string | null
           status: Database["public"]["Enums"]["participant_status"]
           user_id: string
@@ -537,6 +538,7 @@ export type Database = {
           id?: string
           invited_at?: string
           outing_id: string
+          reminded_at?: string | null
           responded_at?: string | null
           status?: Database["public"]["Enums"]["participant_status"]
           user_id: string
@@ -545,6 +547,7 @@ export type Database = {
           id?: string
           invited_at?: string
           outing_id?: string
+          reminded_at?: string | null
           responded_at?: string | null
           status?: Database["public"]["Enums"]["participant_status"]
           user_id?: string
@@ -1915,6 +1918,10 @@ export type Database = {
       }
       register_push_token: {
         Args: { p_device_name?: string; p_platform: string; p_token: string }
+        Returns: undefined
+      }
+      remind_outing_guest: {
+        Args: { p_outing_id: string; p_user_id: string }
         Returns: undefined
       }
       reopen_outing_activities: {

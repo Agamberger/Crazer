@@ -3,7 +3,9 @@ import { OutingRow } from '@/shared/types';
 import { TicketStub } from '../components/ticket/TicketFrame';
 import { GroupAction, GroupTab } from '../types/groupTicket';
 import { groupAction, groupActionLabel, titlesOf } from '../utils/groupTicketUtils';
+import { inviteActionLabel, toTicketPerson } from '../utils/inviteeUtils';
 import { useGroupDecision, UseGroupDecisionResult } from './useGroupDecision';
+import { useInviteFriends, UseInviteFriendsResult } from './useInviteFriends';
 import { UseOutingHubResult } from './useOutingHub';
 import { useMomentVotes, UseMomentVotesResult } from './useMomentVotes';
 import { useProposalNews } from './useProposalNews';
@@ -22,6 +24,8 @@ export interface UseGroupTicketResult {
   thread: UseOutingThreadResult;
   moments: UseMomentVotesResult;
   decision: UseGroupDecisionResult;
+  /** Friends the organizer is inviting. */
+  invitation: UseInviteFriendsResult;
   tab: GroupTab;
   openTab: (tab: GroupTab) => void;
   /** The one thing to do next. */
@@ -45,6 +49,8 @@ export const useGroupTicket = ({
   useProposalNews(votes, userId);
   const [tab, setTab] = useState<GroupTab>(outing.start_date ? 'wishes' : 'when');
   const [isAddingWish, setIsAddingWish] = useState(false);
+
+  const invitation = useInviteFriends(outing, members, isOrganizer && tab === 'who');
 
   const decision = useGroupDecision({
     outing,
@@ -98,6 +104,13 @@ export const useGroupTicket = ({
     }
   };
 
+  const { invitees } = invitation;
+  const inviteStub: TicketStub = {
+    title: inviteActionLabel(invitees.map(toTicketPerson)),
+    onPress: () => void invitation.invite(),
+    loading: invitation.isInviting,
+    testID: 'btn-hub-invite',
+  };
   const isDeciding = action.kind === 'decideDay' || action.kind === 'decideWishes';
   return {
     thread,
@@ -105,19 +118,23 @@ export const useGroupTicket = ({
     decision,
     tab,
     openTab,
-    stub: {
-      title: groupActionLabel(
-        action,
-        isOrganizer,
-        members.find((member) => member.isOrganizer),
-        votes.map(({ day }) => day),
-      ),
-      icon: isDeciding ? 'checkmark' : undefined,
-      onPress: () => run(action),
-      loading: decision.isSaving,
-      disabled: action.kind === 'wait' || action.kind === 'waitForPick',
-      testID: 'btn-group-action',
-    },
+    invitation,
+    stub:
+      tab === 'who' && invitees.length > 0
+        ? inviteStub
+        : {
+            title: groupActionLabel(
+              action,
+              isOrganizer,
+              members.find((member) => member.isOrganizer),
+              votes.map(({ day }) => day),
+            ),
+            icon: isDeciding ? 'checkmark' : undefined,
+            onPress: () => run(action),
+            loading: decision.isSaving,
+            disabled: action.kind === 'wait' || action.kind === 'waitForPick',
+            testID: 'btn-group-action',
+          },
     addWish: {
       isOpen: isAddingWish,
       open: () => setIsAddingWish(true),

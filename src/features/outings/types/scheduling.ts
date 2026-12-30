@@ -24,6 +24,8 @@ export interface OutingMember {
   avatarUrl: string | null;
   status: ParticipantStatus;
   isOrganizer: boolean;
+  /** Last time the organizer asked for their answer, if ever. */
+  remindedAt?: string;
 }
 
 /** Live recap of one candidate day: who is available and their common slots. */

@@ -76,7 +76,8 @@ Someone invited to an outing without a programme yet gets the ticket the organiz
 
 Until the outing has a programme, whoever comes (the organizer included) sees one ticket (`GroupTicket`) whose parts show the answers, and lead to them:
 
-- **« Avec »** (`GroupPeople`): everybody invited with their answer. « Inviter des amis » (organizer) or « Changer ma réponse » opens « Qui ? ».
+- **« Avec »**: everybody invited with their answer. A member finds « Changer ma réponse » there, which opens « Qui ? » (`GroupPeople`). The organizer invites from the page itself (`OrganizerPeople`, the same as in « Qui ? »): the stub becomes « Inviter Bob » as soon as a friend is chosen.
+- **Reminder** (`useReminders`, `reminderStatus`): the organizer taps a guest who has not answered to ask for their answer with a notification, at most once a day each (`remind_outing_guest`).
 - **« Quand »** (`GroupDays`, `VoteCalendar`, `useMomentVotes`): the calendar of the creation (`WeekCalendar`, `DayPanel`), with the number of people who can under each day, per moment (`momentVotes`, read from everybody's slots). A ring marks mine, a flame the only moment in the lead (`leadingVote`: at least two people). A day opens on its three moments, with the faces of who can or « + Proposer ».
   - Any attendee votes and **proposes any day to come** until the date is chosen (`vote_outing_slots`). A vote takes the hours of the organizer for that moment, else the whole moment; one's exact hours (« Mes horaires ») are kept, and given back when a vote is taken back then cast again. A day without any vote left is no longer proposed.
   - The organizer keeps the winner from the stub (« On dit vendredi soir ? »), or another one with « Garder un autre moment ». The outing starts at the first hour all its voters can (`MomentVote.slot`), else at the start of the moment.
@@ -244,7 +245,7 @@ src/features/outings/
 │   ├── CheckBadge.tsx             # Round check over something chosen
 │   ├── ticket/                    # Ticket (TicketPart, TicketPartMarks), TicketFrame (stub, DashedLine), TileGrid, TicketTokens (faces, days, wishes), SkyFill
 │   ├── scheduling/                # Invitations, days, availabilities
-│   │   ├── DayRecapRow.tsx, WeekCalendar.tsx, DayPanel.tsx, DaySlotsField.tsx, MembersGrid.tsx, PersonTile.tsx, ParticipantAvatars.tsx
+│   │   ├── DayRecapRow.tsx, WeekCalendar.tsx, DayPanel.tsx, DaySlotsField.tsx, OrganizerPeople.tsx, MembersGrid.tsx, PersonTile.tsx, PersonBadge.tsx, ParticipantAvatars.tsx
 │   │   └── InvitationCard.tsx, PendingInvitationsSection.tsx
 │   ├── questions/                 # OutingTypeStep, OutingQuestionsFields, Precise/OneDay/HolidaysQuestions
 │   ├── activities/                # ActivityVotesContent (pool), ActivityVoteCard, ProposeActivityForm,
@@ -253,14 +254,14 @@ src/features/outings/
 │   ├── OutingCard.tsx, PlannedOutingsTimeline.tsx, TimelineStep.tsx
 │   └── PlannedOutingEditForm.tsx, PlannedOutingFormActions.tsx, DurationField.tsx
 ├── hooks/                         # useOutingHub, useCreateOuting, useTicketFlights, useHop, useFriendSelection, useDayProposals, useWhenPanel, useDayChoice, useMyAnswer,
-│                                  # useAcceptedFriends, useMomentVotes, useProposalNews, useSettledRanking, useStackedLayout, useInviteFriends, useOutingScheduling, useOutingThread, useOutingLive, useNow, usePlaceIdeas, useOutingQuestions,
+│                                  # useAcceptedFriends, useMomentVotes, useProposalNews, useSettledRanking, useStackedLayout, useReminders, useInviteFriends, useOutingScheduling, useOutingThread, useOutingLive, useNow, usePlaceIdeas, useOutingQuestions,
 │                                  # useActivityVotes, useProgrammePlacement, useOutingPlanning, useOutingPlannedOutings, …
 ├── services/                      # outingService, outingSchedulingService, outingAnswersService,
 │                                  # activityVotesService, stepChoicesService, outingLiveService, outingPlanningService, stepBaseDate
 ├── store/                         # useOutingsStore, useOutingSchedulingStore, useOutingAnswersStore,
 │                                  # useActivityVotesStore, useStepChoicesStore, useOutingLiveStore, useOutingPlanningStore
 ├── types/                         # creation, flight, sending, hub, scheduling, questions, activities, planning, thread, live
-├── utils/                         # hubSummaryUtils, availabilityUtils, slotUtils, momentVoteUtils, rankingUtils, timeUtils, answersUtils, activityUtils, planningUtils, scheduleUtils,
+├── utils/                         # hubSummaryUtils, availabilityUtils, slotUtils, momentVoteUtils, rankingUtils, reminderUtils, timeUtils, answersUtils, activityUtils, planningUtils, scheduleUtils,
 │                                  # programmeUtils, dragUtils, momentUtils, wishUtils, proposalCalendarUtils,
 │                                  # illustrationUtils (icon and color of a moment, wish, person), creationDrawing, threadUtils, liveUtils
 ├── constants.ts, questionOptions.ts

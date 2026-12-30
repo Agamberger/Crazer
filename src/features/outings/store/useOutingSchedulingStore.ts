@@ -38,6 +38,8 @@ interface OutingSchedulingState {
     outing: Pick<OutingRow, 'id' | 'created_by'>,
     inviteeIds: string[],
   ) => Promise<number>;
+  /** Asks a guest for their answer (organizer) and refreshes the members. Throws on failure. */
+  remindGuest: (outing: Pick<OutingRow, 'id' | 'created_by'>, userId: string) => Promise<void>;
   /** Replaces the candidate days (organizer) and refreshes the scheduling. Throws on failure. */
   saveDays: (outing: Pick<OutingRow, 'id' | 'created_by'>, days: DayKey[]) => Promise<void>;
   /** Replaces the current attendee's slots and refreshes the scheduling. Throws on failure. */
@@ -174,6 +176,11 @@ export const useOutingSchedulingStore = create<OutingSchedulingState>((set, get)
       throw err;
     }
   },
+
+  remindGuest: (outing, userId) =>
+    mutateScheduling(outing, 'Erreur lors de l’envoi du rappel', () =>
+      outingSchedulingService.remindGuest(outing.id, userId),
+    ),
 
   saveDays: (outing, days) =>
     mutateScheduling(outing, 'Erreur lors de l’enregistrement des jours', () =>

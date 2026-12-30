@@ -113,6 +113,19 @@ describe('outingSchedulingService', () => {
     });
   });
 
+  it('remindGuest names the outing and the guest, and reports a refusal', async () => {
+    mockRpc.mockResolvedValueOnce({ data: null, error: null });
+    await outingSchedulingService.remindGuest('outing-1', 'bob');
+    expect(mockRpc).toHaveBeenCalledWith('remind_outing_guest', {
+      p_outing_id: 'outing-1',
+      p_user_id: 'bob',
+    });
+    mockRpc.mockResolvedValueOnce({ data: null, error: { message: 'already reminded' } });
+    await expect(outingSchedulingService.remindGuest('outing-1', 'bob')).rejects.toThrow(
+      'already reminded',
+    );
+  });
+
   it('voteSlots sends only the day and its hours, and reports a refusal', async () => {
     const slots = [{ day: '2026-11-10', start: '19:00', end: '22:00' }];
     mockRpc.mockResolvedValueOnce({ data: null, error: null });
@@ -164,7 +177,7 @@ describe('outingSchedulingService', () => {
   it('fetchMembers récupère les profils via get_profiles et place l’organisateur en premier', async () => {
     const order = jest.fn().mockResolvedValue({
       data: [
-        { user_id: 'bob', status: 'invited', invited_at: '1' },
+        { user_id: 'bob', status: 'invited', invited_at: '1', reminded_at: '3' },
         { user_id: 'alice', status: 'accepted', invited_at: '2' },
       ],
       error: null,
@@ -195,6 +208,7 @@ describe('outingSchedulingService', () => {
         avatarUrl: 'b.png',
         status: 'invited',
         isOrganizer: false,
+        remindedAt: '3',
       },
     ]);
   });

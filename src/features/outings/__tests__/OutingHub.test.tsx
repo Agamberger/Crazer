@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { useFriendGroupsStore, useFriendsStore } from '@/features/profil';
+import { useToastStore } from '@/shared/store/useToastStore';
 import { OutingRow } from '@/shared/types';
 import { OutingHub } from '../components/hub/OutingHub';
 import { outingSchedulingService } from '../services/outingSchedulingService';
@@ -26,6 +27,7 @@ jest.mock('../services/outingSchedulingService', () => ({
     fetchAvailabilities: jest.fn(),
     fetchMembers: jest.fn(),
     inviteToOuting: jest.fn(),
+    remindGuest: jest.fn(),
     respondToInvitation: jest.fn(),
     subscribeToOutingScheduling: jest.fn(() => jest.fn()),
   },
@@ -89,14 +91,15 @@ type Hub = ReturnType<typeof renderHub>;
 const openMenu = async ({ findByTestId }: Hub) =>
   fireEvent.press(await findByTestId('btn-group-menu'));
 
-/** « Avec » of the ticket, then its details. */
+/** « Avec » of the ticket, then its details for a member (the organizer has them there). */
 const openWho = async ({ findByTestId, getByTestId }: Hub) => {
   fireEvent.press(await findByTestId('ticket-who'));
-  fireEvent.press(getByTestId('hub-row-who'));
+  if (mockUserId !== 'alice') fireEvent.press(getByTestId('hub-row-who'));
 };
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useToastStore.getState().clear();
   mockUserId = 'alice';
   useFriendGroupsStore.setState({ groups: [], fetchGroups: jest.fn(async () => undefined) });
   useOutingSchedulingStore.setState(useOutingSchedulingStore.getInitialState(), true);
@@ -236,7 +239,7 @@ describe('OutingHub', () => {
 
     await openWho(hub);
     const people = within(await findByTestId('members-grid'));
-    expect(people.getByLabelText('BOB : En attente')).toBeTruthy();
+    expect(people.getByLabelText('BOB : En attente, relancer')).toBeTruthy();
     expect(queryByTestId('friend-bob')).toBeNull();
 
     fireEvent.press(getByTestId('friend-dave'));
@@ -292,12 +295,44 @@ describe('OutingHub', () => {
     expect(hub.getByTestId('members-grid')).toBeTruthy();
   });
 
+  it('Qui ? : l’organisateur relance un invité, une fois par jour', async () => {
+    service.remindGuest.mockResolvedValue();
+    const hub = renderHub();
+    await waitFor(() => expect(service.fetchMembers).toHaveBeenCalled());
+    await openWho(hub);
+    const bob = () => hub.getByTestId('group-person-bob');
+    expect(bob()).toHaveAccessibleName(/En attente, relancer/);
+    expect(hub.getByText(/Touche un ami en attente/)).toBeTruthy();
+
+    service.fetchMembers.mockResolvedValue([
+      member('alice', 'accepted'),
+      { ...member('bob', 'invited'), remindedAt: new Date().toISOString() },
+    ]);
+    await act(async () => fireEvent.press(bob()));
+    expect(service.remindGuest).toHaveBeenCalledWith('o1', 'bob');
+    expect(bob()).toHaveTextContent(/Rappel envoyé/);
+    await act(async () => fireEvent.press(bob()));
+    expect(service.remindGuest).toHaveBeenCalledTimes(1);
+    expect(useToastStore.getState().queue[0].message).toMatch(/^Rappel envoyé à Bob/i);
+  });
+
+  it('Qui ? : un rappel refusé est signalé', async () => {
+    service.remindGuest.mockRejectedValue(new Error('boom'));
+    const hub = renderHub();
+    await waitFor(() => expect(service.fetchMembers).toHaveBeenCalled());
+    await openWho(hub);
+    await act(async () => fireEvent.press(hub.getByTestId('group-person-bob')));
+    expect(useToastStore.getState().queue[0].message).toMatch(/Impossible d’envoyer un rappel/);
+    expect(hub.getByTestId('group-person-bob')).toHaveAccessibleName(/relancer/);
+  });
+
   it('Qui ? : un membre ne peut pas inviter', async () => {
     mockUserId = 'bob';
     const { getByTestId, queryByText } = renderHub();
     await waitFor(() => expect(service.fetchMembers).toHaveBeenCalled());
     fireEvent.press(getByTestId('hub-row-who'));
-    expect(queryByText('Inviter des amis')).toBeNull();
+    expect(queryByText('À inviter')).toBeNull();
+    expect(queryByText(/relancer/)).toBeNull();
   });
 
   it('Qui ? : l’organisateur n’a pas de réponse à donner', async () => {

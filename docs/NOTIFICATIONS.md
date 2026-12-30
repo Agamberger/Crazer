@@ -21,7 +21,9 @@ Documentation du code : [`src/features/notifications/README.md`](../src/features
 4. La fonction envoie le message à l'**API Expo Push**, qui le transmet à **APNs** (iOS) ou **FCM** (Android).
 5. Au toucher de la notification, l'app ouvre l'écran indiqué dans `data.route` (ex. `/outing/<id>`).
 
-Événements couverts : `friend_request`, `friend_accepted`, `outing_invite`.
+Événements couverts : `friend_request`, `friend_accepted`, `outing_invite`, `outing_reminder`.
+
+`outing_reminder` : l'organisateur relance un invité sans réponse (RPC `remind_outing_guest`), une fois par 24 h au plus. Il suit la préférence des invitations.
 
 ### Ce qui ne marche pas partout
 
