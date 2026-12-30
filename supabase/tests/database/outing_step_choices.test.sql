@@ -9,7 +9,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
 
-SELECT plan(33);
+SELECT plan(37);
 
 CREATE FUNCTION pg_temp.login(p_user UUID) RETURNS VOID LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claims',
@@ -170,6 +170,33 @@ SELECT throws_ok(
   $$ UPDATE public.planned_outings SET question_title = 'x'
      WHERE id = 'e9999999-9999-9999-9999-999999999999' $$,
   '42501', NULL, 'decide : the kept name cannot be written directly');
+
+-- What the group has done, or gave up, is no longer put to the vote.
+RESET ROLE;
+UPDATE public.planned_outings SET started_at = now()
+WHERE id = 'e9999999-9999-9999-9999-999999999999';
+SELECT pg_temp.login('11111111-1111-1111-1111-111111111111');
+SELECT lives_ok($$ SELECT public.propose_step_option('e9999999-9999-9999-9999-999999999999', 'Crêpes') $$,
+  'over : the step in progress can still change');
+RESET ROLE;
+UPDATE public.planned_outings SET finished_at = now()
+WHERE id = 'e9999999-9999-9999-9999-999999999999';
+SELECT pg_temp.login('11111111-1111-1111-1111-111111111111');
+SELECT throws_ok($$ SELECT public.propose_step_option('e9999999-9999-9999-9999-999999999999', 'Thaï') $$,
+  '22023', NULL, 'over : a finished step has no more options');
+RESET ROLE;
+UPDATE public.planned_outings SET started_at = NULL, finished_at = NULL, status = 'skipped'
+WHERE id = 'e9999999-9999-9999-9999-999999999999';
+SELECT pg_temp.login('11111111-1111-1111-1111-111111111111');
+SELECT throws_ok(
+  $$ SELECT public.decide_outing_step('e9999999-9999-9999-9999-999999999999', pg_temp.option('Tacos')) $$,
+  '22023', NULL, 'over : nor does a step the group skips');
+RESET ROLE;
+UPDATE public.planned_outings SET status = 'cancelled'
+WHERE id = 'e9999999-9999-9999-9999-999999999999';
+SELECT pg_temp.login('11111111-1111-1111-1111-111111111111');
+SELECT throws_ok($$ SELECT public.reopen_outing_step('e9999999-9999-9999-9999-999999999999') $$,
+  '22023', NULL, 'over : nor does a cancelled one');
 
 -- ============================================================
 -- 3. Outsiders, and deleted data

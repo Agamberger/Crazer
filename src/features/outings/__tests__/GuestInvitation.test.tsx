@@ -103,7 +103,10 @@ const finishStamp = () => act(async () => jest.advanceTimersByTime(STAMP_DURATIO
 
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+  jest.useFakeTimers({
+    now: new Date(2027, 0, 5, 12),
+    doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+  });
   useToastStore.getState().clear();
   useOutingSchedulingStore.setState(useOutingSchedulingStore.getInitialState(), true);
   useActivityVotesStore.setState(useActivityVotesStore.getInitialState(), true);
@@ -139,6 +142,14 @@ afterEach(() => {
 });
 
 describe('GuestInvitation', () => {
+  it('only offers the days still to come', async () => {
+    jest.setSystemTime(new Date(2027, 0, 9, 10));
+    const { getByTestId, queryByTestId } = await renderInvitation();
+    expect(queryByTestId(`guest-day-${FRIDAY}`)).toBeNull();
+    fireEvent.press(getByTestId(`guest-day-${SATURDAY}`));
+    expect(getByTestId('answer-accepted')).toHaveTextContent('Je viens samedi');
+  });
+
   it('shows who invites, their word, the days and the wishes, with nothing ticked', async () => {
     const { getByText, getByTestId, getByLabelText, onClose } = await renderInvitation();
     expect(getByText('Alice t’invite')).toBeTruthy();

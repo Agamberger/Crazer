@@ -8,6 +8,9 @@ import {
   PlannedOutingUpdate,
 } from '@/shared/types';
 
+/** The columns of an outing, and until when it lasts (computed by the database). */
+const OUTING_COLUMNS = '*, lasts_until';
+
 export const outingService = {
   /**
    * Fetches outings accessible by current user, most recent first. Outings without a date come first.
@@ -15,7 +18,7 @@ export const outingService = {
   fetchMyOutings: async (): Promise<OutingRow[]> => {
     const { data, error } = await supabase
       .from('outings')
-      .select('*')
+      .select(OUTING_COLUMNS)
       .order('start_date', { ascending: false, nullsFirst: true });
 
     if (error) {
@@ -29,7 +32,11 @@ export const outingService = {
    * Fetches a specific outing by its unique ID.
    */
   getOutingById: async (id: string): Promise<OutingRow> => {
-    const { data, error } = await supabase.from('outings').select('*').eq('id', id).single();
+    const { data, error } = await supabase
+      .from('outings')
+      .select(OUTING_COLUMNS)
+      .eq('id', id)
+      .single();
 
     if (error) {
       throw new Error(error.message);
@@ -42,7 +49,11 @@ export const outingService = {
    * Creates a new outing record in Supabase.
    */
   createOuting: async (payload: OutingInsert): Promise<OutingRow> => {
-    const { data, error } = await supabase.from('outings').insert(payload).select().single();
+    const { data, error } = await supabase
+      .from('outings')
+      .insert(payload)
+      .select(OUTING_COLUMNS)
+      .single();
 
     if (error) {
       throw new Error(error.message);
@@ -59,7 +70,7 @@ export const outingService = {
       .from('outings')
       .update(updates)
       .eq('id', id)
-      .select()
+      .select(OUTING_COLUMNS)
       .single();
 
     if (error) {

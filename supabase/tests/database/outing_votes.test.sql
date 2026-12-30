@@ -8,7 +8,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
 
-SELECT plan(13);
+SELECT plan(16);
 
 CREATE FUNCTION pg_temp.login(p_user UUID) RETURNS VOID LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claims',
@@ -75,6 +75,22 @@ SELECT lives_ok(
 );
 SELECT is(pg_temp.day_offsets(), ARRAY[5],
   'vote : a day without any vote is no longer proposed, the day of somebody else stays');
+
+SELECT pg_temp.login('11111111-1111-1111-1111-111111111111'); -- Alice
+SELECT public.set_outing_days(pg_temp.outing(), ARRAY[CURRENT_DATE + 5, CURRENT_DATE + 6]);
+SELECT pg_temp.login('22222222-2222-2222-2222-222222222222'); -- Bob
+SELECT public.vote_outing_slots(pg_temp.outing(), jsonb_build_array(
+  pg_temp.slot(6, '18:00', '23:00'), pg_temp.slot(7, '18:00', '23:00')));
+SELECT public.vote_outing_slots(pg_temp.outing(), '[]'::jsonb);
+SELECT is(pg_temp.day_offsets(), ARRAY[5, 6],
+  'vote : a day the organizer proposed without being free stays');
+SELECT pg_temp.login('11111111-1111-1111-1111-111111111111'); -- Alice
+SELECT public.vote_outing_slots(pg_temp.outing(), jsonb_build_array(
+  pg_temp.slot(5, '18:00', '23:00'), pg_temp.slot(6, '18:00', '23:00')));
+SELECT is(pg_temp.day_offsets(), ARRAY[5, 6], 'vote : the organizer votes for their own day');
+SELECT public.vote_outing_slots(pg_temp.outing(),
+  jsonb_build_array(pg_temp.slot(5, '18:00', '23:00')));
+SELECT is(pg_temp.day_offsets(), ARRAY[5], 'vote : and withdraws it by taking their vote back');
 
 SELECT pg_temp.login('33333333-3333-3333-3333-333333333333'); -- Charlie
 SELECT throws_ok(

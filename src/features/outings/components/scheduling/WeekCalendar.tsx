@@ -4,6 +4,7 @@ import { AppText, IconButton } from '@/shared/components';
 import { spacing } from '@/shared/theme';
 import { DayKey } from '../../types/scheduling';
 import { toDayKey } from '../../utils/availabilityUtils';
+import { isDayOver } from '../../utils/momentUtils';
 import {
   buildWeeks,
   formatWeeksTitle,
@@ -30,6 +31,7 @@ export interface DayPosition {
 }
 
 export interface WeekCalendarProps {
+  /** Now: today is past once its evening is over. */
   today: Date;
   /** Weeks skipped before the first one shown. */
   weekOffset: number;
@@ -93,7 +95,7 @@ export const WeekCalendar: React.FC<WeekCalendarProps> = ({
                   <React.Fragment key={day}>
                     {renderDay(day, {
                       isToday: day === todayKey,
-                      isPast: day < todayKey,
+                      isPast: isDayOver(day, today),
                       isActive: day === activeDay,
                     })}
                   </React.Fragment>

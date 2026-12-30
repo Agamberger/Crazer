@@ -6,8 +6,6 @@ import { momentName, upcomingMoments } from './momentUtils';
 
 const DAYS_PER_WEEK = 7;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-const SATURDAY = 6;
-const SUNDAY = 0;
 
 /** Weeks shown at once, and how many the arrows move by. */
 export const WEEKS_PER_PAGE = 4;
@@ -93,46 +91,58 @@ const formatWeekend = (saturday: Date, sunday: Date): string =>
     ? `${saturday.getDate()} et ${formatNumberAndMonth(sunday)}`
     : `${formatNumberAndMonth(saturday)} et ${formatNumberAndMonth(sunday)}`;
 
-const buildWeekendShortcut = (today: Date): DayShortcut => {
-  const base = { id: 'weekend', label: 'Ce week-end' } as const;
-  const sundayMoments: DayMoment[] = ['afternoon'];
-  if (today.getDay() === SUNDAY) {
-    return {
-      ...base,
-      detail: formatWeekdayAndNumber(today),
-      moments: { [toDayKey(today)]: upcomingMoments(toDayKey(today), sundayMoments, today) },
-    };
-  }
-  const saturday = addDays(today, SATURDAY - today.getDay());
-  const sunday = addDays(saturday, 1);
-  return {
-    ...base,
-    detail: formatWeekend(saturday, sunday),
-    moments: {
-      [toDayKey(saturday)]: upcomingMoments(toDayKey(saturday), ['afternoon', 'evening'], today),
-      [toDayKey(sunday)]: sundayMoments,
-    },
-  };
-};
+/** Moments of a shortcut that are still to come, without the days that are over. */
+const momentsToCome = (
+  wanted: ReadonlyArray<readonly [Date, ReadonlyArray<DayMoment>]>,
+  now: Date,
+): DayShortcut['moments'] =>
+  Object.fromEntries(
+    wanted
+      .map(([date, moments]): [DayKey, DayMoment[]] => [
+        toDayKey(date),
+        upcomingMoments(toDayKey(date), moments, now),
+      ])
+      .filter(([, moments]) => moments.length > 0),
+  );
 
-/** « Ce soir », « Demain soir » and « Ce week-end », with the days each one stands for. */
-export const buildDayShortcuts = (today: Date): DayShortcut[] => {
-  const tomorrow = addDays(today, 1);
-  return [
+/**
+ * « Ce soir », « Demain soir » and « Ce week-end », with the days each one stands for.
+ * @param now a shortcut whose moments are all over is left out.
+ */
+export const buildDayShortcuts = (now: Date): DayShortcut[] => {
+  const tomorrow = addDays(now, 1);
+  const sunday = addDays(now, DAYS_PER_WEEK - 1 - weekdayIndex(now));
+  const saturday = addDays(sunday, -1);
+  const weekend = momentsToCome(
+    [
+      [saturday, ['afternoon', 'evening']],
+      [sunday, ['afternoon']],
+    ],
+    now,
+  );
+  const shortcuts: DayShortcut[] = [
     {
       id: 'tonight',
       label: 'Ce soir',
-      detail: formatWeekdayAndNumber(today),
-      moments: { [toDayKey(today)]: ['evening'] },
+      detail: formatWeekdayAndNumber(now),
+      moments: momentsToCome([[now, ['evening']]], now),
     },
     {
       id: 'tomorrow',
       label: 'Demain soir',
       detail: formatWeekdayAndNumber(tomorrow),
-      moments: { [toDayKey(tomorrow)]: ['evening'] },
+      moments: momentsToCome([[tomorrow, ['evening']]], now),
     },
-    buildWeekendShortcut(today),
+    {
+      id: 'weekend',
+      label: 'Ce week-end',
+      detail: weekend[toDayKey(saturday)]
+        ? formatWeekend(saturday, sunday)
+        : formatWeekdayAndNumber(sunday),
+      moments: weekend,
+    },
   ];
+  return shortcuts.filter(({ moments }) => Object.keys(moments).length > 0);
 };
 
 /** Every day of the shortcut is proposed, with at least its moments. */

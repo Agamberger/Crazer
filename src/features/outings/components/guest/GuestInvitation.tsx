@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Screen } from '@/shared/components';
 import { ILLUSTRATION_COLORS } from '@/shared/theme';
@@ -11,6 +11,7 @@ import {
   invitedByLabel,
   memberToTicketPerson,
 } from '../../utils/guestAnswerUtils';
+import { upcomingDays } from '../../utils/momentUtils';
 import { TicketFrame } from '../ticket/TicketFrame';
 import { TicketHeader } from '../ticket/TicketHeader';
 import { UnfoldedTicket } from '../ticket/UnfoldedTicket';
@@ -22,6 +23,8 @@ export interface GuestInvitationProps {
   outing: OutingRow;
   scheduling: OutingScheduling;
   userId: string;
+  /** The days already over are not offered. */
+  now: Date;
   onClose: () => void;
   onOpenWho: () => void;
   /** True while the answer is being saved and stamped: this screen must stay. */
@@ -34,13 +37,18 @@ export interface GuestInvitationProps {
  */
 export const GuestInvitation: React.FC<GuestInvitationProps> = ({
   outing,
-  scheduling,
+  scheduling: allScheduling,
   userId,
+  now,
   onClose,
   onOpenWho,
   onHold,
 }) => {
   const { pool } = useActivityVotes(outing.id);
+  const scheduling = useMemo(
+    () => ({ ...allScheduling, days: upcomingDays(allScheduling.days, now) }),
+    [allScheduling, now],
+  );
   // In the order they were proposed: the tiles must not move while the others vote.
   const wishes = [...pool].sort((a, b) => a.activity.createdAt.localeCompare(b.activity.createdAt));
   const choice = useGuestAnswer({ outing, scheduling, wishes, userId, onHold });

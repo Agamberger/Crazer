@@ -657,6 +657,27 @@ describe('CreateOutingScreen', () => {
       expect(getByLabelText('Quand : à choisir')).toBeTruthy();
     });
 
+    it('a shortcut keeps the moments already chosen, and only takes back its own', () => {
+      const { getByTestId, getByLabelText } = renderDays();
+      fireEvent.press(getByTestId(`day-${SATURDAY}`));
+      fireEvent.press(getByTestId(`moment-${SATURDAY}-morning`));
+      fireEvent.press(getByTestId(`moment-${SATURDAY}-evening`));
+      fireEvent.press(getByTestId('shortcut-weekend'));
+      expect(
+        getByLabelText('Quand : Samedi 9 janvier (toute la journée), Dimanche 10 janvier (aprem)'),
+      ).toBeTruthy();
+      fireEvent.press(getByTestId('shortcut-weekend'));
+      expect(getByLabelText('Quand : Samedi 9 janvier (matin)')).toBeTruthy();
+    });
+
+    it('late at night, today can no longer be proposed', () => {
+      jest.setSystemTime(new Date(2027, 0, 5, 23, 15));
+      const { getByTestId, queryByTestId } = renderDays();
+      expect(queryByTestId('shortcut-tonight')).toBeNull();
+      expect(getByTestId('shortcut-tomorrow')).toBeTruthy();
+      expect(getByTestId('day-2027-01-05').props.accessibilityState.disabled).toBe(true);
+    });
+
     it('cannot propose a past day, and moves four weeks at a time', () => {
       const { getByTestId } = renderDays();
       expect(getByTestId('day-2027-01-04').props.accessibilityState.disabled).toBe(true);

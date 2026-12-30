@@ -3,9 +3,11 @@ import { isValidTimeRange, TimeRange } from '@/shared/components';
 import { OutingRow } from '@/shared/types';
 import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
 import { PanelFeedback } from '../types/hub';
-import { DayKey, DaySlots, OutingScheduling } from '../types/scheduling';
+import { DayChanges, DayKey, DaySlots, OutingScheduling } from '../types/scheduling';
 import {
+  applyDayChanges,
   attendingMembers,
+  dayChangesBetween,
   DEFAULT_TIME_RANGE,
   haveSameDays,
   haveSameSlots,
@@ -27,7 +29,7 @@ export interface UseWhenPanelParams {
 export interface UseWhenPanelResult {
   /** First day that can be proposed, refreshed each time the panel opens. */
   today: Date;
-  /** Candidate days shown: the organizer's draft, the saved days for the others. */
+  /** Candidate days, with the changes of the organizer. */
   days: DayKey[];
   /** The organizer edits the days while no day is chosen. */
   canEditDays: boolean;
@@ -51,8 +53,9 @@ const areRangesValid = (slots: DaySlots): boolean =>
 
 /**
  * State of the « Quand ? » panel: candidate days (organizer), my slots per day and the choice
- * of the day. Drafts follow the saved data until the user edits them (data loaded after the
- * panel opened included), and are reset each time the panel opens.
+ * of the day. My slots follow the saved data until I edit them (data loaded after the panel
+ * opened included); the days always do, with my changes on top. Drafts are reset each time the
+ * panel opens.
  */
 export const useWhenPanel = ({
   visible,
@@ -73,7 +76,7 @@ export const useWhenPanel = ({
     () => (scheduling && userId ? memberSlotsByDay(scheduling.availabilities, userId) : {}),
     [scheduling, userId],
   );
-  const [draftDays, setDraftDays] = useState<DayKey[]>(savedDays);
+  const [dayChanges, setDayChanges] = useState<DayChanges>({});
   const [draftSlots, setDraftSlots] = useState<DaySlots>(savedSlots);
 
   const wasVisible = useRef(visible);
@@ -83,13 +86,13 @@ export const useWhenPanel = ({
     wasVisible.current = visible;
     if (isOpening) {
       isEdited.current = false;
+      setDayChanges({});
       setFeedback(null);
       setToday(new Date());
     }
     if (!visible || isEdited.current) return;
-    setDraftDays(savedDays);
     setDraftSlots(savedSlots);
-  }, [visible, savedDays, savedSlots]);
+  }, [visible, savedSlots]);
 
   const dayChoice = useDayChoice(
     outing.id,
@@ -100,23 +103,25 @@ export const useWhenPanel = ({
   );
 
   const canEditDays = isOrganizer && !outing.start_date;
-  const days = canEditDays ? draftDays : savedDays;
+  const days = useMemo(
+    () => (canEditDays ? applyDayChanges(savedDays, dayChanges) : savedDays),
+    [canEditDays, savedDays, dayChanges],
+  );
   const canGiveSlots =
     isOrganizer ||
     attendingMembers(scheduling?.members ?? []).some((member) => member.userId === userId);
 
-  const daysChanged = canEditDays && !haveSameDays(draftDays, savedDays);
+  const daysChanged = !haveSameDays(days, savedDays);
   const slotsChanged = canGiveSlots && !haveSameSlots(draftSlots, savedSlots);
 
   /** A day the organizer adds is a day they are available, with the default slot (editable). */
   const setDays = (next: DayKey[]) => {
     isEdited.current = true;
     setFeedback(null);
-    const sorted = [...next].sort();
-    const added = sorted.filter((day) => !draftDays.includes(day));
-    setDraftDays(sorted);
+    const added = next.filter((day) => !days.includes(day));
+    setDayChanges(dayChangesBetween(savedDays, next));
     setDraftSlots((current) => ({
-      ...Object.fromEntries(Object.entries(current).filter(([day]) => sorted.includes(day))),
+      ...Object.fromEntries(Object.entries(current).filter(([day]) => next.includes(day))),
       ...Object.fromEntries(added.map((day) => [day, [DEFAULT_TIME_RANGE]])),
     }));
   };
@@ -139,9 +144,10 @@ export const useWhenPanel = ({
 
   const save = async () => {
     try {
-      if (daysChanged) await saveDays(outing, draftDays);
+      const keptDays = daysChanged ? await saveDays(outing, dayChanges) : days;
+      setDayChanges((current) => (current === dayChanges ? {} : current));
       if (slotsChanged || daysChanged) {
-        await saveMySlots(outing, slotsToPayload(days, draftSlots));
+        await saveMySlots(outing, slotsToPayload(keptDays, draftSlots));
       }
       setFeedback({ tone: 'success', message: 'C’est enregistré.' });
     } catch {

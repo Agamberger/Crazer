@@ -76,15 +76,21 @@ describe('useOutingSchedulingStore', () => {
     expect(useOutingSchedulingStore.getState().isSubmitting).toBe(false);
   });
 
-  it('saveDays enregistre les jours triés puis recharge la sortie', async () => {
+  it('saveDays changes the days as they are now, then reloads the outing', async () => {
     service.setOutingDays.mockResolvedValue();
+    // Proposed by somebody else since the outing was loaded.
+    service.fetchOutingDays.mockResolvedValueOnce(['2026-11-11', '2026-11-12']);
     service.fetchOutingDays.mockResolvedValue(['2026-11-10', '2026-11-12']);
     service.fetchAvailabilities.mockResolvedValue([]);
     service.fetchMembers.mockResolvedValue([]);
 
-    await useOutingSchedulingStore
+    const days = await useOutingSchedulingStore
       .getState()
-      .saveDays({ id: 'outing-1', created_by: 'alice' }, ['2026-11-12', '2026-11-10']);
+      .saveDays(
+        { id: 'outing-1', created_by: 'alice' },
+        { '2026-11-10': true, '2026-11-11': false },
+      );
+    expect(days).toEqual(['2026-11-10', '2026-11-12']);
 
     expect(service.setOutingDays).toHaveBeenCalledWith('outing-1', ['2026-11-10', '2026-11-12']);
     expect(useOutingSchedulingStore.getState().schedulingByOutingId['outing-1']?.days).toEqual([

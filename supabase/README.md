@@ -65,7 +65,7 @@ Les données de test sont découpées de manière modulaire dans le dossier `sup
 4. **`outings`** : Sorties organisées entre amis (`draft`, `planned`, `ongoing`, `done`, `cancelled`).
 5. **`outing_participants`** : Participants invités/inscrits aux sorties (`invited`, `accepted`, `declined`, `maybe`).
 6. **`planned_outings`** : Étapes planifiées au sein d'une sortie, liées à des lieux et triées par heure.
-7. **`outing_days`**: candidate days of an outing, chosen by the organizer (unique per outing).
+7. **`outing_days`**: candidate days of an outing (unique per outing), proposed by the organizer, or by a vote on the calendar (`from_vote`: withdrawn with its last vote).
 8. **`outing_availabilities`**: time slots (`start_time` < `end_time`) of each member per candidate day, several when they are separate (« matin et soir »); those of a member never overlap (`outing_availabilities_no_overlap`, `btree_gist`); a composite FK guarantees the day is one of the outing's `outing_days`.
 9. **`outing_answers`**: guided answers (step 4), one row per member and outing (`UNIQUE (outing_id, user_id)`) with typed columns; which columns are used depends on `outings.outing_type`.
 10. **`outing_activities`** / **`outing_activity_votes`**: activity proposals and their votes (step 5, see below).
@@ -112,6 +112,7 @@ Les données de test sont découpées de manière modulaire dans le dossier `sup
 - **`outing_step_options`**: `title` (1–120), optional `place_id`, `proposed_by` (`NULL` once the account is deleted). **`outing_step_votes`**: one option per member and step (`PRIMARY KEY (step_id, user_id)`). Members read them (RLS); every write goes through the RPCs:
   - `propose_step_option(p_step_id, p_title, p_place_id)`: attendees; adds and chooses the option (the same title at the same place is only chosen; two places of the same name are two options). Reopening a step that has its place is limited to its author and the organizer, and its place becomes the first option.
   - `choose_step_option(p_option_id, p_chosen)`: attendees, while the step is not decided (changing group once split).
+  - All of them refuse a step that is over: finished, cancelled or skipped (`lock_outing_step`).
   - `decide_outing_step(p_step_id, p_option_id)`: organizer; `NULL` splits the group (two chosen options at least). `reopen_outing_step(p_step_id)`: back to the question.
 - `outing_map_places(p_outing_id)` (`SECURITY INVOKER`): places of the steps, options and wishes with their coordinates (cancelled and skipped steps left out).
 - Realtime: both tables and `outings` (date and name shown live on the outing page).
@@ -120,11 +121,12 @@ Les données de test sont découpées de manière modulaire dans le dossier `sup
 
 - `outings.status`: `ongoing` once started, `done` once finished. `planned_outings.started_at` / `finished_at`: done (both), in progress (started only, one per outing), to come. Not writable by the clients.
 - **`outing_presences`**: `on_the_way`, `here` or `left`, one row per attendee (`PRIMARY KEY (outing_id, user_id)`), read by the members (RLS), live through realtime. Declared by hand: no position is stored.
-- RPCs, for the attendees: `start_outing`, `start_outing_step` (finishes the step in progress), `delay_outing_step(p_step_id, p_minutes)`, `set_outing_presence(p_outing_id, p_status, p_step_id)` (refused when `p_step_id` is no longer in progress). For the organizer, or any attendee once the organizer has `left` or a day after the start (14 days for `holidays`): `finish_outing`, and `resume_outing` within that same period only.
+- RPCs, for the attendees: `start_outing`, `start_outing_step` (finishes the step in progress), `delay_outing_step(p_step_id, p_minutes)` (a step still to come), `set_outing_presence(p_outing_id, p_status, p_step_id)` (refused when `p_step_id` is no longer in progress). For the organizer, or any attendee once the organizer has `left` or the outing is long past: `finish_outing`, and `resume_outing` until then only.
+- **`lasts_until`** (computed field of `outings`, only returned when selected: `select=*,lasts_until`): the last moment planned for an outing. The latest of its start, the end of its last kept step, the days proposed in a row after the first one (a week-end; the days after a gap were alternatives) and 13 days later for `holidays`. An outing is **long past** a day after it (`is_outing_long_past`, `isLongPast` in the app).
 - The trigger `outings_follow_status` finishes the step in progress when the outing becomes `done` or `cancelled`, however it does (`planned_outings.ended_outing`), and reopens that same step when it is `ongoing` again; back to `planned` or `draft`, that step is to come again and the presences are cleared. Set `ongoing` without a date, the outing begins now.
 - **`outing_planned_times`** (internal, RLS without policy, no grant): the date of the outing and the time of a step before the real ones replaced them. Given back when the outing returns to `planned` or `draft`, unless a step was really done or another date is chosen in the same update.
 - Locks: always the outing first, then its steps (`lock_live_outing`, `lock_outing_step`, `place_outing_activity`, `reschedule_outing_steps`).
-- `reschedule_outing_steps` leaves the started steps where they are, and `lower_outing_start_date` makes room for an earlier step without moving the others.
+- The steps already started keep their time, whatever moves the others: `reschedule_outing_steps`, `place_outing_activity`, or a new date of the outing (`outings_align_planned_outings`). `check_planned_outing_scheduled_for` only checks a time that changes. `lower_outing_start_date` makes room for an earlier step without moving the others.
 
 ### Planning of the day (step 6)
 
@@ -145,7 +147,8 @@ Les données de test sont découpées de manière modulaire dans le dossier `sup
 - **`set_outing_days(p_outing_id, p_days)`** (organizer only, `outing_hub`, guards from `outing_days_guards`): replaces the candidate days. A new day cannot be in the past; the days cannot change at all while a day is chosen (`start_date` set: the app clears the date first); slots of a removed day are deleted. The app no longer uses the days of the activities (`activity_pool`).
 - **`invite_to_outing(p_outing_id, p_invitee_ids)`** (organizer only, `outing_hub`): invites accepted friends after creation and returns the number of newly invited friends. A friend who declined is invited again; other members are untouched. The friendship check is shared with `create_outing_with_invites` (internal `invite_friends_to_outing`).
 - **`set_my_outing_slots(p_outing_id, p_slots)`** (attendees only, `outing_hub`): replaces all the caller's slots at once (a pending invitee answers with `respond_to_outing_invitation` instead).
-- **`vote_outing_slots(p_outing_id, p_slots)`** (attendees only): replaces all the caller's slots, and proposes the days that were not yet candidates (from today to a year ahead). Refused once the date is chosen. A day the caller leaves without any slot is removed. Tests: `supabase/tests/database/outing_votes.test.sql`.
+- **`set_my_outing_availability(p_outing_id, p_day, p_start, p_end)`** (attendees only): replaces the caller's slots of one day by a single one. Kept for the versions of the app installed before the separate slots; the current one does not call it.
+- **`vote_outing_slots(p_outing_id, p_slots)`** (attendees only): replaces all the caller's slots, and proposes the days that were not yet candidates (from today to a year ahead). Refused once the date is chosen. A day proposed by a vote is removed with its last one; a day proposed by the organizer stays, unless the organizer takes back its last vote. Tests: `supabase/tests/database/outing_votes.test.sql`.
 - **`remind_outing_guest(p_outing_id, p_user_id)`** (organizer only): notifies a guest who has not answered (`outing_reminder`), at most once every 24 hours (`outing_participants.reminded_at`, which clients cannot update). Refused once the outing is done or cancelled. Tests: `supabase/tests/database/outing_reminders.test.sql`.
 - `p_slots` format: `[{"day": "YYYY-MM-DD", "start": "HH:MM", "end": "HH:MM"}]`.
 - Tests: `supabase/tests/database/outing_scheduling.test.sql`, `supabase/tests/database/outing_hub.test.sql`.

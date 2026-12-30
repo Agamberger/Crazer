@@ -77,12 +77,12 @@ describe('getFeaturedOuting', () => {
 
 describe('getFeaturedOuting: forgotten outings', () => {
   const next = outing({ id: 'next', start_date: new Date(2026, 9, 24, 18).toISOString() });
-  const live = (day: number, type: OutingRow['outing_type'] = null) =>
+  const live = (day: number, lastDay = day) =>
     outing({
       id: 'live',
       status: 'ongoing',
-      outing_type: type,
       start_date: new Date(2026, 9, day, 18).toISOString(),
+      lasts_until: new Date(2026, 9, lastDay, 18).toISOString(),
     });
 
   it('an outing nobody finished no longer hides the next one', () => {
@@ -91,8 +91,8 @@ describe('getFeaturedOuting: forgotten outings', () => {
     expect(getFeaturedOuting([live(20)], NOW)).toBeNull();
   });
 
-  it('holidays last longer', () => {
-    expect(getFeaturedOuting([live(18, 'holidays'), next], NOW)?.id).toBe('live');
+  it('a week-end is still going on the day after it started', () => {
+    expect(getFeaturedOuting([live(20, 22), next], NOW)?.id).toBe('live');
   });
 });
 

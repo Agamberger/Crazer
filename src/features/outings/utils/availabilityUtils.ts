@@ -2,6 +2,7 @@ import { TimeRange } from '@/shared/components';
 import { ParticipantStatus } from '@/shared/types';
 import {
   AvailabilitySlot,
+  DayChanges,
   DayKey,
   DayRecap,
   DaySlots,
@@ -83,6 +84,20 @@ export const organizerSlotsOn = (
 /** Same days (order ignored). */
 export const haveSameDays = (a: ReadonlyArray<DayKey>, b: ReadonlyArray<DayKey>): boolean =>
   a.length === b.length && [...a].sort().join() === [...b].sort().join();
+
+/** What turns the days `from` into the days `to`. */
+export const dayChangesBetween = (
+  from: ReadonlyArray<DayKey>,
+  to: ReadonlyArray<DayKey>,
+): DayChanges =>
+  Object.fromEntries([
+    ...to.filter((day) => !from.includes(day)).map((day) => [day, true]),
+    ...from.filter((day) => !to.includes(day)).map((day) => [day, false]),
+  ]);
+
+/** The days once changed, in order. */
+export const applyDayChanges = (days: ReadonlyArray<DayKey>, changes: DayChanges): DayKey[] =>
+  [...new Set([...days, ...Object.keys(changes)])].filter((day) => changes[day] ?? true).sort();
 
 /** Same times for each day of both records, however they are cut into slots. */
 export const haveSameSlots = (a: DaySlots, b: DaySlots): boolean => {

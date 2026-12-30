@@ -51,6 +51,18 @@ describe('proposalCalendarUtils', () => {
     expect(weekendOf(new Date(2027, 0, 10, 19)).moments['2027-01-10']).toEqual(['evening']);
   });
 
+  it('no shortcut proposes an evening that is over', () => {
+    const shortcutsOf = (now: Date) =>
+      buildDayShortcuts(now).map(({ id, detail, moments }) => [id, detail, moments]);
+    expect(shortcutsOf(new Date(2027, 0, 9, 23, 15))).toEqual([
+      ['tomorrow', 'dim. 10', { '2027-01-10': ['evening'] }],
+      ['weekend', 'dim. 10', { '2027-01-10': ['afternoon'] }],
+    ]);
+    expect(shortcutsOf(new Date(2027, 0, 10, 23, 15))).toEqual([
+      ['tomorrow', 'lun. 11', { '2027-01-11': ['evening'] }],
+    ]);
+  });
+
   it('buildDayShortcuts names the dates it proposes', () => {
     expect(buildDayShortcuts(TUESDAY)).toEqual([
       expect.objectContaining({ detail: 'mar. 5', moments: { '2027-01-05': ['evening'] } }),

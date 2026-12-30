@@ -1,5 +1,5 @@
 import { supabase } from '@/shared/lib/supabase';
-import { OutingRow, OutingType, ParticipantStatus } from '@/shared/types';
+import { OutingType, ParticipantStatus } from '@/shared/types';
 import {
   AvailabilitySlot,
   DayKey,
@@ -187,14 +187,14 @@ export const outingSchedulingService = {
       .order('invited_at', { ascending: false });
     if (error) throw new Error(error.message);
 
-    const rows = (data ?? []).filter(
-      (row): row is { invited_at: string; outings: OutingRow } => row.outings !== null,
+    const rows = (data ?? []).flatMap(({ invited_at, outings }) =>
+      outings ? [{ outing: outings, invitedAt: invited_at }] : [],
     );
-    const profiles = await fetchProfiles([...new Set(rows.map((row) => row.outings.created_by))]);
-    return rows.map((row) => ({
-      outing: row.outings,
-      organizerName: displayNameOf(profiles.get(row.outings.created_by)),
-      invitedAt: row.invited_at,
+    const profiles = await fetchProfiles([...new Set(rows.map(({ outing }) => outing.created_by))]);
+    return rows.map(({ outing, invitedAt }) => ({
+      outing,
+      organizerName: displayNameOf(profiles.get(outing.created_by)),
+      invitedAt,
     }));
   },
 

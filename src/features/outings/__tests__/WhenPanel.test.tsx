@@ -4,8 +4,13 @@ import { OutingRow } from '@/shared/types';
 import { WhenPanel, WhenPanelProps } from '../components/hub/WhenPanel';
 import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
 import { useOutingsStore } from '../store/useOutingsStore';
-import { DayRecap, OutingMember, OutingScheduling } from '../types/scheduling';
-import { buildStartDate, DEFAULT_TIME_RANGE, toDayKey } from '../utils/availabilityUtils';
+import { DayChanges, DayRecap, OutingMember, OutingScheduling } from '../types/scheduling';
+import {
+  applyDayChanges,
+  buildStartDate,
+  DEFAULT_TIME_RANGE,
+  toDayKey,
+} from '../utils/availabilityUtils';
 
 jest.mock('@/shared/lib/supabase', () => ({ supabase: {} }));
 
@@ -24,6 +29,7 @@ const OUTING: OutingRow = {
 
 const DAY_1 = '2099-06-10';
 const DAY_2 = '2099-06-11';
+const DAY_3 = '2099-06-12';
 
 const member = (userId: string, status: OutingMember['status']): OutingMember => ({
   userId,
@@ -73,7 +79,9 @@ beforeEach(() => {
   jest.clearAllMocks();
   useOutingSchedulingStore.setState({ saveDays, saveMySlots, isSubmitting: false });
   useOutingsStore.setState({ updateOuting });
-  saveDays.mockResolvedValue(undefined);
+  saveDays.mockImplementation(async (_outing: OutingRow, changes: DayChanges) =>
+    applyDayChanges(SCHEDULING.days, changes),
+  );
   saveMySlots.mockResolvedValue(undefined);
 });
 
@@ -90,6 +98,7 @@ describe('WhenPanel', () => {
   it('un jour ajouté est coché dans mes dispos, et enregistré avec mon créneau', async () => {
     const now = new Date();
     const nextMonthDay = toDayKey(new Date(now.getFullYear(), now.getMonth() + 1, 15));
+    saveDays.mockResolvedValue([nextMonthDay]);
     const { getByTestId } = renderPanel({
       scheduling: { ...SCHEDULING, days: [], availabilities: [] },
       recaps: [],
@@ -102,11 +111,57 @@ describe('WhenPanel', () => {
       fireEvent.press(getByTestId('btn-when-save'));
     });
 
-    expect(saveDays).toHaveBeenCalledWith(OUTING, [nextMonthDay]);
+    expect(saveDays).toHaveBeenCalledWith(OUTING, { [nextMonthDay]: true });
     expect(saveMySlots).toHaveBeenCalledWith(OUTING, [
       { day: nextMonthDay, ...DEFAULT_TIME_RANGE },
     ]);
     expect(getByTestId('when-feedback')).toHaveTextContent(/C’est enregistré\./);
+  });
+
+  describe('a friend proposes a day while the organizer edits', () => {
+    const props = {
+      onClose,
+      outing: OUTING,
+      recaps: RECAPS,
+      pendingCount: 0,
+      userId: 'alice',
+      isOrganizer: true,
+    };
+    const withDay3 = { ...SCHEDULING, days: [DAY_1, DAY_2, DAY_3] };
+
+    it('changing only my hours leaves the days alone', async () => {
+      const { getByTestId, rerender } = render(
+        <WhenPanel visible scheduling={SCHEDULING} {...props} />,
+      );
+      fireEvent.press(getByTestId(`my-day-${DAY_2}`));
+      rerender(<WhenPanel visible scheduling={withDay3} {...props} />);
+      expect(getByTestId(`my-day-${DAY_3}`)).toBeTruthy();
+      await act(async () => fireEvent.press(getByTestId('btn-when-save')));
+      expect(saveDays).not.toHaveBeenCalled();
+      expect(saveMySlots).toHaveBeenCalledWith(OUTING, [
+        { day: DAY_1, start: '18:00', end: '23:00' },
+        { day: DAY_2, ...DEFAULT_TIME_RANGE },
+      ]);
+    });
+
+    it('only the days I added are sent, and my slots only on days still proposed', async () => {
+      const added = '2099-07-15';
+      // Somebody withdrew the second day, which was not on the screen yet.
+      saveDays.mockResolvedValue([DAY_1, DAY_3, added]);
+      const { getByTestId, rerender } = render(
+        <WhenPanel visible scheduling={SCHEDULING} {...props} />,
+      );
+      fireEvent.press(getByTestId(`my-day-${DAY_2}`));
+      fireEvent.press(getByTestId('btn-next-month'));
+      fireEvent.press(getByTestId('day-cell-15'));
+      rerender(<WhenPanel visible scheduling={withDay3} {...props} />);
+      await act(async () => fireEvent.press(getByTestId('btn-when-save')));
+      expect(saveDays).toHaveBeenCalledWith(OUTING, { [added]: true });
+      expect(saveMySlots).toHaveBeenCalledWith(OUTING, [
+        { day: DAY_1, start: '18:00', end: '23:00' },
+        { day: added, ...DEFAULT_TIME_RANGE },
+      ]);
+    });
   });
 
   it('un membre ne modifie que ses dispos', async () => {

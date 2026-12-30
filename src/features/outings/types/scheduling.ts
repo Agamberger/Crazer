@@ -4,6 +4,9 @@ import { OutingRow, OutingType, ParticipantStatus } from '@/shared/types';
 /** Local calendar day, formatted `YYYY-MM-DD`. */
 export type DayKey = string;
 
+/** Candidate days to add (`true`) or to remove (`false`); the others stay as they are. */
+export type DayChanges = Readonly<Record<DayKey, boolean>>;
+
 /** Separate slots of each day, in order; no entry for a day without any. */
 export type DaySlots = Record<DayKey, TimeRange[]>;
 

@@ -1,7 +1,9 @@
 import {
+  applyDayChanges,
   buildStartDate,
   computeDayRecaps,
   countPendingResponses,
+  dayChangesBetween,
   dayKeyToDate,
   formatDayLabel,
   haveSameDays,
@@ -45,6 +47,17 @@ describe('availabilityUtils', () => {
     expect(buildStartDate('2026-11-10', '18:30')).toBe(
       new Date(2026, 10, 10, 18, 30).toISOString(),
     );
+  });
+
+  describe('day changes', () => {
+    it('are applied to days changed by somebody else meanwhile', () => {
+      const changes = dayChangesBetween(['2026-11-10', '2026-11-11'], ['2026-11-12', '2026-11-10']);
+      expect(changes).toEqual({ '2026-11-12': true, '2026-11-11': false });
+      expect(applyDayChanges(['2026-11-09', '2026-11-11', '2026-11-12'], changes)).toEqual([
+        '2026-11-09',
+        '2026-11-12',
+      ]);
+    });
   });
 
   describe('computeDayRecaps', () => {

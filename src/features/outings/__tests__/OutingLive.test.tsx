@@ -527,7 +527,8 @@ describe('Souvenir ticket', () => {
     expect(page.getByTestId('souvenir-ticket')).toBeTruthy();
     expect(page.queryByTestId('btn-resume-outing')).toBeNull();
     page.unmount();
-    setOuting({ status: 'done', start_date: fromNow(-25 * 60), outing_type: 'holidays' });
+    // A week-end: its second day is today.
+    setOuting({ status: 'done', start_date: fromNow(-25 * 60), lasts_until: fromNow(-60) });
     expect((await renderPage()).getByTestId('btn-resume-outing')).toBeTruthy();
   });
 
@@ -580,6 +581,22 @@ describe('OutingThread: cancelled', () => {
   it('has no wishes to add either', async () => {
     setOuting({ status: 'cancelled' });
     expect((await renderPage()).queryByTestId('btn-thread-add-wish')).toBeNull();
+  });
+});
+
+describe('Somebody who never answered', () => {
+  beforeEach(() => {
+    mockUserId = 'charlie';
+  });
+
+  it.each(['done', 'cancelled'] as const)('has nothing to answer once it is %s', async (status) => {
+    setOuting({ status });
+    const { getByTestId, queryByTestId } = await renderPage();
+    expect(queryByTestId('answer-bar')).toBeNull();
+    expect(queryByTestId('souvenir-ticket')).toBeNull();
+    fireEvent.press(getByTestId('hub-row-who'));
+    expect(getByTestId('hub-who-panel')).toBeTruthy();
+    expect(queryByTestId('my-answer-accepted')).toBeNull();
   });
 });
 

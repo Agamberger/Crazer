@@ -53,8 +53,8 @@ export const OutingHub: React.FC<OutingHubProps> = ({
   const steps = useOutingsStore((state) => state.plannedOutings);
   const now = useNow(true);
   const { outing } = hub;
-  const { myStatus, isSaving, answer } = useMyAnswer(
-    outing ?? { id: outingId, created_by: '' },
+  const { myStatus, canAnswer, isSaving, answer } = useMyAnswer(
+    outing ?? { id: outingId, created_by: '', status: 'draft' },
     hub.scheduling,
     hub.userId,
     hub.isOrganizer,
@@ -92,17 +92,18 @@ export const OutingHub: React.FC<OutingHubProps> = ({
     );
   }
 
-  const isAnswering = myStatus === 'invited' || myStatus === 'declined';
-  const answerBar = isAnswering ? (
-    <AnswerBar status={myStatus} disabled={isSaving} onAnswer={(status) => void answer(status)} />
-  ) : undefined;
+  const isNotComing = myStatus === 'invited' || myStatus === 'declined';
+  const answerBar =
+    isNotComing && canAnswer ? (
+      <AnswerBar status={myStatus} disabled={isSaving} onAnswer={(status) => void answer(status)} />
+    ) : undefined;
 
   const isAtTicket = isAtTicketStage(outing, steps);
-  const isOnGuestTicket = isTicketHeld || (isAnswering && isAtTicket);
+  const isOnGuestTicket = isTicketHeld || (isNotComing && isAtTicket);
   // On the day, the ticket of the steps takes over: it is where the outing starts.
-  const isOnGroupTicket = !isAnswering && isAtTicket && !canStartOuting(outing, now);
-  const isOnSouvenir = !isAnswering && outing.status === 'done';
-  const isOnLiveTicket = !isAnswering && isAtLiveStage(outing, steps, now);
+  const isOnGroupTicket = !isNotComing && isAtTicket && !canStartOuting(outing, now);
+  const isOnSouvenir = !isNotComing && outing.status === 'done';
+  const isOnLiveTicket = !isNotComing && isAtLiveStage(outing, steps, now);
 
   const page = (
     <Screen scrollable avoidKeyboard header={header} footer={answerBar} testID="outing-hub">
@@ -121,6 +122,7 @@ export const OutingHub: React.FC<OutingHubProps> = ({
           outing={outing}
           scheduling={hub.scheduling}
           userId={hub.userId}
+          now={now}
           onClose={onClose}
           onOpenWho={() => setOpenSection('who')}
           onHold={setIsTicketHeld}

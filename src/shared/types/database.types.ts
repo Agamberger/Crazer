@@ -499,18 +499,21 @@ export type Database = {
         Row: {
           created_at: string
           day: string
+          from_vote: boolean
           id: string
           outing_id: string
         }
         Insert: {
           created_at?: string
           day: string
+          from_vote?: boolean
           id?: string
           outing_id: string
         }
         Update: {
           created_at?: string
           day?: string
+          from_vote?: boolean
           id?: string
           outing_id?: string
         }
@@ -748,6 +751,7 @@ export type Database = {
           status: Database["public"]["Enums"]["outing_status"]
           title: string
           updated_at: string
+          lasts_until: string | null
         }
         Insert: {
           cover_image?: string | null
@@ -1747,6 +1751,10 @@ export type Database = {
         Returns: number
       }
       is_outing_attendee: { Args: { p_outing_id: string }; Returns: boolean }
+      is_outing_long_past: {
+        Args: { p_outing: Database["public"]["Tables"]["outings"]["Row"] }
+        Returns: boolean
+      }
       is_outing_member: { Args: { p_outing_id: string }; Returns: boolean }
       is_outing_organizer: {
         Args: { p_outing_id: string; p_user_id: string }
@@ -1759,6 +1767,12 @@ export type Database = {
       is_place_photo_object_path: { Args: { p_name: string }; Returns: boolean }
       is_place_visible: { Args: { p_place_id: string }; Returns: boolean }
       is_valid_opening_periods: { Args: { p_periods: Json }; Returns: boolean }
+      lasts_until: {
+        Args: { "": Database["public"]["Tables"]["outings"]["Row"] }
+        Returns: {
+          error: true
+        } & "the function public.lasts_until with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
+      }
       link_google_place: {
         Args: {
           p_google_place_id?: string
@@ -1990,6 +2004,15 @@ export type Database = {
       }
       set_chosen_outing_activity: {
         Args: { p_activity_id: string }
+        Returns: undefined
+      }
+      set_my_outing_availability: {
+        Args: {
+          p_day: string
+          p_end: string
+          p_outing_id: string
+          p_start: string
+        }
         Returns: undefined
       }
       set_my_outing_slots: {

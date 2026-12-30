@@ -5,13 +5,8 @@ import { OutingRow } from '@/shared/types';
 import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
 import { MomentChoice, MomentVote } from '../types/groupTicket';
 import { DaySlots, OutingScheduling } from '../types/scheduling';
-import {
-  memberSlotsByDay,
-  organizerSlotsOn,
-  slotsToPayload,
-  toDayKey,
-} from '../utils/availabilityUtils';
-import { clipToMoment } from '../utils/momentUtils';
+import { memberSlotsByDay, organizerSlotsOn, slotsToPayload } from '../utils/availabilityUtils';
+import { clipToMoment, upcomingDays } from '../utils/momentUtils';
 import {
   choiceId,
   findVote,
@@ -92,7 +87,7 @@ export const useMomentVotes = (
     const withVotes = votes
       .filter((vote) => !isMine(vote))
       .reduce((slots, vote) => toggleMomentSlots(slots, vote, offeredHours(vote)), mySlots);
-    const withoutVotes = scheduling.days.filter((day) => day >= toDayKey(now) && !withVotes[day]);
+    const withoutVotes = upcomingDays(scheduling.days, now).filter((day) => !withVotes[day]);
     await save({
       ...withVotes,
       ...Object.fromEntries(

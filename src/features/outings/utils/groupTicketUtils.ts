@@ -95,7 +95,7 @@ export interface GroupSituation {
   tab: GroupTab;
   isOrganizer: boolean;
   hasDate: boolean;
-  /** The group has at least one day to choose from. */
+  /** The group has at least one day still to come to choose from. */
   hasDays: boolean;
   hasMyDay: boolean;
   wishCount: number;

@@ -11,7 +11,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
 
-SELECT plan(30);
+SELECT plan(34);
 
 CREATE FUNCTION pg_temp.login(p_user UUID) RETURNS VOID LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claims',
@@ -238,6 +238,30 @@ SELECT lives_ok(
        jsonb_build_object('day', CURRENT_DATE + 3, 'start', '12:00', 'end', '18:00'),
        jsonb_build_object('day', CURRENT_DATE + 3, 'start', '18:00', 'end', '23:00'))) $$,
   'slots : two slots may follow each other'
+);
+
+-- Still called by the versions of the app installed before the separate slots.
+SELECT lives_ok(
+  $$ SELECT public.set_my_outing_availability('c4444444-4444-4444-4444-444444444444',
+       CURRENT_DATE + 3, '20:00', '23:00') $$,
+  'availability : an older app can still save the slot of a day'
+);
+SELECT results_eq(
+  $$ SELECT start_time, end_time FROM public.outing_availabilities
+     WHERE outing_id = 'c4444444-4444-4444-4444-444444444444'
+       AND user_id = '33333333-3333-3333-3333-333333333333' $$,
+  $$ VALUES ('20:00'::time, '23:00'::time) $$,
+  'availability : it replaces every slot of the day'
+);
+SELECT throws_ok(
+  $$ SELECT public.set_my_outing_availability('c4444444-4444-4444-4444-444444444444',
+       CURRENT_DATE + 3, '20:00', '19:00') $$,
+  '22023', NULL, 'availability : it ends after it starts'
+);
+SELECT throws_ok(
+  $$ SELECT public.set_my_outing_availability('c4444444-4444-4444-4444-444444444444',
+       CURRENT_DATE + 300, '20:00', '23:00') $$,
+  '22023', NULL, 'availability : only on a day proposed to the group'
 );
 
 SELECT throws_ok(

@@ -18,7 +18,10 @@ export interface User {
 }
 
 /** Types Supabase pour Outings dérivés directement du schéma PostgreSQL / Supabase */
-export type OutingRow = Database['public']['Tables']['outings']['Row'];
+type StoredOutingRow = Database['public']['Tables']['outings']['Row'];
+/** `lasts_until` is computed by the database, and only there when it was asked for. */
+export type OutingRow = Omit<StoredOutingRow, 'lasts_until'> &
+  Partial<Pick<StoredOutingRow, 'lasts_until'>>;
 export type OutingInsert = Database['public']['Tables']['outings']['Insert'];
 export type OutingUpdate = Database['public']['Tables']['outings']['Update'];
 

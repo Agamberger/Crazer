@@ -70,7 +70,7 @@ export const WhoPanel: React.FC<WhoPanelProps> = ({
         />
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
-          {myAnswer.myStatus ? (
+          {myAnswer.canAnswer && myAnswer.myStatus ? (
             <MyAnswerSection
               myStatus={myAnswer.myStatus}
               onAnswer={(response) => void myAnswer.answer(response)}

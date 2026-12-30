@@ -9,6 +9,8 @@ import { PanelFeedback } from '../types/hub';
 export interface UseMyAnswerResult {
   /** The user's participation, `null` for the organizer or a non member. */
   myStatus: ParticipantStatus | null;
+  /** The outing is still to come, or going on: once over or cancelled, answers stay as they are. */
+  canAnswer: boolean;
   isSaving: boolean;
   feedback: PanelFeedback | null;
   /** Answers (or changes the answer to) the invitation, keeping the user's slots. */
@@ -32,7 +34,7 @@ const FAILURE_MESSAGE = 'Impossible d’enregistrer ta réponse. Réessaie.';
  * @param notify also shows the result as a toast (on the outing's page; hidden by a panel).
  */
 export const useMyAnswer = (
-  outing: Pick<OutingRow, 'id' | 'created_by'>,
+  outing: Pick<OutingRow, 'id' | 'created_by' | 'status'>,
   scheduling: OutingScheduling | null,
   userId: string | null,
   isOrganizer: boolean,
@@ -45,9 +47,10 @@ export const useMyAnswer = (
 
   const me = scheduling?.members.find((member) => member.userId === userId);
   const myStatus = isOrganizer || !me ? null : me.status;
+  const canAnswer = myStatus !== null && outing.status !== 'done' && outing.status !== 'cancelled';
 
   const answer = async (response: InvitationResponse) => {
-    if (!scheduling || !userId || response === myStatus) return;
+    if (!scheduling || !userId || !canAnswer || response === myStatus) return;
     const mySlots = memberSlotsByDay(scheduling.availabilities, userId);
     try {
       await respondToInvitation(outing.id, response, slotsToPayload(Object.keys(mySlots), mySlots));
@@ -60,5 +63,5 @@ export const useMyAnswer = (
     }
   };
 
-  return { myStatus, isSaving, feedback, answer };
+  return { myStatus, canAnswer, isSaving, feedback, answer };
 };

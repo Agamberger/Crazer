@@ -49,6 +49,15 @@ export const momentName = (moment: DayMoment): string => momentOfDay(moment).lab
 /** Slot a moment stands for. */
 export const momentRange = (moment: DayMoment): TimeRange => momentOfDay(moment).range;
 
+/** The moments of both lists, in the order of the day. */
+export const mergeMoments = (
+  first: ReadonlyArray<DayMoment>,
+  second: ReadonlyArray<DayMoment>,
+): DayMoment[] =>
+  DAY_MOMENTS.map(({ value }) => value).filter(
+    (value) => first.includes(value) || second.includes(value),
+  );
+
 /** Adds or removes a moment of a day; the others stay as they are. */
 export const toggleMoment = (moments: ReadonlyArray<DayMoment>, moment: DayMoment): DayMoment[] =>
   DAY_MOMENTS.map(({ value }) => value).filter(
@@ -63,12 +72,20 @@ export const isMomentPast = (day: DayKey, moment: DayMoment, now: Date): boolean
   return minutesOfDate(now) >= toMinutes(end);
 };
 
-/** The moments still to come, or the evening when they are all over. */
+/** The three moments of a day are over. */
+export const isDayOver = (day: DayKey, now: Date): boolean => isMomentPast(day, 'evening', now);
+
+/** The days that can still be chosen. */
+export const upcomingDays = (days: ReadonlyArray<DayKey>, now: Date): DayKey[] =>
+  days.filter((day) => !isDayOver(day, now));
+
+/** The moments still to come, else the evening; none when the day is over. */
 export const upcomingMoments = (
   day: DayKey,
   moments: ReadonlyArray<DayMoment>,
   now: Date,
 ): DayMoment[] => {
+  if (isDayOver(day, now)) return [];
   const upcoming = moments.filter((moment) => !isMomentPast(day, moment, now));
   return upcoming.length > 0 ? upcoming : ['evening'];
 };

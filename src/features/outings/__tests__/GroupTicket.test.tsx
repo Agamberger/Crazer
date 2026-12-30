@@ -222,6 +222,12 @@ describe('GroupTicket', () => {
     expect(getByLabelText('Tom : Ne vient pas')).toBeTruthy();
   });
 
+  it('does not ask for days that are all over', async () => {
+    jest.setSystemTime(new Date(2099, 0, 11, 12));
+    const { getByTestId } = await renderTicket();
+    expect(getByTestId('btn-group-action')).toHaveTextContent('Dire ce qui me tente');
+  });
+
   it('leads a member from the days to the wishes, then says who decides', async () => {
     const { getByTestId } = await renderTicket();
     expect(getByTestId('btn-group-action')).toHaveTextContent('Je peux tous les jours');

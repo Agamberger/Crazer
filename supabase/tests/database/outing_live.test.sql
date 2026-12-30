@@ -6,7 +6,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
-SELECT plan(61);
+SELECT plan(69);
 
 CREATE FUNCTION pg_temp.login(p_user UUID) RETURNS VOID LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claims',
@@ -140,6 +140,15 @@ SELECT pg_temp.login('22222222-2222-2222-2222-222222222222');
 SELECT public.delay_outing_step('eaaaaaaa-0000-4000-8000-000000000002', 30);
 SELECT is(pg_temp.at('Bar'), 30, 'delay : a late step is pushed from now');
 SELECT is(pg_temp.at('Jeux'), 90, 'delay : and so are the next ones');
+SELECT set_config('role', 'postgres', true);
+UPDATE public.planned_outings SET status = 'skipped'
+  WHERE id = 'eaaaaaaa-0000-4000-8000-000000000004';
+SELECT pg_temp.login('22222222-2222-2222-2222-222222222222');
+SELECT throws_ok($$ SELECT public.delay_outing_step('eaaaaaaa-0000-4000-8000-000000000004', 30) $$,
+  '22023', NULL, 'delay : not a step the group skips');
+SELECT set_config('role', 'postgres', true);
+UPDATE public.planned_outings SET status = 'pending'
+  WHERE id = 'eaaaaaaa-0000-4000-8000-000000000004';
 
 -- The planning of the day leaves what has started where it is.
 SELECT public.start_outing_step('eaaaaaaa-0000-4000-8000-000000000002');
@@ -156,6 +165,15 @@ SELECT is(pg_temp.at('Jeux'), 120, 'planning : the others move');
 SELECT is((SELECT start_date FROM public.outings WHERE id = pg_temp.outing()),
   now() - INTERVAL '3 hours', 'planning : nor does it move the start of the outing');
 
+-- Something added before a step already lived pushes the steps to come only.
+INSERT INTO public.outing_activities (id, outing_id, title, proposed_by)
+VALUES ('eaaaaaaa-0000-4000-8000-00000000000a', pg_temp.outing(), 'Apéro',
+        '11111111-1111-1111-1111-111111111111');
+SELECT public.place_outing_activity('eaaaaaaa-0000-4000-8000-00000000000a',
+  now() - INTERVAL '10 min', 60);
+SELECT is(pg_temp.at('Bar'), 0, 'place : a started step keeps its time');
+SELECT is(pg_temp.at('Jeux'), 120, 'place : a step to come only moves when it is pushed');
+
 -- Forgotten: a guest can end it the next day.
 SELECT public.set_outing_presence(pg_temp.outing(), 'on_the_way');
 SELECT pg_temp.login('22222222-2222-2222-2222-222222222222');
@@ -163,6 +181,16 @@ SELECT throws_ok($$ SELECT public.finish_outing(pg_temp.outing()) $$, '42501', N
   'finish : not a guest the same evening');
 SELECT set_config('role', 'postgres', true);
 UPDATE public.outings SET start_date = now() - INTERVAL '25 hours' WHERE id = pg_temp.outing();
+SELECT pg_temp.login('22222222-2222-2222-2222-222222222222');
+SELECT throws_ok($$ SELECT public.finish_outing(pg_temp.outing()) $$, '42501', NULL,
+  'finish : nor the next day while a step is still planned');
+SELECT is((SELECT o.lasts_until FROM public.outings o WHERE o.id = pg_temp.outing()),
+  now() + INTERVAL '180 min', 'lasts_until : the end of the last step');
+SELECT set_config('role', 'postgres', true);
+UPDATE public.planned_outings SET scheduled_for = now() - INTERVAL '25 hours'
+  WHERE outing_id = pg_temp.outing();
+SELECT is((SELECT o.lasts_until FROM public.outings o WHERE o.id = pg_temp.outing()),
+  now() - INTERVAL '24 hours', 'lasts_until : whatever step ends last');
 SELECT pg_temp.login('22222222-2222-2222-2222-222222222222');
 SELECT lives_ok($$ SELECT public.finish_outing(pg_temp.outing()) $$,
   'finish : anybody once it was forgotten');
@@ -255,8 +283,20 @@ SELECT is((SELECT start_date FROM public.outings WHERE id = 'fbbbbbbb-0000-4000-
 
 -- « En fait, on continue » : only while the outing is recent.
 SELECT set_config('role', 'postgres', true);
+DELETE FROM public.outing_days WHERE outing_id = pg_temp.outing();
+INSERT INTO public.outing_days (outing_id, day)
+SELECT pg_temp.outing(), ((now() - INTERVAL '25 hours') AT TIME ZONE 'Europe/Paris')::date + n
+FROM unnest(ARRAY[0, 1, 5]) AS n;
 UPDATE public.outings SET status = 'done', start_date = now() - INTERVAL '25 hours'
   WHERE id = pg_temp.outing();
+SELECT pg_temp.login('11111111-1111-1111-1111-111111111111');
+SELECT is((SELECT o.lasts_until FROM public.outings o WHERE o.id = pg_temp.outing()),
+  now() - INTERVAL '1 hour', 'lasts_until : the days proposed in a row, not the one after a gap');
+SELECT lives_ok($$ SELECT public.resume_outing(pg_temp.outing()) $$,
+  'resume : a week-end goes on the next day');
+SELECT set_config('role', 'postgres', true);
+DELETE FROM public.outing_days WHERE outing_id = pg_temp.outing();
+UPDATE public.outings SET status = 'done' WHERE id = pg_temp.outing();
 SELECT pg_temp.login('11111111-1111-1111-1111-111111111111');
 SELECT throws_ok($$ SELECT public.resume_outing(pg_temp.outing()) $$, '22023', NULL,
   'resume : not the next day');

@@ -4,6 +4,7 @@ import { TicketStub } from '../components/ticket/TicketFrame';
 import { GroupAction, GroupTab } from '../types/groupTicket';
 import { groupAction, groupActionLabel, titlesOf } from '../utils/groupTicketUtils';
 import { inviteActionLabel, toTicketPerson } from '../utils/inviteeUtils';
+import { upcomingDays } from '../utils/momentUtils';
 import { useGroupDecision, UseGroupDecisionResult } from './useGroupDecision';
 import { useInviteFriends, UseInviteFriendsResult } from './useInviteFriends';
 import { UseOutingHubResult } from './useOutingHub';
@@ -41,7 +42,7 @@ export const useGroupTicket = ({
   now,
   onProposeDays,
 }: GroupTicketInput): UseGroupTicketResult => {
-  const { isOrganizer, recaps, scheduling } = hub;
+  const { isOrganizer, scheduling } = hub;
   const thread = useOutingThread(outing, scheduling, userId);
   const { members, wishes } = thread;
   const moments = useMomentVotes(outing, scheduling, userId, now);
@@ -71,7 +72,7 @@ export const useGroupTicket = ({
     tab,
     isOrganizer,
     hasDate: outing.start_date !== null,
-    hasDays: recaps.length > 0,
+    hasDays: upcomingDays(scheduling?.days ?? [], now).length > 0,
     hasMyDay: moments.hasVoted,
     wishCount: wishes.length,
     hasMyWish: wishes.some(({ myVote }) => myVote === 'accepted'),

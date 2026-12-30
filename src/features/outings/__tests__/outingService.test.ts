@@ -48,7 +48,7 @@ describe('outingService', () => {
       const result = await outingService.fetchMyOutings();
 
       expect(supabase.from).toHaveBeenCalledWith('outings');
-      expect(selectMock).toHaveBeenCalledWith('*');
+      expect(selectMock).toHaveBeenCalledWith('*, lasts_until');
       expect(orderMock).toHaveBeenCalledWith('start_date', { ascending: false, nullsFirst: true });
       expect(result).toEqual(mockOutings);
     });
@@ -96,7 +96,7 @@ describe('outingService', () => {
       const result = await outingService.getOutingById('out-123');
 
       expect(supabase.from).toHaveBeenCalledWith('outings');
-      expect(selectMock).toHaveBeenCalledWith('*');
+      expect(selectMock).toHaveBeenCalledWith('*, lasts_until');
       expect(eqMock).toHaveBeenCalledWith('id', 'out-123');
       expect(singleMock).toHaveBeenCalled();
       expect(result).toEqual(mockOuting);
