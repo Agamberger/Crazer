@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { DayMoment, DayShortcut } from '../types/creation';
 import { DayKey } from '../types/scheduling';
-import { toggleMoment } from '../utils/momentUtils';
+import { toggleMoment, upcomingMoments } from '../utils/momentUtils';
 import { isShortcutSelected } from '../utils/proposalCalendarUtils';
 
 type MomentsByDay = Record<DayKey, DayMoment[]>;
@@ -12,12 +12,12 @@ export interface DayProposals {
   /** Proposed days, in order. */
   days: DayKey[];
   momentsByDay: MomentsByDay;
-  /** Proposed day whose moments are open. */
+  /** Day whose moments are open, proposed or not. */
   activeDay: DayKey | null;
-  /** Proposes a day and opens it; a proposed day is opened, then removed. */
+  /** Opens a day, and proposes it when it is not yet; the open day is closed, and kept. */
   tapDay: (day: DayKey) => void;
   removeDay: (day: DayKey) => void;
-  /** A day left without any moment is no longer proposed. */
+  /** A day left without any moment is no longer proposed; it stays open to choose another one. */
   tapMoment: (day: DayKey, moment: DayMoment) => void;
   tapShortcut: (shortcut: DayShortcut) => void;
 }
@@ -25,33 +25,37 @@ export interface DayProposals {
 const withoutDays = (moments: MomentsByDay, removed: ReadonlyArray<DayKey>): MomentsByDay =>
   Object.fromEntries(Object.entries(moments).filter(([day]) => !removed.includes(day)));
 
-/** Days and moments proposed for a new outing. */
-export const useDayProposals = (): DayProposals => {
+/**
+ * Days and moments proposed for a new outing.
+ * @param now moments already over at that time are never proposed.
+ */
+export const useDayProposals = (now: Date): DayProposals => {
   const [momentsByDay, setMomentsByDay] = useState<MomentsByDay>({});
   const [activeDay, setActiveDay] = useState<DayKey | null>(null);
   /** A new day starts with the moments chosen last: proposing several evenings takes one tap each. */
   const [lastMoments, setLastMoments] = useState<DayMoment[]>(DEFAULT_MOMENTS);
 
-  const removeDay = (day: DayKey) => {
-    setMomentsByDay((current) => withoutDays(current, [day]));
-    setActiveDay(null);
-  };
+  const removeDay = (day: DayKey) => setMomentsByDay((current) => withoutDays(current, [day]));
 
   return {
     days: Object.keys(momentsByDay).sort(),
     momentsByDay,
     activeDay,
     tapDay: (day) => {
-      if (momentsByDay[day] && activeDay === day) {
-        removeDay(day);
+      if (activeDay === day) {
+        setActiveDay(null);
         return;
       }
       if (!momentsByDay[day]) {
-        setMomentsByDay((current) => ({ ...current, [day]: lastMoments }));
+        const moments = upcomingMoments(day, lastMoments, now);
+        setMomentsByDay((current) => ({ ...current, [day]: moments }));
       }
       setActiveDay(day);
     },
-    removeDay,
+    removeDay: (day) => {
+      removeDay(day);
+      setActiveDay(null);
+    },
     tapMoment: (day, moment) => {
       const moments = toggleMoment(momentsByDay[day] ?? [], moment);
       if (moments.length === 0) {

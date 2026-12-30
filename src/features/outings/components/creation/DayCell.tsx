@@ -1,14 +1,19 @@
+import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Animated, TouchableOpacity, View } from 'react-native';
 import { AppText } from '@/shared/components';
-import { usePop } from '@/shared/hooks';
 import { ILLUSTRATION_COLORS, makeStyles, opacity } from '@/shared/theme';
+import { useHop } from '../../hooks/useHop';
 import { DayMoment } from '../../types/creation';
 import { DayKey } from '../../types/scheduling';
 import { dayKeyToDate } from '../../utils/availabilityUtils';
-import { formatMoments } from '../../utils/momentUtils';
+import { MOMENT_ILLUSTRATIONS } from '../../utils/illustrationUtils';
+import { DAY_MOMENTS, formatMoments } from '../../utils/momentUtils';
 import { formatLongDay } from '../../utils/proposalCalendarUtils';
 import { SkyFill } from '../ticket/SkyFill';
+import { Sparks } from './Sparks';
+
+const MOMENT_ICON_SIZE = 14;
 
 export interface DayCellProps {
   day: DayKey;
@@ -19,6 +24,7 @@ export interface DayCellProps {
   /** Its moments are open under the week. */
   isActive: boolean;
   onPress: () => void;
+  cellRef?: (view: React.ComponentRef<typeof View> | null) => void;
 }
 
 /** A day of the calendar: once proposed, it takes the colors of its sky. */
@@ -29,10 +35,11 @@ export const DayCell: React.FC<DayCellProps> = ({
   isPast,
   isActive,
   onPress,
+  cellRef,
 }) => {
   const styles = useStyles();
   const isSelected = moments !== undefined;
-  const scale = usePop(isSelected);
+  const hop = useHop(isSelected);
   const label = formatLongDay(day);
   return (
     <TouchableOpacity
@@ -45,23 +52,31 @@ export const DayCell: React.FC<DayCellProps> = ({
       accessibilityState={{ selected: isSelected, disabled: isPast, expanded: isActive }}
       testID={`day-${day}`}
     >
+      {isSelected ? <Sparks clock={hop.clock} /> : null}
       <Animated.View
-        style={[
-          styles.tile,
-          isToday && !isSelected && styles.today,
-          isActive && styles.active,
-          { transform: [{ scale }] },
-        ]}
+        ref={cellRef}
+        style={[styles.tile, isActive && styles.active, { transform: hop.transform }]}
       >
         {moments ? <SkyFill moments={moments} /> : null}
-        <View style={[styles.disc, isSelected && styles.discSelected]}>
-          <AppText
-            weight="bold"
-            style={[isSelected && styles.numberSelected, isPast && styles.numberPast]}
-          >
-            {dayKeyToDate(day).getDate()}
-          </AppText>
-        </View>
+        <AppText
+          weight="bold"
+          style={[styles.number, isSelected && styles.numberSelected, isPast && styles.numberPast]}
+        >
+          {dayKeyToDate(day).getDate()}
+        </AppText>
+        {moments ? (
+          <View style={styles.moments}>
+            {DAY_MOMENTS.filter(({ value }) => moments.includes(value)).map(({ value }) => (
+              <Ionicons
+                key={value}
+                name={MOMENT_ILLUSTRATIONS[value].icon}
+                size={MOMENT_ICON_SIZE}
+                color={ILLUSTRATION_COLORS.ink}
+              />
+            ))}
+          </View>
+        ) : null}
+        {isToday && !isSelected ? <View style={styles.today} /> : null}
       </Animated.View>
     </TouchableOpacity>
   );
@@ -69,42 +84,45 @@ export const DayCell: React.FC<DayCellProps> = ({
 
 const useStyles = makeStyles(({ colors }) => ({
   active: {
+    backgroundColor: colors.surface,
     borderColor: colors.textPrimary,
-    borderWidth: 2.5,
   },
   cell: {
     flex: 1,
-    height: 46,
-    paddingHorizontal: 3,
-    paddingVertical: 2,
+    height: 54,
+    padding: 2,
   },
-  disc: {
-    alignItems: 'center',
-    borderRadius: 14,
-    height: 28,
-    justifyContent: 'center',
-    width: 28,
+  moments: {
+    flexDirection: 'row',
+    gap: 1,
   },
-  discSelected: {
-    backgroundColor: ILLUSTRATION_COLORS.ink,
+  number: {
+    fontSize: 17,
+    lineHeight: 20,
   },
   numberPast: {
     color: colors.textMuted,
     opacity: opacity.disabled,
   },
   numberSelected: {
-    color: ILLUSTRATION_COLORS.paper,
+    color: ILLUSTRATION_COLORS.ink,
   },
   tile: {
     alignItems: 'center',
     borderColor: colors.transparent,
-    borderRadius: 13,
-    borderWidth: 1.5,
+    borderRadius: 15,
+    borderWidth: 2.5,
     flex: 1,
+    gap: 2,
     justifyContent: 'center',
     overflow: 'hidden',
   },
   today: {
-    borderColor: colors.primaryText,
+    backgroundColor: colors.textPrimary,
+    borderRadius: 3,
+    bottom: 3,
+    height: 6,
+    position: 'absolute',
+    width: 6,
   },
 }));

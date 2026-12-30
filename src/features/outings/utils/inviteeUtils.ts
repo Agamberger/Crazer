@@ -21,6 +21,12 @@ export const summarizeFirstNames = (people: ReadonlyArray<TicketPerson>): string
   return `${shown} et ${names.length - NAMES_BEFORE_COUNT} autres`;
 };
 
+/** « Avec Bob et Inès », « Avec Bob et 2 autres ». */
+export const withPeopleLabel = (people: ReadonlyArray<TicketPerson>): string => {
+  const names = people.map(({ name }) => getFirstName(name));
+  return `Avec ${names.length > 2 ? `${names[0]} et ${names.length - 1} autres` : joinNames(names)}`;
+};
+
 /** « Inviter Bob » for one friend, « Inviter 3 amis » for several. */
 export const inviteActionLabel = (people: ReadonlyArray<TicketPerson>): string =>
   people.length === 1 ? `Inviter ${getFirstName(people[0].name)}` : `Inviter ${people.length} amis`;

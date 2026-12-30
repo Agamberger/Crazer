@@ -17,11 +17,10 @@ const NOTHING_CHOSEN = 'rien de choisi';
 export interface InvitationBodyProps {
   creation: UseCreateOutingResult;
   people: ReadonlyArray<TicketPerson>;
-  onOpenWhen: () => void;
 }
 
 /** What the friends will read: the name, a word, then who, when and the wishes, all editable. */
-export const InvitationBody: React.FC<InvitationBodyProps> = ({ creation, people, onOpenWhen }) => {
+export const InvitationBody: React.FC<InvitationBodyProps> = ({ creation, people }) => {
   const styles = useStyles();
   const { user } = useAuth();
   const { wishes, isSubmitting } = creation;
@@ -61,7 +60,7 @@ export const InvitationBody: React.FC<InvitationBodyProps> = ({ creation, people
           )}
           emptyText="Personne pour l’instant"
           isEmpty={people.length === 0}
-          onPress={() => creation.goTo('whoWhen')}
+          onPress={() => creation.goTo('who')}
           disabled={isSubmitting}
           testID="invitation-who"
         >
@@ -77,7 +76,7 @@ export const InvitationBody: React.FC<InvitationBodyProps> = ({ creation, people
           )}
           emptyText="On décidera ensemble"
           isEmpty={days.length === 0}
-          onPress={onOpenWhen}
+          onPress={() => creation.goTo('when')}
           disabled={isSubmitting}
           testID="invitation-when"
         >

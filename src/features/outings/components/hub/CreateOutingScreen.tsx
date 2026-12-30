@@ -1,19 +1,24 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect } from 'react';
 import { Animated, BackHandler, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Screen } from '@/shared/components';
 import { useScrollReveal } from '@/shared/hooks';
 import { followKeyframes } from '@/shared/utils/keyframes';
 import { CreationPlace, useCreateOuting } from '../../hooks/useCreateOuting';
+import { usePageSlide } from '../../hooks/usePageSlide';
 import { useSendingAnimation } from '../../hooks/useSendingAnimation';
+import { useTicketFlights } from '../../hooks/useTicketFlights';
 import { RepeatedOuting } from '../../types/creation';
 import { creationDrawing } from '../../utils/creationDrawing';
+import { toTicketPerson, withPeopleLabel } from '../../utils/inviteeUtils';
 import { planSending, seatPeople } from '../../utils/sendingPlan';
 import { CreationHeader } from '../creation/CreationHeader';
+import { CreationPage } from '../creation/CreationPage';
 import { CreationTicket } from '../creation/CreationTicket';
+import { FlightLayer } from '../creation/FlightLayer';
 import { InvitationStep } from '../creation/InvitationStep';
-import { WhoWhenStep } from '../creation/WhoWhenStep';
-import { WishesStep } from '../creation/WishesStep';
 import { SendingScene } from '../sending/SendingScene';
+
+const NEW_OUTING = 'Nouvelle sortie';
 
 const HEADER_LEAVES = [
   { at: 0, value: 1 },
@@ -32,8 +37,8 @@ export interface CreateOutingScreenProps {
 }
 
 /**
- * New outing in two steps: who and when, then the wishes. The outing is then reviewed, and
- * the invitation sent explicitly; every step can be left empty and completed later from the outing
+ * New outing, one page for each part of its ticket: who, when, then the wishes. The outing is then
+ * reviewed, and the invitation sent explicitly; every page can be left empty and completed later from the outing
  * hub. The ticket at the bottom fills up along the way, leads back to any step, then unfolds into
  * the invitation, and is torn off when it is sent.
  */
@@ -46,16 +51,22 @@ export const CreateOutingScreen: React.FC<CreateOutingScreenProps> = ({
 }) => {
   const creation = useCreateOuting(onCreated, place, initialTitle, repeated);
   const { stage, isSubmitting, back, proposals, wishes, sending } = creation;
+  const { days, activeDay } = proposals;
+  const people = creation.invitees.map(toTicketPerson);
   const { width, height } = useWindowDimensions();
   const plan = planSending(seatPeople(sending?.people ?? []).length, { width, height });
   const animation = useSendingAnimation(sending, plan.landedAt, creation.openCreated);
   const { intro } = animation.clocks;
-  const hasInvitees = creation.invitees.length > 0;
+  const hasInvitees = people.length > 0;
   const isInvitation = stage === 'invitation';
   const scroll = useScrollReveal();
   const { scrollToStart } = scroll;
-  const whenRef = useRef<React.ComponentRef<typeof View>>(null);
-  const [startsOnWhen, setStartsOnWhen] = useState(false);
+  const slide = usePageSlide(stage, creation.isGoingBack);
+  const flights = useTicketFlights({
+    who: people.map((person) => ({ kind: 'person', id: person.id, person })),
+    when: days.map((day) => ({ kind: 'day', id: day, moments: proposals.momentsByDay[day] })),
+    wishes: wishes.map((wish) => ({ kind: 'wish', id: wish.title, wish })),
+  });
 
   // Each stage starts from the top.
   useEffect(() => scrollToStart(), [stage, scrollToStart]);
@@ -64,35 +75,25 @@ export const CreateOutingScreen: React.FC<CreateOutingScreenProps> = ({
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (isSubmitting) return true;
-      if (stage === 'whoWhen') return false;
+      if (stage === 'who') return false;
       back();
       return true;
     });
     return () => subscription.remove();
   }, [stage, isSubmitting, back]);
 
-  const openWhen = () => {
-    if (stage === 'whoWhen') {
-      scroll.scrollToTopOf(whenRef.current);
-      return;
-    }
-    setStartsOnWhen(true);
-    creation.goTo('whoWhen');
-  };
-
-  const goBack = () => {
-    setStartsOnWhen(false);
-    back();
-  };
-
   const { title, context } = {
-    whoWhen: { title: 'Avec qui ?', context: 'Nouvelle sortie' },
-    wishes: { title: 'Envie de quoi ?', context: 'Nouvelle sortie' },
+    who: { title: 'Avec qui ?', context: NEW_OUTING },
+    when: {
+      title: 'Quand ?',
+      context: hasInvitees ? withPeopleLabel(people) : NEW_OUTING,
+    },
+    wishes: { title: 'Envie de quoi ?', context: creation.title.trim() || NEW_OUTING },
     invitation: hasInvitees
       ? { title: 'Ton invitation', context: 'Personne n’est prévenu avant l’envoi.' }
       : { title: 'Ta sortie', context: 'Tu inviteras des amis quand tu veux.' },
   }[stage];
-  const shownDay = proposals.activeDay ?? proposals.days[proposals.days.length - 1];
+  const shownDay = days.find((day) => day === activeDay) ?? days[days.length - 1];
 
   return (
     <View style={styles.fill}>
@@ -102,7 +103,7 @@ export const CreateOutingScreen: React.FC<CreateOutingScreenProps> = ({
         importantForAccessibility={sending ? 'no-hide-descendants' : 'auto'}
       >
         <Screen
-          scrollable={!isInvitation}
+          scrollable={stage === 'when' || stage === 'wishes'}
           padded={!isInvitation}
           avoidKeyboard
           scrollRef={scroll.scrollRef}
@@ -120,60 +121,47 @@ export const CreateOutingScreen: React.FC<CreateOutingScreenProps> = ({
                     lastWish: wishes[wishes.length - 1] ?? null,
                   }) ?? undefined
                 }
-                isFirst={stage === 'whoWhen'}
-                onBack={goBack}
+                isFirst={stage === 'who'}
+                onBack={back}
                 onClose={onClose}
                 disabled={isSubmitting}
               />
             </Animated.View>
           }
           footer={
-            isInvitation ? null : <CreationTicket creation={creation} onOpenWhen={openWhen} />
+            stage === 'invitation' ? null : (
+              <CreationTicket creation={creation} stage={stage} flights={flights} />
+            )
           }
           footerVariant="floating"
           testID="create-outing-screen"
         >
-          <View
+          <Animated.View
             ref={scroll.contentRef}
             collapsable={false}
-            style={isInvitation ? styles.fill : null}
+            style={[(isInvitation || stage === 'who') && styles.fill, !isInvitation && slide]}
           >
-            {stage === 'whoWhen' ? (
-              <WhoWhenStep
-                creation={creation}
-                scroll={scroll}
-                whenRef={whenRef}
-                startsOnWhen={startsOnWhen}
-              />
-            ) : null}
-            {stage === 'wishes' ? (
-              <WishesStep
-                wishes={wishes}
-                offeredWishes={creation.offeredWishes}
-                query={creation.wishQuery}
-                onChangeQuery={creation.setWishQuery}
-                onAdd={creation.addWishTitle}
-                onRemove={creation.removeWishTitle}
-              />
-            ) : null}
+            {stage === 'invitation' ? null : (
+              <CreationPage creation={creation} part={stage} scroll={scroll} flights={flights} />
+            )}
             {isInvitation ? (
               <InvitationStep
                 creation={creation}
-                onOpenWhen={openWhen}
                 intro={intro}
                 isLanded={animation.isLanded}
                 fanFromBottom={plan.fanFromBottom}
               />
             ) : null}
-          </View>
+          </Animated.View>
         </Screen>
       </View>
+      <FlightLayer flights={flights.flights} layerRef={flights.layerRef} />
       {sending ? (
         <SendingScene
           sending={sending}
           plan={plan}
           animation={animation}
-          content={{ days: proposals.days, momentsByDay: proposals.momentsByDay, wishes }}
+          content={{ days, momentsByDay: proposals.momentsByDay, wishes }}
         />
       ) : null}
     </View>

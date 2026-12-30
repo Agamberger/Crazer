@@ -1,6 +1,7 @@
 import React from 'react';
 import { AccessibilityInfo, Animated, ScrollView, View } from 'react-native';
 import { act, render, renderHook } from '@testing-library/react-native';
+import { usePlayback } from '../usePlayback';
 import { usePop } from '../usePop';
 import { useReducedMotion } from '../useReducedMotion';
 import { ScrollReveal, useScrollReveal } from '../useScrollReveal';
@@ -39,6 +40,32 @@ describe('motion hooks', () => {
     expect(sequence).not.toHaveBeenCalled();
   });
 
+  describe('usePlayback', () => {
+    let clock: Animated.Value;
+    const Probe: React.FC<{ trigger: number }> = ({ trigger }) => {
+      clock = usePlayback(trigger, { durationMs: 100 });
+      return <Animated.View style={{ opacity: clock }} />;
+    };
+    const valueOf = (value: Animated.Value) => (value as unknown as { _value: number })._value;
+
+    it('restarts from the beginning when its trigger changes, not when it appears', async () => {
+      setReducedMotion(false);
+      const { rerender } = render(<Probe trigger={0} />);
+      await settle();
+      expect(valueOf(clock)).toBe(1);
+      rerender(<Probe trigger={1} />);
+      expect(valueOf(clock)).toBe(0);
+    });
+
+    it('stays at rest with reduced motion', async () => {
+      setReducedMotion(true);
+      const { rerender } = render(<Probe trigger={0} />);
+      await settle();
+      rerender(<Probe trigger={1} />);
+      expect(valueOf(clock)).toBe(1);
+    });
+  });
+
   it('useScrollReveal scrolls only as far as needed', async () => {
     setReducedMotion(true);
     let scroll: ScrollReveal | undefined;
@@ -64,7 +91,5 @@ describe('motion hooks', () => {
     expect(scrollTo).not.toHaveBeenCalled();
     reveal.reveal(viewAt(500, 100));
     expect(scrollTo).toHaveBeenLastCalledWith({ y: 112, animated: false });
-    reveal.scrollToTopOf(viewAt(300, 100));
-    expect(scrollTo).toHaveBeenLastCalledWith({ y: 188, animated: false });
   });
 });

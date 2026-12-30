@@ -1,100 +1,40 @@
-import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo, useState } from 'react';
-import { Animated, FlatList, TouchableOpacity, View } from 'react-native';
-import { AppText, Avatar, EmptyState, Loader, SearchBar } from '@/shared/components';
-import { getUserDisplayName, UserSearchResult } from '@/features/profil';
-import { usePop } from '@/shared/hooks';
-import { makeStyles, opacity, radii, spacing, useTheme } from '@/shared/theme';
+import React, { useMemo, useRef, useState } from 'react';
+import { FlatList, StyleSheet, TextInput, View } from 'react-native';
+import { UserSearchResult } from '@/features/profil';
+import { EmptyState, Loader, SearchBar } from '@/shared/components';
+import { spacing } from '@/shared/theme';
 import { FriendsStatus } from '../../hooks/useCreateOuting';
-import { faceColor } from '../../utils/illustrationUtils';
-import { normalizeText } from '../../utils/wishUtils';
+import { TicketFlights } from '../../hooks/useTicketFlights';
+import { searchFriends } from '../../utils/friendSearch';
+import { FriendTile } from './FriendTile';
 
-/** From this number of friends on, the row is long enough to need a search. */
-const SEARCH_THRESHOLD = 6;
-
-const FACE_SIZE = 60;
+const COLUMNS = 4;
+const WAVE_STAGGER_MS = 50;
 
 export interface FriendPickerProps {
   friends: UserSearchResult[];
   selectedIds: string[];
+  /** Friend chosen last: the others wave at them. */
+  lastSelectedId: string | null;
   onToggle: (id: string) => void;
+  flights: TicketFlights;
   status: FriendsStatus;
   onRetry: () => void;
 }
 
-interface FriendItemProps {
-  friend: UserSearchResult;
-  selected: boolean;
-  /** Someone else is chosen: steps back a little. */
-  isDimmed: boolean;
-  onToggle: (id: string) => void;
-}
-
-const FriendItem: React.FC<FriendItemProps> = ({ friend, selected, isDimmed, onToggle }) => {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  const scale = usePop(selected);
-  const name = getUserDisplayName(friend);
-  return (
-    <TouchableOpacity
-      style={styles.friend}
-      onPress={() => onToggle(friend.id)}
-      activeOpacity={opacity.pressed}
-      accessibilityRole="checkbox"
-      accessibilityLabel={name}
-      accessibilityState={{ checked: selected }}
-      testID={`friend-${friend.id}`}
-    >
-      <Animated.View
-        style={[
-          styles.ring,
-          selected && styles.ringSelected,
-          isDimmed && styles.dimmed,
-          { transform: [{ scale }] },
-        ]}
-      >
-        <Avatar
-          name={name}
-          imageUrl={friend.avatarUrl}
-          size={FACE_SIZE}
-          tint={faceColor(friend.id)}
-        />
-        {selected ? (
-          <View style={styles.check}>
-            <Ionicons name="checkmark" size={15} color={colors.onPrimary} />
-          </View>
-        ) : null}
-      </Animated.View>
-      <AppText
-        variant="bodySmall"
-        weight={selected ? 'bold' : 'semibold'}
-        color={selected ? 'primary' : 'secondary'}
-        align="center"
-        numberOfLines={1}
-      >
-        {name.split(' ')[0]}
-      </AppText>
-    </TouchableOpacity>
-  );
-};
-
-/** Friends to go out with: a row of faces to tap, with a search when there are many. */
+/** « Avec qui ? »: a search, then every friend in a grid. It scrolls by itself. */
 export const FriendPicker: React.FC<FriendPickerProps> = ({
   friends,
   selectedIds,
+  lastSelectedId,
   onToggle,
+  flights,
   status,
   onRetry,
 }) => {
-  const styles = useStyles();
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [query, setQuery] = useState('');
-  const matches = useMemo(
-    () =>
-      friends.filter((friend) =>
-        normalizeText(getUserDisplayName(friend)).includes(normalizeText(query)),
-      ),
-    [friends, query],
-  );
+  const matches = useMemo(() => searchFriends(friends, query), [friends, query]);
 
   if (friends.length === 0) {
     if (status === 'loading') return <Loader message="Chargement des amis..." />;
@@ -115,33 +55,58 @@ export const FriendPicker: React.FC<FriendPickerProps> = ({
     );
   }
 
+  const toggle = (id: string) => {
+    onToggle(id);
+    setQuery('');
+  };
+
+  /** « Done » on the keyboard picks the best match, and is ready for the next name. */
+  const pickFirst = () => {
+    if (!query.trim()) {
+      input.current?.blur();
+      return;
+    }
+    const first = matches.find(({ id }) => !selectedIds.includes(id));
+    if (first) toggle(first.id);
+  };
+
+  const greetingOf = (id: string) =>
+    selectedIds.includes(id) && id !== lastSelectedId
+      ? { count: flights.arrivals.who, delayMs: selectedIds.indexOf(id) * WAVE_STAGGER_MS }
+      : null;
+
   return (
     <View style={styles.container}>
-      {friends.length >= SEARCH_THRESHOLD ? (
-        <SearchBar
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Chercher un ami"
-          accessibilityLabel="Chercher un ami"
-          testID="input-friend-search"
-        />
-      ) : null}
-      {matches.length === 0 ? <AppText color="secondary">Aucun ami à ce nom.</AppText> : null}
+      <SearchBar
+        ref={input}
+        value={query}
+        onChangeText={setQuery}
+        onSubmitEditing={pickFirst}
+        submitBehavior="submit"
+        returnKeyType="done"
+        placeholder="Chercher un ami"
+        accessibilityLabel="Chercher un ami"
+        containerStyle={styles.search}
+        testID="input-friend-search"
+      />
       <FlatList
-        horizontal
         data={matches}
-        extraData={selectedIds}
+        extraData={[selectedIds, flights]}
+        numColumns={COLUMNS}
         keyExtractor={(friend) => friend.id}
         renderItem={({ item }) => (
-          <FriendItem
+          <FriendTile
             friend={item}
             selected={selectedIds.includes(item.id)}
-            isDimmed={selectedIds.length > 0 && !selectedIds.includes(item.id)}
-            onToggle={onToggle}
+            query={query}
+            onPress={() => toggle(item.id)}
+            faceRef={flights.originRef('who', item.id)}
+            greeting={greetingOf(item.id)}
           />
         )}
+        ListEmptyComponent={<EmptyState icon="search-outline" title="Aucun ami à ce nom" />}
         keyboardShouldPersistTaps="handled"
-        showsHorizontalScrollIndicator={false}
+        showsVerticalScrollIndicator={false}
         style={styles.list}
         contentContainerStyle={styles.listContent}
         testID="friend-picker"
@@ -150,45 +115,19 @@ export const FriendPicker: React.FC<FriendPickerProps> = ({
   );
 };
 
-const useStyles = makeStyles(({ colors }) => ({
-  check: {
-    alignItems: 'center',
-    backgroundColor: colors.primary,
-    borderColor: colors.background,
-    borderRadius: radii.full,
-    borderWidth: 3,
-    bottom: -4,
-    height: 28,
-    justifyContent: 'center',
-    position: 'absolute',
-    right: -4,
-    width: 28,
-  },
+const styles = StyleSheet.create({
   container: {
-    gap: spacing.sm,
-  },
-  dimmed: {
-    opacity: 0.62,
-  },
-  friend: {
-    alignItems: 'center',
-    gap: spacing.xs,
-    width: 82,
+    flex: 1,
   },
   list: {
-    // The row scrolls up to the edges of the screen.
-    marginHorizontal: -spacing.md,
+    flex: 1,
   },
   listContent: {
-    paddingHorizontal: spacing.sm,
+    paddingBottom: spacing.md,
+    paddingTop: spacing.lg,
+    rowGap: spacing.md,
   },
-  ring: {
-    borderColor: colors.transparent,
-    borderRadius: radii.full,
-    borderWidth: 3,
-    padding: 3,
+  search: {
+    minHeight: 48,
   },
-  ringSelected: {
-    borderColor: colors.primaryText,
-  },
-}));
+});

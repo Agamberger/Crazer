@@ -13,8 +13,6 @@ export interface ScrollReveal {
   scrollEvents: Pick<ScrollViewProps, 'onLayout' | 'onScroll'>;
   /** Scrolls down just enough to show the whole element. */
   reveal: (target: ViewInstance | null) => void;
-  /** Brings the element to the top of the visible area. */
-  scrollToTopOf: (target: ViewInstance | null) => void;
   scrollToStart: () => void;
 }
 
@@ -58,18 +56,10 @@ export const useScrollReveal = (): ScrollReveal => {
     [measure, isReduced],
   );
 
-  const scrollToTopOf = useCallback(
-    (target: ViewInstance | null) =>
-      measure(target, (top) =>
-        scrollRef.current?.scrollTo({ y: Math.max(0, top - MARGIN), animated: !isReduced }),
-      ),
-    [measure, isReduced],
-  );
-
   const scrollToStart = useCallback(
     () => scrollRef.current?.scrollTo({ y: 0, animated: false }),
     [],
   );
 
-  return { scrollRef, contentRef, scrollEvents, reveal, scrollToTopOf, scrollToStart };
+  return { scrollRef, contentRef, scrollEvents, reveal, scrollToStart };
 };

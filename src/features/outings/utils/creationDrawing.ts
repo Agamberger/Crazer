@@ -27,6 +27,9 @@ export const creationDrawing = ({
   lastWish,
 }: CreationDrawingInput): { icon: Illustration['icon']; color: string | null } | null => {
   if (stage === 'invitation') return null;
+  if (stage === 'who') {
+    return { icon: 'people', color: lastInviteeId ? faceColor(lastInviteeId) : null };
+  }
   if (stage === 'wishes') {
     if (!lastWish) return { icon: 'sparkles', color: null };
     const { icon, color } = wishIllustration(lastWish.title, lastWish.placeId !== null);
@@ -36,6 +39,7 @@ export const creationDrawing = ({
     };
   }
   const latest = [...DAY_MOMENTS].reverse().find(({ value }) => moments.includes(value));
-  if (latest) return MOMENT_ILLUSTRATIONS[latest.value];
-  return { icon: 'people', color: lastInviteeId ? faceColor(lastInviteeId) : null };
+  return latest
+    ? MOMENT_ILLUSTRATIONS[latest.value]
+    : { icon: MOMENT_ILLUSTRATIONS.evening.icon, color: null };
 };

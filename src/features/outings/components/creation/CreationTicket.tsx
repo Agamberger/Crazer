@@ -1,5 +1,7 @@
 import React from 'react';
 import { UseCreateOutingResult } from '../../hooks/useCreateOuting';
+import { TicketFlights } from '../../hooks/useTicketFlights';
+import { CreationPart } from '../../types/creation';
 import { toTicketPerson } from '../../utils/inviteeUtils';
 import { formatMoments } from '../../utils/momentUtils';
 import { formatLongDay } from '../../utils/proposalCalendarUtils';
@@ -9,28 +11,48 @@ import { DayTokens, PeopleTokens, WishTokens } from '../ticket/TicketTokens';
 
 const TO_CHOOSE = 'à choisir';
 
+const NEXT_LABELS: Record<CreationPart, string> = {
+  who: 'Choisir quand',
+  when: 'Choisir les envies',
+  wishes: 'Voir l’invitation',
+};
+
 export interface CreationTicketProps {
   creation: UseCreateOutingResult;
-  /** Leads to « Quand ? », in the middle of the first step. */
-  onOpenWhen: () => void;
+  /** Part whose page is on screen. */
+  stage: CreationPart;
+  flights: TicketFlights;
 }
 
-/** The folded ticket of the two steps: it fills up with each choice. */
-export const CreationTicket: React.FC<CreationTicketProps> = ({ creation, onOpenWhen }) => {
-  const { stage, invitees, proposals, wishes } = creation;
+/** The folded ticket, under each page of the creation: it fills up with each choice. */
+export const CreationTicket: React.FC<CreationTicketProps> = ({ creation, stage, flights }) => {
+  const { invitees, proposals, wishes } = creation;
   const { days, momentsByDay } = proposals;
   const people = invitees.map(toTicketPerson);
+
+  // What is still in the air is announced at once, and drawn when it lands.
+  const landedPeople = people.filter(({ id }) => !flights.isArriving('who', id));
+  const landedDays = days.filter((day) => !flights.isArriving('when', day));
+  const landedWishes = wishes.filter(({ title }) => !flights.isArriving('wishes', title));
+
+  const linkTo = (part: CreationPart) =>
+    ({
+      isCurrent: stage === part,
+      markerPosition: 'top',
+      landings: flights.landings[part],
+      viewRef: flights.targetRef(part),
+      onPress: () => creation.goTo(part),
+    }) as const;
 
   const parts: TicketPartData[] = [
     {
       id: 'who',
       label: 'Avec',
       summary: people.map(({ name }) => name).join(', ') || TO_CHOOSE,
-      isFilled: people.length > 0,
-      isCurrent: stage === 'whoWhen',
+      isFilled: landedPeople.length > 0,
+      ...linkTo('who'),
       emptyShape: 'circle',
-      content: <PeopleTokens people={people} />,
-      onPress: () => creation.goTo('whoWhen'),
+      content: <PeopleTokens people={landedPeople} />,
     },
     {
       id: 'when',
@@ -39,21 +61,19 @@ export const CreationTicket: React.FC<CreationTicketProps> = ({ creation, onOpen
         days
           .map((day) => `${formatLongDay(day)} (${formatMoments(momentsByDay[day]).toLowerCase()})`)
           .join(', ') || TO_CHOOSE,
-      isFilled: days.length > 0,
-      isCurrent: stage === 'whoWhen',
+      isFilled: landedDays.length > 0,
+      ...linkTo('when'),
       emptyShape: 'square',
-      content: <DayTokens days={days} momentsByDay={momentsByDay} />,
-      onPress: onOpenWhen,
+      content: <DayTokens days={landedDays} momentsByDay={momentsByDay} />,
     },
     {
       id: 'wishes',
       label: 'Envies',
       summary: wishes.map(({ title }) => title).join(', ') || TO_CHOOSE,
-      isFilled: wishes.length > 0,
-      isCurrent: stage === 'wishes',
+      isFilled: landedWishes.length > 0,
+      ...linkTo('wishes'),
       emptyShape: 'circle',
-      content: <WishTokens wishes={wishes} />,
-      onPress: () => creation.goTo('wishes'),
+      content: <WishTokens wishes={landedWishes} />,
     },
   ];
 
@@ -61,7 +81,7 @@ export const CreationTicket: React.FC<CreationTicketProps> = ({ creation, onOpen
     <Ticket
       parts={parts}
       stub={{
-        title: stage === 'wishes' && people.length > 0 ? 'Voir l’invitation' : 'Continuer',
+        title: NEXT_LABELS[stage],
         icon: 'arrow-forward',
         onPress: creation.next,
         testID: 'btn-creation-next',

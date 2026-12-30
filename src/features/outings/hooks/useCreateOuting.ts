@@ -18,10 +18,14 @@ export interface CreationPlace {
   name: string;
 }
 
+const STAGES: ReadonlyArray<CreationStage> = ['who', 'when', 'wishes', 'invitation'];
+
 export type FriendsStatus = 'loading' | 'ready' | 'error';
 
 export interface UseCreateOutingResult {
   stage: CreationStage;
+  /** The page on screen was reached from a later one. */
+  isGoingBack: boolean;
   next: () => void;
   /** Opens any step; a wish typed but not added yet is kept, as with `next`. */
   goTo: (stage: CreationStage) => void;
@@ -66,7 +70,7 @@ export interface UseCreateOutingResult {
 }
 
 /**
- * Draft of a new outing: who and when, the wishes, then the invitation. Nothing is saved nor
+ * Draft of a new outing: who, when, the wishes, then the invitation. Nothing is saved nor
  * sent before `submit`, and nothing but the outing itself is required.
  * @param onCreated called with the id of the new outing.
  * @param place place the outing is created around (prefills the name, becomes the first wish).
@@ -89,11 +93,12 @@ export const useCreateOuting = (
   const updateOuting = useOutingsStore((state) => state.updateOuting);
   const proposeWishes = useActivityVotesStore((state) => state.proposeWishes);
 
-  const [stage, setStage] = useState<CreationStage>('whoWhen');
+  const [stage, setStage] = useState<CreationStage>('who');
+  const [isGoingBack, setIsGoingBack] = useState(false);
   const [friendsStatus, setFriendsStatus] = useState<FriendsStatus>('loading');
   const [selectedIds, setSelectedIds] = useState<string[]>([...(repeated?.friendIds ?? [])]);
   const [today] = useState(() => new Date());
-  const proposals = useDayProposals();
+  const proposals = useDayProposals(today);
   const { days, momentsByDay } = proposals;
   const [offeredWishes, setOfferedWishes] = useState<OutingWish[]>(() =>
     place
@@ -150,13 +155,21 @@ export const useCreateOuting = (
     setWishes((current) => addWish(current, wish));
   };
 
+  /** Page before (-1) or after (1) the current one, which stays when there is none. */
+  const stageAt = (offset: -1 | 1) => STAGES[STAGES.indexOf(stage) + offset] ?? stage;
+
+  const openStage = (nextStage: CreationStage) => {
+    setIsGoingBack(STAGES.indexOf(nextStage) < STAGES.indexOf(stage));
+    setStage(nextStage);
+  };
+
   const goTo = (nextStage: CreationStage) => {
     const typedWish = stage === 'wishes' ? resolveTypedWish(offeredWishes, wishQuery) : null;
     if (typedWish) {
       addWishTitle(typedWish);
       setWishQuery('');
     }
-    setStage(nextStage);
+    openStage(nextStage);
   };
 
   /** The outing exists from here on: a failure is reported without hiding it. */
@@ -227,9 +240,10 @@ export const useCreateOuting = (
 
   return {
     stage,
-    next: () => goTo(stage === 'whoWhen' ? 'wishes' : 'invitation'),
+    isGoingBack,
+    next: () => goTo(stageAt(1)),
     goTo,
-    back: () => setStage(stage === 'invitation' ? 'wishes' : 'whoWhen'),
+    back: () => openStage(stageAt(-1)),
     friends,
     friendsStatus: friends.length > 0 ? 'ready' : friendsStatus,
     retryFriends: () => void loadFriends(),

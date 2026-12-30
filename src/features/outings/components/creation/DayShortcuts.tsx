@@ -1,9 +1,19 @@
+import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Animated, TouchableOpacity, View } from 'react-native';
 import { AppText } from '@/shared/components';
-import { usePop } from '@/shared/hooks';
-import { makeStyles, opacity, radii, spacing } from '@/shared/theme';
+import {
+  iconSizes,
+  makeStyles,
+  opacity,
+  radii,
+  readableTint,
+  spacing,
+  useTheme,
+} from '@/shared/theme';
+import { useHop } from '../../hooks/useHop';
 import { DayShortcut } from '../../types/creation';
+import { MOMENT_ILLUSTRATIONS } from '../../utils/illustrationUtils';
 
 interface ShortcutProps {
   shortcut: DayShortcut;
@@ -13,9 +23,11 @@ interface ShortcutProps {
 
 const Shortcut: React.FC<ShortcutProps> = ({ shortcut, selected, onPress }) => {
   const styles = useStyles();
-  const scale = usePop(selected);
+  const { colors } = useTheme();
+  const { transform } = useHop(selected);
+  const { icon, color } = MOMENT_ILLUSTRATIONS[Object.values(shortcut.moments)[0][0]];
   return (
-    <Animated.View style={[styles.item, { transform: [{ scale }] }]}>
+    <Animated.View style={[styles.item, { transform }]}>
       <TouchableOpacity
         style={[styles.button, selected && styles.buttonSelected]}
         onPress={onPress}
@@ -25,6 +37,11 @@ const Shortcut: React.FC<ShortcutProps> = ({ shortcut, selected, onPress }) => {
         accessibilityState={{ selected }}
         testID={`shortcut-${shortcut.id}`}
       >
+        <Ionicons
+          name={icon}
+          size={iconSizes.lg}
+          color={selected ? colors.onPrimary : readableTint(color, colors.surfaceLight)}
+        />
         <AppText weight="bold" align="center" style={[styles.label, selected && styles.onPrimary]}>
           {shortcut.label}
         </AppText>
@@ -65,10 +82,11 @@ export const DayShortcuts: React.FC<DayShortcutsProps> = ({ shortcuts, isSelecte
 
 const useStyles = makeStyles(({ colors }) => ({
   button: {
+    alignItems: 'center',
     backgroundColor: colors.surfaceLight,
-    borderRadius: radii.lg,
+    borderRadius: radii.xl,
     justifyContent: 'center',
-    minHeight: 54,
+    minHeight: 76,
     paddingHorizontal: spacing.xs,
   },
   buttonSelected: {

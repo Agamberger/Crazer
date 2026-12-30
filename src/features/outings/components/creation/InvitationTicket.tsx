@@ -11,7 +11,6 @@ import { InvitationBody } from './InvitationBody';
 
 export interface InvitationTicketProps {
   creation: UseCreateOutingResult;
-  onOpenWhen: () => void;
   /** Clock of the sending, which tears the ticket off. */
   intro: Animated.Value;
   /** The last ticket has landed: the stub leads to the outing. */
@@ -23,7 +22,6 @@ export interface InvitationTicketProps {
 /** The ticket unfolded into the invitation. */
 export const InvitationTicket: React.FC<InvitationTicketProps> = ({
   creation,
-  onOpenWhen,
   intro,
   isLanded,
   fanFromBottom,
@@ -88,7 +86,7 @@ export const InvitationTicket: React.FC<InvitationTicketProps> = ({
         turnOriginY={frameHeight + spacing.sm - fanFromBottom}
       >
         <UnfoldedTicket testID="invitation-body">
-          <InvitationBody creation={creation} people={people} onOpenWhen={onOpenWhen} />
+          <InvitationBody creation={creation} people={people} />
         </UnfoldedTicket>
       </TornTicket>
     </TicketFrame>

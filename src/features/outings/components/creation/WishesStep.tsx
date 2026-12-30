@@ -3,6 +3,7 @@ import React, { useRef } from 'react';
 import { TextInput, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { AppText, Button, SearchBar } from '@/shared/components';
 import { iconSizes, makeStyles, opacity, radii, spacing, useTheme } from '@/shared/theme';
+import { TicketFlights } from '../../hooks/useTicketFlights';
 import { OutingWish } from '../../types/creation';
 import { isSameWish, MAX_WISH_LENGTH, resolveTypedWish, searchWishes } from '../../utils/wishUtils';
 import { WishTile } from './WishTile';
@@ -26,6 +27,7 @@ export interface WishesStepProps {
   onChangeQuery: (query: string) => void;
   onAdd: (title: string) => void;
   onRemove: (title: string) => void;
+  flights: TicketFlights;
 }
 
 /** Step 2 of the creation: everything the organizer feels like doing. Nothing is decided yet. */
@@ -36,6 +38,7 @@ export const WishesStep: React.FC<WishesStepProps> = ({
   onChangeQuery,
   onAdd,
   onRemove,
+  flights,
 }) => {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -110,6 +113,7 @@ export const WishesStep: React.FC<WishesStepProps> = ({
                   title={title}
                   isPlace={isPlace}
                   selected={selected}
+                  tileRef={flights.originRef('wishes', title)}
                   onPress={() => {
                     if (selected) onRemove(title);
                     else add(title);

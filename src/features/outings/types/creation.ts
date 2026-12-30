@@ -16,8 +16,11 @@ export interface TicketPerson {
   avatarUrl: string | null;
 }
 
-/** Screens of the creation: two steps, then the invitation as the guests will get it. */
-export type CreationStage = 'whoWhen' | 'wishes' | 'invitation';
+/** Parts of the ticket filled in at the creation, each on its own page. */
+export type CreationPart = 'who' | 'when' | 'wishes';
+
+/** Pages of the creation, then the invitation as the guests will get it. */
+export type CreationStage = CreationPart | 'invitation';
 
 /** One-tap proposal of one or several days. */
 export interface DayShortcut {

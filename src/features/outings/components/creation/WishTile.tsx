@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Animated, TouchableOpacity, View } from 'react-native';
 import { AppText } from '@/shared/components';
-import { usePop } from '@/shared/hooks';
 import {
   ILLUSTRATION_COLORS,
   makeStyles,
@@ -12,55 +11,67 @@ import {
   spacing,
   useTheme,
 } from '@/shared/theme';
+import { useHop } from '../../hooks/useHop';
 import { wishIllustration } from '../../utils/illustrationUtils';
+import { Sparks } from './Sparks';
 
 export interface WishTileProps {
   title: string;
   isPlace: boolean;
   selected: boolean;
   onPress: () => void;
+  tileRef?: (view: React.ComponentRef<typeof View> | null) => void;
 }
 
 /** An idea to tick: it fills with its color once chosen. */
-export const WishTile: React.FC<WishTileProps> = ({ title, isPlace, selected, onPress }) => {
+export const WishTile: React.FC<WishTileProps> = ({
+  title,
+  isPlace,
+  selected,
+  onPress,
+  tileRef,
+}) => {
   const styles = useStyles();
   const { colors } = useTheme();
-  const scale = usePop(selected);
+  const hop = useHop(selected);
   const { icon, color } = wishIllustration(title, isPlace);
   const { ink, paper } = ILLUSTRATION_COLORS;
   return (
-    <Animated.View style={[styles.item, { transform: [{ scale }] }]}>
-      <TouchableOpacity
-        style={[styles.tile, selected && [styles.tileSelected, { backgroundColor: color }]]}
-        onPress={onPress}
-        activeOpacity={opacity.pressed}
-        accessibilityRole="checkbox"
-        accessibilityLabel={title}
-        accessibilityState={{ checked: selected }}
-        testID={`wish-${title}`}
-      >
-        <View style={selected && styles.iconSelected}>
-          <Ionicons
-            name={icon}
-            size={30}
-            color={selected ? ink : readableTint(color, colors.surface)}
-          />
-        </View>
-        <AppText
-          weight="bold"
-          align="center"
-          numberOfLines={2}
-          style={[styles.title, selected && styles.titleSelected]}
+    <View ref={tileRef} style={styles.item}>
+      {selected ? <Sparks clock={hop.clock} /> : null}
+      <Animated.View style={{ transform: hop.transform }}>
+        <TouchableOpacity
+          style={[styles.tile, selected && [styles.tileSelected, { backgroundColor: color }]]}
+          onPress={onPress}
+          activeOpacity={opacity.pressed}
+          accessibilityRole="checkbox"
+          accessibilityLabel={title}
+          accessibilityState={{ checked: selected }}
+          testID={`wish-${title}`}
         >
-          {title}
-        </AppText>
-        {selected ? (
-          <View style={styles.check}>
-            <Ionicons name="checkmark" size={13} color={paper} />
+          <View style={selected && styles.iconSelected}>
+            <Ionicons
+              name={icon}
+              size={30}
+              color={selected ? ink : readableTint(color, colors.surface)}
+            />
           </View>
-        ) : null}
-      </TouchableOpacity>
-    </Animated.View>
+          <AppText
+            weight="bold"
+            align="center"
+            numberOfLines={2}
+            style={[styles.title, selected && styles.titleSelected]}
+          >
+            {title}
+          </AppText>
+          {selected ? (
+            <View style={styles.check}>
+              <Ionicons name="checkmark" size={13} color={paper} />
+            </View>
+          ) : null}
+        </TouchableOpacity>
+      </Animated.View>
+    </View>
   );
 };
 

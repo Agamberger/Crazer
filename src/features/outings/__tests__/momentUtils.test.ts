@@ -3,6 +3,7 @@ import {
   momentsToRange,
   suggestOutingTitle,
   toggleMoment,
+  upcomingMoments,
 } from '../utils/momentUtils';
 
 describe('momentUtils', () => {
@@ -28,6 +29,15 @@ describe('momentUtils', () => {
       start: '09:00',
       end: '23:00',
     });
+  });
+
+  it('upcomingMoments leaves out what is over today, down to the evening', () => {
+    const at = (hour: number) => new Date(2027, 0, 9, hour);
+    const all = ['morning', 'afternoon', 'evening'] as const;
+    expect(upcomingMoments('2027-01-09', all, at(11))).toEqual(all);
+    expect(upcomingMoments('2027-01-09', all, at(12))).toEqual(['afternoon', 'evening']);
+    expect(upcomingMoments('2027-01-09', ['afternoon'], at(20))).toEqual(['evening']);
+    expect(upcomingMoments('2027-01-10', all, at(20))).toEqual(all);
   });
 
   it('formatMoments', () => {

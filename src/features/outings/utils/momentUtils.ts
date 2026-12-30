@@ -1,7 +1,7 @@
 import { TimeRange } from '@/shared/components';
 import { DayMoment, OutingWish } from '../types/creation';
 import { DayKey } from '../types/scheduling';
-import { dayKeyToDate, DEFAULT_TIME_RANGE } from './availabilityUtils';
+import { dayKeyToDate, DEFAULT_TIME_RANGE, toDayKey } from './availabilityUtils';
 
 /** Moments in the order of the day, with the slot each one stands for (no gap between them). */
 export const DAY_MOMENTS: ReadonlyArray<{ value: DayMoment; label: string; range: TimeRange }> = [
@@ -34,6 +34,25 @@ export const toggleMoment = (moments: ReadonlyArray<DayMoment>, moment: DayMomen
   return DAY_MOMENTS.map(({ value }) => value).filter(
     (value, i) => moments.includes(value) && (isBetween ? i > target : i !== target),
   );
+};
+
+/** Whether a moment is over and can no longer be proposed. */
+export const isMomentPast = (day: DayKey, moment: DayMoment, now: Date): boolean => {
+  const today = toDayKey(now);
+  if (day !== today) return day < today;
+  const { end } = DAY_MOMENTS[indexOfMoment(moment)].range;
+  const [hours, minutes] = end.split(':').map(Number);
+  return now.getHours() * 60 + now.getMinutes() >= hours * 60 + minutes;
+};
+
+/** The moments still to come, or the evening when they are all over. */
+export const upcomingMoments = (
+  day: DayKey,
+  moments: ReadonlyArray<DayMoment>,
+  now: Date,
+): DayMoment[] => {
+  const upcoming = moments.filter((moment) => !isMomentPast(day, moment, now));
+  return upcoming.length > 0 ? upcoming : ['evening'];
 };
 
 /**

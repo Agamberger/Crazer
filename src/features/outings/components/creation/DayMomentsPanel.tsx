@@ -1,70 +1,25 @@
-import { Ionicons } from '@expo/vector-icons';
 import React, { useRef } from 'react';
-import { Animated, DimensionValue, TouchableOpacity, View } from 'react-native';
+import { DimensionValue, View } from 'react-native';
 import { AppText, Button } from '@/shared/components';
-import { usePop } from '@/shared/hooks';
-import {
-  iconSizes,
-  ILLUSTRATION_COLORS,
-  makeStyles,
-  opacity,
-  radii,
-  spacing,
-  useTheme,
-} from '@/shared/theme';
+import { makeStyles, MIN_TOUCH_TARGET, radii, spacing } from '@/shared/theme';
 import { DayMoment } from '../../types/creation';
 import { DayKey } from '../../types/scheduling';
-import { MOMENT_ILLUSTRATIONS } from '../../utils/illustrationUtils';
-import { DAY_MOMENTS } from '../../utils/momentUtils';
-import { formatLongDay } from '../../utils/proposalCalendarUtils';
+import { DAY_MOMENTS, isMomentPast } from '../../utils/momentUtils';
+import {
+  formatDaysAhead,
+  formatLongDay,
+  formatWeekdayName,
+} from '../../utils/proposalCalendarUtils';
+import { MomentButton } from './MomentButton';
 
 const POINTER_SIZE = 14;
 
-interface MomentButtonProps {
-  label: string;
-  moment: DayMoment;
-  dayLabel: string;
-  selected: boolean;
-  onPress: () => void;
-  testID: string;
-}
-
-const MomentButton: React.FC<MomentButtonProps> = ({
-  label,
-  moment,
-  dayLabel,
-  selected,
-  onPress,
-  testID,
-}) => {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  const scale = usePop(selected);
-  const { icon, color } = MOMENT_ILLUSTRATIONS[moment];
-  const foreground = selected ? ILLUSTRATION_COLORS.ink : colors.textPrimary;
-  return (
-    <Animated.View style={[styles.momentItem, { transform: [{ scale }] }]}>
-      <TouchableOpacity
-        style={[styles.moment, selected && { backgroundColor: color }]}
-        onPress={onPress}
-        activeOpacity={opacity.pressed}
-        accessibilityRole="button"
-        accessibilityLabel={`${dayLabel}, ${label.toLowerCase()}`}
-        accessibilityState={{ selected }}
-        testID={testID}
-      >
-        <Ionicons name={icon} size={iconSizes.md} color={foreground} />
-        <AppText weight="bold" style={{ color: foreground }}>
-          {label}
-        </AppText>
-      </TouchableOpacity>
-    </Animated.View>
-  );
-};
-
 export interface DayMomentsPanelProps {
   day: DayKey;
+  /** Proposed moments; none when the day is only being looked at. */
   moments: DayMoment[];
+  /** Moments already over at that time cannot be proposed. */
+  now: Date;
   /** Column of the day in its week, from 0 to 6: the panel points at it. */
   column: number;
   onToggleMoment: (moment: DayMoment) => void;
@@ -73,10 +28,11 @@ export interface DayMomentsPanelProps {
   onShown: (panel: React.ComponentRef<typeof View> | null) => void;
 }
 
-/** « Matin / Aprem / Soir » of a proposed day, open just under its week. */
+/** « Matin / Aprem / Soir » of a day, open just under its week. */
 export const DayMomentsPanel: React.FC<DayMomentsPanelProps> = ({
   day,
   moments,
+  now,
   column,
   onToggleMoment,
   onRemove,
@@ -95,18 +51,21 @@ export const DayMomentsPanel: React.FC<DayMomentsPanelProps> = ({
     >
       <View style={[styles.pointer, { left }]} />
       <View style={styles.top}>
-        <AppText weight="bold" style={styles.day}>
-          {dayLabel}
+        <AppText weight="bold">{formatWeekdayName(day)}</AppText>
+        <AppText variant="bodySmall" color="secondary" style={styles.distance}>
+          {formatDaysAhead(day, now)}
         </AppText>
-        <Button
-          title="Retirer"
-          variant="ghost"
-          size="sm"
-          onPress={onRemove}
-          accessibilityLabel={`Retirer ${dayLabel.toLowerCase()}`}
-          style={styles.remove}
-          testID="btn-remove-day"
-        />
+        {moments.length > 0 ? (
+          <Button
+            title="Retirer"
+            variant="ghost"
+            size="sm"
+            onPress={onRemove}
+            accessibilityLabel={`Retirer ${dayLabel.toLowerCase()}`}
+            style={styles.remove}
+            testID="btn-remove-day"
+          />
+        ) : null}
       </View>
       <View style={styles.moments}>
         {DAY_MOMENTS.map(({ value, label }) => (
@@ -116,6 +75,7 @@ export const DayMomentsPanel: React.FC<DayMomentsPanelProps> = ({
             moment={value}
             dayLabel={dayLabel}
             selected={moments.includes(value)}
+            isPast={isMomentPast(day, value, now)}
             onPress={() => onToggleMoment(value)}
             testID={`moment-${day}-${value}`}
           />
@@ -126,25 +86,12 @@ export const DayMomentsPanel: React.FC<DayMomentsPanelProps> = ({
 };
 
 const useStyles = makeStyles(({ colors }) => ({
-  day: {
-    flex: 1,
-    paddingLeft: spacing.xs,
-  },
-  moment: {
-    alignItems: 'center',
-    backgroundColor: colors.surfaceLight,
-    borderRadius: radii.md,
-    flexDirection: 'row',
-    gap: 7,
-    justifyContent: 'center',
-    minHeight: 50,
-  },
-  momentItem: {
+  distance: {
     flex: 1,
   },
   moments: {
     flexDirection: 'row',
-    gap: 6,
+    gap: 9,
   },
   panel: {
     backgroundColor: colors.surface,
@@ -164,11 +111,13 @@ const useStyles = makeStyles(({ colors }) => ({
     width: POINTER_SIZE,
   },
   remove: {
-    minHeight: 44,
+    minHeight: MIN_TOUCH_TARGET,
   },
   top: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: spacing.sm,
+    gap: 7,
+    minHeight: MIN_TOUCH_TARGET,
+    paddingLeft: spacing.xs,
   },
 }));

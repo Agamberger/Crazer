@@ -1,6 +1,7 @@
 import {
   buildDayShortcuts,
   buildWeeks,
+  formatDaysAhead,
   formatLongDay,
   formatWeeksTitle,
   isShortcutSelected,
@@ -36,6 +37,17 @@ describe('proposalCalendarUtils', () => {
 
   it('formatLongDay', () => {
     expect(formatLongDay('2027-01-09')).toBe('Samedi 9 janvier');
+  });
+
+  it('formatDaysAhead counts calendar days', () => {
+    expect(formatDaysAhead('2027-01-05', TUESDAY)).toBe('aujourd’hui');
+    expect(formatDaysAhead('2027-01-06', TUESDAY)).toBe('demain');
+    expect(formatDaysAhead('2027-04-05', TUESDAY)).toBe('dans 90 jours');
+  });
+
+  it('« Ce week-end » leaves out the afternoon once it is over', () => {
+    expect(weekendOf(new Date(2027, 0, 9, 19)).moments['2027-01-09']).toEqual(['evening']);
+    expect(weekendOf(new Date(2027, 0, 10, 19)).moments['2027-01-10']).toEqual(['evening']);
   });
 
   it('buildDayShortcuts names the dates it proposes', () => {

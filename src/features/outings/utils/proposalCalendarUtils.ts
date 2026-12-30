@@ -1,8 +1,10 @@
 import { DayMoment, DayShortcut } from '../types/creation';
 import { DayKey } from '../types/scheduling';
 import { dayKeyToDate, toDayKey } from './availabilityUtils';
+import { upcomingMoments } from './momentUtils';
 
 const DAYS_PER_WEEK = 7;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const SATURDAY = 6;
 const SUNDAY = 0;
 
@@ -53,6 +55,18 @@ export const formatLongDay = (day: DayKey): string =>
     }),
   );
 
+/** « Vendredi 8 », when the month is already on screen. */
+export const formatWeekdayName = (day: DayKey): string =>
+  capitalize(dayKeyToDate(day).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' }));
+
+/** « aujourd’hui », « demain », then « dans 3 jours ». */
+export const formatDaysAhead = (day: DayKey, today: Date): string => {
+  const start = dayKeyToDate(toDayKey(today)).getTime();
+  const count = Math.round((dayKeyToDate(day).getTime() - start) / MS_PER_DAY);
+  if (count === 0) return 'aujourd’hui';
+  return count === 1 ? 'demain' : `dans ${count} jours`;
+};
+
 const formatWeekdayAndNumber = (date: Date): string =>
   date.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' });
 
@@ -75,7 +89,7 @@ const buildWeekendShortcut = (today: Date): DayShortcut => {
     return {
       ...base,
       detail: formatWeekdayAndNumber(today),
-      moments: { [toDayKey(today)]: sundayMoments },
+      moments: { [toDayKey(today)]: upcomingMoments(toDayKey(today), sundayMoments, today) },
     };
   }
   const saturday = addDays(today, SATURDAY - today.getDay());
@@ -84,7 +98,7 @@ const buildWeekendShortcut = (today: Date): DayShortcut => {
     ...base,
     detail: formatWeekend(saturday, sunday),
     moments: {
-      [toDayKey(saturday)]: ['afternoon', 'evening'],
+      [toDayKey(saturday)]: upcomingMoments(toDayKey(saturday), ['afternoon', 'evening'], today),
       [toDayKey(sunday)]: sundayMoments,
     },
   };

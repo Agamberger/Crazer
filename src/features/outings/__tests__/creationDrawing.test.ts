@@ -3,22 +3,23 @@ import { creationDrawing, CreationDrawingInput } from '../utils/creationDrawing'
 import { faceColor, wishIllustration } from '../utils/illustrationUtils';
 
 const empty: CreationDrawingInput = {
-  stage: 'whoWhen',
+  stage: 'who',
   moments: [],
   lastInviteeId: null,
   lastWish: null,
 };
 
 describe('creationDrawing', () => {
-  it('follows the friend chosen last, then the latest moment of the day', () => {
+  it('follows the friend chosen last, then on its own page the latest moment of the day', () => {
     expect(creationDrawing(empty)).toEqual({ icon: 'people', color: null });
     expect(creationDrawing({ ...empty, lastInviteeId: 'bob' })).toEqual({
       icon: 'people',
       color: faceColor('bob'),
     });
-    expect(
-      creationDrawing({ ...empty, lastInviteeId: 'bob', moments: ['afternoon', 'evening'] }),
-    ).toEqual({ icon: 'moon', color: ILLUSTRATION_COLORS.sky.evening });
+    expect(creationDrawing({ ...empty, stage: 'when', moments: ['afternoon', 'evening'] })).toEqual(
+      { icon: 'moon', color: ILLUSTRATION_COLORS.sky.evening },
+    );
+    expect(creationDrawing({ ...empty, stage: 'when' })).toEqual({ icon: 'moon', color: null });
   });
 
   it('follows the last wish, and disappears on the invitation', () => {

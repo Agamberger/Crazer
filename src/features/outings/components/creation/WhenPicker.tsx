@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText, IconButton } from '@/shared/components';
 import { spacing } from '@/shared/theme';
 import { DayProposals } from '../../hooks/useDayProposals';
+import { TicketFlights } from '../../hooks/useTicketFlights';
 import { DayShortcut } from '../../types/creation';
 import { toDayKey } from '../../utils/availabilityUtils';
 import {
@@ -17,17 +18,31 @@ import { DayCell } from './DayCell';
 import { DayMomentsPanel, DayMomentsPanelProps } from './DayMomentsPanel';
 import { DayShortcuts } from './DayShortcuts';
 
-const WEEKDAYS = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'] as const;
+const WEEKDAYS = [
+  { id: 'monday', letter: 'L' },
+  { id: 'tuesday', letter: 'M' },
+  { id: 'wednesday', letter: 'M' },
+  { id: 'thursday', letter: 'J' },
+  { id: 'friday', letter: 'V' },
+  { id: 'saturday', letter: 'S' },
+  { id: 'sunday', letter: 'D' },
+] as const;
 
 export interface WhenPickerProps {
   proposals: DayProposals;
-  /** First day that can be proposed. */
+  /** First day that can be proposed, and time from which its moments can be. */
   today: Date;
   onMomentsShown: DayMomentsPanelProps['onShown'];
+  flights: TicketFlights;
 }
 
 /** « Quand ? »: shortcuts, then four weeks of days, each with its moments. */
-export const WhenPicker: React.FC<WhenPickerProps> = ({ proposals, today, onMomentsShown }) => {
+export const WhenPicker: React.FC<WhenPickerProps> = ({
+  proposals,
+  today,
+  onMomentsShown,
+  flights,
+}) => {
   const [weekOffset, setWeekOffset] = useState(0);
   const weeks = useMemo(() => buildWeeks(today, weekOffset), [today, weekOffset]);
   const shortcuts = useMemo(() => buildDayShortcuts(today), [today]);
@@ -41,11 +56,13 @@ export const WhenPicker: React.FC<WhenPickerProps> = ({ proposals, today, onMome
 
   return (
     <View style={styles.container}>
+      <DayShortcuts
+        shortcuts={shortcuts}
+        isSelected={(shortcut) => isShortcutSelected(shortcut, momentsByDay)}
+        onPress={tapShortcut}
+      />
       <View style={styles.header}>
-        <AppText variant="h2" style={styles.title}>
-          Quand ?
-        </AppText>
-        <AppText weight="bold" color="secondary" testID="weeks-title">
+        <AppText variant="h2" style={styles.title} testID="weeks-title">
           {formatWeeksTitle(weeks)}
         </AppText>
         <IconButton
@@ -65,16 +82,11 @@ export const WhenPicker: React.FC<WhenPickerProps> = ({ proposals, today, onMome
           testID="btn-next-weeks"
         />
       </View>
-      <DayShortcuts
-        shortcuts={shortcuts}
-        isSelected={(shortcut) => isShortcutSelected(shortcut, momentsByDay)}
-        onPress={tapShortcut}
-      />
       <View>
         <View style={styles.week} aria-hidden>
-          {WEEKDAYS.map((weekday) => (
-            <AppText key={weekday} color="secondary" align="center" style={styles.weekday}>
-              {weekday}
+          {WEEKDAYS.map(({ id, letter }) => (
+            <AppText key={id} color="secondary" align="center" style={styles.weekday}>
+              {letter}
             </AppText>
           ))}
         </View>
@@ -92,6 +104,7 @@ export const WhenPicker: React.FC<WhenPickerProps> = ({ proposals, today, onMome
                     isPast={day < todayKey}
                     isActive={day === activeDay}
                     onPress={() => proposals.tapDay(day)}
+                    cellRef={flights.originRef('when', day)}
                   />
                 ))}
               </View>
@@ -99,6 +112,7 @@ export const WhenPicker: React.FC<WhenPickerProps> = ({ proposals, today, onMome
                 <DayMomentsPanel
                   day={activeDay}
                   moments={momentsByDay[activeDay] ?? []}
+                  now={today}
                   column={column}
                   onToggleMoment={(moment) => proposals.tapMoment(activeDay, moment)}
                   onRemove={() => proposals.removeDay(activeDay)}
