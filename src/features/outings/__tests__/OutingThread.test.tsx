@@ -206,12 +206,16 @@ describe('Group ticket: when', () => {
     expect(getByTestId('when-2026-11-15')).toBeChecked();
     fireEvent.press(getByTestId('when-2026-11-14'));
     expect(scheduling.setMySlots).not.toHaveBeenCalled();
-    expect(getByTestId('btn-group-action')).toHaveTextContent(/On dit samedi \?/);
-    await act(async () => fireEvent.press(getByTestId('btn-group-action')));
+    expect(getByTestId('when-2026-11-14')).toBeChecked();
+    expect(getByTestId('btn-group-action')).toBeDisabled();
+    expect(updateOuting).not.toHaveBeenCalled();
+    expect(getByTestId('btn-group-keep')).toHaveTextContent('Garder samedi');
+    await act(async () => fireEvent.press(getByTestId('btn-group-keep')));
     expect(updateOuting).toHaveBeenCalledWith(
       'o1',
       expect.objectContaining({ start_date: new Date(2026, 10, 14, 18, 0).toISOString() }),
     );
+    expect(getByTestId('btn-group-action')).toHaveTextContent(/Choisir ce qu’on fait/);
   });
 
   it('stays on the days when the choice could not be saved', async () => {
@@ -230,11 +234,12 @@ describe('Group ticket: wishes', () => {
     expect(getByTestId('btn-group-action')).toHaveTextContent(/Choisir ce qu’on fait/);
     fireEvent.press(getByTestId('btn-group-action'));
     expect(getByTestId('btn-group-action')).toBeDisabled();
+    expect(getByTestId('btn-group-keep')).toBeDisabled();
     fireEvent.press(getByTestId('wish-a2'));
     fireEvent.press(getByTestId('wish-a1'));
     expect(votes.castVote).not.toHaveBeenCalled();
-    expect(getByTestId('btn-group-action')).toHaveTextContent(/On garde Ciné et Bowling \?/);
-    await act(async () => fireEvent.press(getByTestId('btn-group-action')));
+    expect(getByTestId('btn-group-keep')).toHaveTextContent('Garder Ciné et Bowling');
+    await act(async () => fireEvent.press(getByTestId('btn-group-keep')));
     expect(placeActivity.mock.calls.map(([placement]) => placement.activityId)).toEqual([
       'a2',
       'a1',
@@ -293,43 +298,87 @@ describe('Group ticket: wishes', () => {
   });
 });
 
-describe('OutingThread: before the date or the programme', () => {
-  it('with steps but no date, the days are still chosen on the page', async () => {
+describe('Ticket of the steps: before the date or the programme', () => {
+  it('with steps but no date, the ticket leads to the days', async () => {
     mockUserId = 'bob';
     setSteps([STEP]);
     const { getByTestId, queryByTestId } = await renderPage();
     expect(queryByTestId('btn-group-action')).toBeNull();
-    await act(async () => fireEvent.press(getByTestId('when-2026-11-15-toggle')));
-    expect(scheduling.setMySlots).toHaveBeenCalledWith('o1', []);
+    expect(getByTestId('btn-live-action')).toHaveTextContent(/Dire quand je peux/);
+    fireEvent.press(getByTestId('btn-live-action'));
+    expect(getByTestId('hub-when-panel')).toBeTruthy();
   });
 
-  it('on the day without a programme, the page replaces the ticket to start the outing', async () => {
+  it('with steps but no date, the organizer chooses the day', async () => {
+    setSteps([STEP]);
+    const { getByTestId } = await renderPage();
+    expect(getByTestId('btn-live-action')).toHaveTextContent(/Choisir le jour/);
+  });
+
+  it('once it is planned, the stub asks where to go, then gives the date', async () => {
+    mockUserId = 'charlie';
+    scheduling.fetchMembers.mockResolvedValue([
+      member('alice', 'accepted'),
+      member('charlie', 'accepted'),
+    ]);
+    useOutingsStore.setState({
+      outings: [{ ...OUTING, status: 'planned', start_date: '2099-11-14T18:00:00Z' }],
+    });
+    setSteps([STEP]);
+    const { getByTestId, getByText } = await renderPage();
+    expect(getByText('C’est calé !')).toBeTruthy();
+    fireEvent.press(getByTestId('btn-live-action'));
+    choices.fetchStepChoices.mockResolvedValue({
+      ...POLL,
+      choices: [{ stepId: 's1', optionId: 'ramen', userId: 'charlie' }],
+    });
+    await act(async () => fireEvent.press(getByTestId('option-ramen')));
+    expect(choices.chooseOption).toHaveBeenCalledWith('ramen', true);
+    expect(getByTestId('btn-live-action')).toHaveTextContent(/Revenir au programme/);
+    fireEvent.press(getByTestId('btn-live-action'));
+    expect(getByTestId('btn-live-action')).toHaveTextContent(/Rendez-vous sam\. 14 à/);
+    expect(getByTestId('btn-live-action')).toBeDisabled();
+  });
+
+  it('on the day without a programme, the outing can start or get a first step', async () => {
     useOutingsStore.setState({
       outings: [{ ...OUTING, status: 'planned', start_date: new Date().toISOString() }],
     });
     const { getByTestId, queryByTestId } = await renderPage();
-    expect(getByTestId('btn-start-outing')).toBeTruthy();
-    expect(getByTestId('btn-decide-wishes')).toBeTruthy();
+    expect(getByTestId('btn-live-action')).toHaveTextContent(/C’est parti !/);
+    expect(getByTestId('next-wish-a1')).toBeTruthy();
     expect(queryByTestId('btn-group-action')).toBeNull();
   });
 });
 
-describe('OutingThread: options of a step', () => {
+describe('Ticket of the steps: options of a step', () => {
   beforeEach(() => setSteps([STEP]));
+
+  const renderStep = async () => {
+    const page = await renderPage();
+    fireEvent.press(page.getByTestId('ticket-s1'));
+    return page;
+  };
+
+  const renderAddition = async () => {
+    const page = await renderPage();
+    fireEvent.press(page.getByTestId('ticket-add'));
+    return page;
+  };
 
   it('shows the options in one step and changes my choice', async () => {
     mockUserId = 'bob';
-    const { getByTestId, getByText } = await renderPage();
+    const { getByTestId, getByText } = await renderStep();
     expect(getByText('On mange où ?')).toBeTruthy();
-    expect(getByTestId('option-pizza-toggle')).toHaveTextContent('✓ Mon choix');
-    await act(async () => fireEvent.press(getByTestId('option-ramen-toggle')));
+    expect(getByTestId('option-pizza')).toBeChecked();
+    await act(async () => fireEvent.press(getByTestId('option-ramen')));
     expect(choices.chooseOption).toHaveBeenCalledWith('ramen', true);
   });
 
   it('proposes another option in the same step', async () => {
     mockUserId = 'bob';
-    const { getByTestId } = await renderPage();
-    fireEvent.press(getByTestId('thread-step-s1-propose'));
+    const { getByTestId } = await renderStep();
+    fireEvent.press(getByTestId('btn-step-propose'));
     fireEvent.changeText(getByTestId('input-idea'), 'Tacos');
     await act(async () => fireEvent.press(getByTestId('btn-propose-idea')));
     expect(choices.proposeOption).toHaveBeenCalledWith('s1', 'Tacos', null);
@@ -339,7 +388,9 @@ describe('OutingThread: options of a step', () => {
     const onClose = jest.fn();
     let endSave: (saved: boolean) => void = () => undefined;
     const onSubmit = () => new Promise<boolean>((resolve) => (endSave = resolve));
-    const sheet = render(<IdeaSheet title="On mange où ?" onClose={onClose} onSubmit={onSubmit} />);
+    const sheet = render(
+      <IdeaSheet title="On mange où ?" around={[]} onClose={onClose} onSubmit={onSubmit} />,
+    );
     fireEvent.changeText(sheet.getByTestId('input-idea'), 'Tacos');
     await act(async () => fireEvent.press(sheet.getByTestId('btn-propose-idea')));
     sheet.unmount();
@@ -347,41 +398,53 @@ describe('OutingThread: options of a step', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('the organizer sends everybody to the same place', async () => {
-    const { getByTestId } = await renderPage();
-    fireEvent.press(getByTestId('thread-step-s1-decide'));
-    fireEvent.press(getByTestId('decide-pizza'));
-    await act(async () => fireEvent.press(getByTestId('btn-confirm-step')));
+  it('the organizer sends everybody to the same place, or splits the group', async () => {
+    const { getByTestId } = await renderStep();
+    fireEvent.press(getByTestId('btn-group-pick'));
+    fireEvent.press(getByTestId('option-pizza'));
+    expect(getByTestId('option-pizza')).toBeChecked();
+    expect(getByTestId('option-ramen')).not.toBeChecked();
+    expect(choices.decideStep).not.toHaveBeenCalled();
+    expect(getByTestId('btn-live-action')).toBeDisabled();
+    expect(getByTestId('btn-group-keep')).toHaveTextContent('Garder Pizza');
+    await act(async () => fireEvent.press(getByTestId('btn-group-keep')));
     expect(choices.decideStep).toHaveBeenCalledWith('s1', 'pizza');
+    await act(async () => fireEvent.press(getByTestId('btn-step-split')));
+    expect(choices.decideStep).toHaveBeenLastCalledWith('s1', null);
+    expect(choices.chooseOption).not.toHaveBeenCalled();
   });
 
-  it('or splits the group, after showing who goes where', async () => {
-    const { getByTestId } = await renderPage();
-    fireEvent.press(getByTestId('thread-step-s1-decide'));
-    fireEvent.press(getByTestId('decide-split'));
-    expect(getByTestId('split-preview')).toHaveTextContent(/Ramen : ALICE.*Pizza : BOB/);
-    await act(async () => fireEvent.press(getByTestId('btn-confirm-step')));
-    expect(choices.decideStep).toHaveBeenCalledWith('s1', null);
+  it('going back to the votes keeps nothing', async () => {
+    const { getByTestId } = await renderStep();
+    fireEvent.press(getByTestId('btn-group-pick'));
+    fireEvent.press(getByTestId('option-ramen'));
+    fireEvent.press(getByTestId('btn-group-pick'));
+    expect(getByTestId('btn-live-action')).toHaveTextContent('Revenir au programme');
+    expect(choices.decideStep).not.toHaveBeenCalled();
+  });
+
+  it('shows the place chosen for everybody', async () => {
+    setSteps([{ ...STEP, title: 'Ramen Ya', question_title: 'Resto', choice_status: 'decided' }]);
+    const { getByTestId, getAllByText } = await renderStep();
+    expect(getAllByText('Ramen Ya')).toHaveLength(1);
+    expect(getByTestId('decided-place')).toHaveTextContent(/Choisi pour tousRamen Ya/);
   });
 
   it('once split, someone can join the other group', async () => {
     mockUserId = 'bob';
     setSteps([{ ...STEP, choice_status: 'split' }]);
-    const { getByTestId, getByText } = await renderPage();
-    expect(getByText('Groupe 1 · Ramen')).toBeTruthy();
-    await act(async () => fireEvent.press(getByTestId('option-ramen-toggle')));
+    const { getByTestId } = await renderStep();
+    expect(getByTestId('option-ramen')).toHaveTextContent(/RamenGroupe 1/);
+    await act(async () => fireEvent.press(getByTestId('option-ramen')));
     expect(choices.chooseOption).toHaveBeenCalledWith('ramen', true);
   });
 
   it('my own group is shown as chosen, and pressing it changes nothing', async () => {
     mockUserId = 'bob';
     setSteps([{ ...STEP, choice_status: 'split' }]);
-    const { getByTestId } = await renderPage();
-    expect(getByTestId('option-pizza-toggle').props.accessibilityState).toMatchObject({
-      selected: true,
-      disabled: false,
-    });
-    await act(async () => fireEvent.press(getByTestId('option-pizza-toggle')));
+    const { getByTestId } = await renderStep();
+    expect(getByTestId('option-pizza')).toBeChecked();
+    await act(async () => fireEvent.press(getByTestId('option-pizza')));
     expect(choices.chooseOption).not.toHaveBeenCalled();
   });
 
@@ -401,23 +464,23 @@ describe('OutingThread: options of a step', () => {
         },
       ],
     });
-    const { getByText, queryByText } = await renderPage();
-    expect(getByText('📍 1 rue X')).toBeTruthy();
+    const { getByText, queryByText } = await renderStep();
+    expect(getByText('1 rue X')).toBeTruthy();
     expect(queryByText(/Ramen Ya ·/)).toBeNull();
   });
 
   it('reports a failure without losing the page', async () => {
     choices.chooseOption.mockRejectedValue(new Error('offline'));
-    const { getByTestId } = await renderPage();
-    await act(async () => fireEvent.press(getByTestId('option-pizza-toggle')));
+    const { getByTestId } = await renderStep();
+    await act(async () => fireEvent.press(getByTestId('option-pizza')));
     expect(useToastStore.getState().queue[0]).toMatchObject({
       message: 'Impossible d’enregistrer ton choix.',
     });
   });
 
   it('removes a step after a confirmation', async () => {
-    const { getByTestId } = await renderPage();
-    fireEvent.press(getByTestId('thread-step-s1-remove'));
+    const { getByTestId } = await renderStep();
+    fireEvent.press(getByTestId('btn-step-remove'));
     expect(deletePlannedOuting).not.toHaveBeenCalled();
     await act(async () => fireEvent.press(getByTestId('confirm-remove-step-confirm')));
     expect(deletePlannedOuting).toHaveBeenCalledWith('s1');
@@ -427,7 +490,7 @@ describe('OutingThread: options of a step', () => {
     setSteps([
       { ...STEP, choice_status: 'decided', title: 'Ramen du coin', question_title: 'Resto' },
     ]);
-    const { getByTestId, queryByTestId } = await renderPage();
+    const { getByTestId, queryByTestId } = await renderAddition();
     expect(getByTestId('next-idea-Bar')).toBeTruthy();
     expect(queryByTestId('next-idea-Resto')).toBeNull();
   });
@@ -452,7 +515,7 @@ describe('OutingThread: options of a step', () => {
       return wish('a9', 'Bar');
     });
     votes.castVote.mockResolvedValue(undefined);
-    const { getByTestId } = await renderPage();
+    const { getByTestId } = await renderAddition();
     await act(async () => {
       fireEvent.press(getByTestId('next-idea-Bar'));
       fireEvent.press(getByTestId('next-idea-Bar'));
@@ -468,22 +531,22 @@ describe('OutingThread: options of a step', () => {
       return wish('a9', 'Bar');
     });
     votes.castVote.mockResolvedValue(undefined);
-    const { getByTestId } = await renderPage();
+    const { getByTestId } = await renderAddition();
     await act(async () => fireEvent.press(getByTestId('next-idea-Bar')));
     expect(placeActivity).toHaveBeenCalledWith(expect.objectContaining({ activityId: 'a9' }));
   });
 
   it('offers to retry, and nothing to propose, when the options cannot be loaded', async () => {
     choices.fetchStepChoices.mockRejectedValue(new Error('offline'));
-    const { getByTestId, queryByTestId, getByText } = await renderPage();
+    const { getByTestId, queryByTestId, getByText } = await renderStep();
     expect(getByText('Impossible de charger les propositions.')).toBeTruthy();
-    expect(queryByTestId('thread-step-s1-propose')).toBeNull();
+    expect(queryByTestId('btn-step-propose')).toBeNull();
     choices.fetchStepChoices.mockResolvedValue(POLL);
-    await act(async () => fireEvent.press(getByTestId('thread-step-s1-retry')));
+    await act(async () => fireEvent.press(getByTestId('btn-step-retry')));
     expect(getByTestId('option-pizza')).toBeTruthy();
   });
 
-  it('two places with the same name are told apart when deciding', async () => {
+  it('two places with the same name are told apart', async () => {
     const at = (id: string, address: string) => ({
       id,
       name: 'Pizza',
@@ -498,26 +561,25 @@ describe('OutingThread: options of a step', () => {
       options: [option('a', 'Pizza', 'p1'), option('b', 'Pizza', 'p2')],
       places: [at('p1', 'Bastille'), at('p2', 'République')],
     });
-    const { getByTestId } = await renderPage();
-    fireEvent.press(getByTestId('thread-step-s1-decide'));
-    expect(getByTestId('decide-a')).toHaveTextContent(/Bastille/);
-    expect(getByTestId('decide-b')).toHaveTextContent(/République/);
+    const { getByTestId } = await renderStep();
+    expect(getByTestId('option-a')).toHaveTextContent(/Bastille/);
+    expect(getByTestId('option-b')).toHaveTextContent(/République/);
   });
 
   it('« Et après ? » adds a wish left aside after the last step', async () => {
-    const { getByTestId } = await renderPage();
+    const { getByTestId } = await renderAddition();
     await act(async () => fireEvent.press(getByTestId('next-wish-a1')));
     expect(placeActivity).toHaveBeenCalledWith(expect.objectContaining({ activityId: 'a1' }));
   });
 
   it('the hour is hidden until the outing has a date', async () => {
     const { getByTestId } = await renderPage();
-    expect(getByTestId('thread-step-s1')).toHaveTextContent(/À choisir ensemble/);
-    expect(getByTestId('thread-step-s1')).not.toHaveTextContent(/\d{2}:\d{2}/);
+    expect(getByTestId('step-row-s1')).toHaveTextContent(/Lieu à choisir/);
+    expect(getByTestId('step-row-s1')).not.toHaveTextContent(/\d{2}:\d{2}/);
     act(() =>
       useOutingsStore.setState({ outings: [{ ...OUTING, start_date: '2026-11-14T18:00:00Z' }] }),
     );
-    expect(getByTestId('thread-step-s1')).toHaveTextContent(/\d{2}:\d{2} · À choisir ensemble/);
+    expect(getByTestId('step-row-s1')).toHaveTextContent(/\d{2}:\d{2}/);
   });
 });
 
@@ -583,7 +645,7 @@ describe('OutingHub: answer of an invitee', () => {
     expect(queryByTestId('thread-next')).toBeNull();
   });
 
-  it('answers in one tap, then takes part on the same page', async () => {
+  it('answers in one tap, then takes part on the ticket', async () => {
     const { getByTestId, queryByTestId } = await renderPage();
     scheduling.fetchMembers.mockResolvedValue([
       member('alice', 'accepted'),
@@ -592,7 +654,7 @@ describe('OutingHub: answer of an invitee', () => {
     await act(async () => fireEvent.press(getByTestId('answer-accepted')));
     expect(scheduling.respondToInvitation).toHaveBeenCalledWith('o1', 'accepted', []);
     expect(queryByTestId('answer-bar')).toBeNull();
-    expect(getByTestId('option-ramen-toggle')).toBeTruthy();
+    expect(getByTestId('step-row-s1')).toBeTruthy();
   });
 
   it('can still come after having declined', async () => {

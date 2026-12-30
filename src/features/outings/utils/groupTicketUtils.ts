@@ -70,15 +70,32 @@ export const proposedWishIds = (
     .map(({ id }) => id);
 };
 
-/** « On garde Resto et Bar ? », or their number when the names would not fit. */
-const keepLabel = (titles: ReadonlyArray<string>): string => {
+/** Titles of wishes, in the order of `ids`. */
+export const titlesOf = (
+  wishes: ReadonlyArray<ActivityResult>,
+  ids: ReadonlyArray<string>,
+): string[] =>
+  ids.flatMap((id) =>
+    wishes.filter(({ activity }) => activity.id === id).map(({ activity }) => activity.title),
+  );
+
+/** « Resto et Bar », or their number when the names would not fit. */
+const keptNames = (titles: ReadonlyArray<string>): string => {
   const names = joinNames([...titles]);
   return names.length <= MAX_KEPT_NAMES_LENGTH
-    ? `On garde ${names} ?`
+    ? names
     : titles.length > 1
-      ? `On garde ces ${titles.length} envies ?`
-      : 'On garde cette envie ?';
+      ? `ces ${titles.length} envies`
+      : 'cette envie';
 };
+
+/** « Garder Resto et Bar », on the button under the wishes. */
+export const keepWishesLabel = (titles: ReadonlyArray<string>): string =>
+  titles.length > 0 ? `Garder ${keptNames(titles)}` : 'Coche une envie';
+
+/** « Garder samedi », on the button under the days. */
+export const keepDayLabel = (day: DayKey | null, proposedDays: ReadonlyArray<DayKey>): string =>
+  day ? `Garder ${nameDay(day, proposedDays)}` : 'Coche un jour';
 
 export interface GroupSituation {
   tab: GroupTab;
@@ -95,15 +112,17 @@ export interface GroupSituation {
 }
 
 const organizerAction = (situation: GroupSituation): GroupAction => {
-  const { tab, hasDate, day, wishCount, keptTitles, isPicking } = situation;
+  const { tab, hasDate, recaps, day, wishCount, keptTitles, isPicking } = situation;
   if (tab === 'who') return { kind: 'open', tab: hasDate ? 'wishes' : 'when' };
   if (tab === 'when') {
     if (hasDate) return { kind: 'open', tab: 'wishes' };
+    if (isPicking && recaps.length > 0) return { kind: 'waitForPick', tab };
     return day ? { kind: 'decideDay', day } : { kind: 'proposeDays' };
   }
   if (wishCount === 0) return { kind: 'addWish' };
+  if (isPicking) return { kind: 'waitForPick', tab };
   if (keptTitles.length > 0) return { kind: 'decideWishes', titles: keptTitles };
-  return { kind: isPicking ? 'waitForPick' : 'pickWishes' };
+  return { kind: 'pickWishes' };
 };
 
 const memberAction = (situation: GroupSituation): GroupAction => {
@@ -146,9 +165,9 @@ export const groupActionLabel = (
     case 'pickWishes':
       return 'Choisir ce qu’on fait';
     case 'decideWishes':
-      return keepLabel(action.titles);
+      return `On garde ${keptNames(action.titles)} ?`;
     case 'waitForPick':
-      return 'Rien de choisi pour l’instant';
+      return action.tab === 'when' ? 'Choix du jour en cours' : 'Choix des envies en cours';
     case 'wait':
       return organizer ? `C’est noté, ${getFirstName(organizer.displayName)} décide` : 'C’est noté';
   }

@@ -49,7 +49,10 @@ export const useGroupDecision = ({
   const [pickedWishIds, setPickedWishIds] = useState<ReadonlyArray<string> | null>(null);
   const [isAddingSteps, setIsAddingSteps] = useState(false);
   // The ticket already shows who has not answered: no second confirmation.
-  const { chooseDay, isSaving: isSavingDay } = useDayChoice(outing.id, 0, onDayDecided);
+  const { chooseDay, isSaving: isSavingDay } = useDayChoice(outing.id, 0, () => {
+    setIsPicking(false);
+    onDayDecided();
+  });
 
   const recapOf = (key: DayKey | null) =>
     recaps.find(({ day, commonSlot }) => day === key && commonSlot !== null);
@@ -74,10 +77,7 @@ export const useGroupDecision = ({
       setPickedWishIds(null);
       setIsPicking(false);
     },
-    pickDay: (key) => {
-      setPickedDay(key);
-      setIsPicking(false);
-    },
+    pickDay: setPickedDay,
     toggleWish: (id) =>
       setPickedWishIds(
         wishIds.includes(id) ? wishIds.filter((other) => other !== id) : [...wishIds, id],

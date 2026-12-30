@@ -128,6 +128,7 @@ export const GroupTicket: React.FC<GroupTicketProps> = ({
       {addWish.isOpen ? (
         <IdeaSheet
           title="Une envie ?"
+          around={thread.places}
           showSuggestions
           onClose={addWish.close}
           onSubmit={thread.addWish}

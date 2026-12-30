@@ -97,6 +97,7 @@ const member = (userId: string): OutingMember => ({
 
 const onClose = jest.fn();
 const onOpenPlanning = jest.fn();
+const onLeave = jest.fn();
 
 const renderPanel = (overrides: Partial<WhatPanelProps> = {}) =>
   render(
@@ -106,6 +107,7 @@ const renderPanel = (overrides: Partial<WhatPanelProps> = {}) =>
       outing={OUTING}
       userId={mockUserId}
       isOrganizer={mockUserId === 'alice'}
+      onLeave={onLeave}
       onOpenPlanning={onOpenPlanning}
       {...overrides}
     />,
@@ -281,7 +283,7 @@ describe('WhatPanel', () => {
   it('ferme le panneau avant d’ouvrir le planning de la journée', async () => {
     const { getByTestId } = renderPanel();
     fireEvent.press(getByTestId('btn-what-planning'));
-    expect(onClose).toHaveBeenCalled();
+    expect(onLeave).toHaveBeenCalled();
     expect(onOpenPlanning).toHaveBeenCalled();
   });
 });

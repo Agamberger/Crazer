@@ -5,12 +5,16 @@ import { spacing } from '@/shared/theme';
 import { useMyAnswer } from '../../hooks/useMyAnswer';
 import { useNow } from '../../hooks/useNow';
 import { useOutingHub } from '../../hooks/useOutingHub';
+import { useReturnSection } from '../../hooks/useReturnSection';
 import { useOutingsStore } from '../../store/useOutingsStore';
 import { HubSection } from '../../types/hub';
 import { isAtTicketStage } from '../../utils/guestAnswerUtils';
+import { isAtLiveStage } from '../../utils/liveTicketUtils';
 import { canStartOuting } from '../../utils/liveUtils';
 import { GroupTicket } from '../group/GroupTicket';
 import { GuestInvitation } from '../guest/GuestInvitation';
+import { LiveTicket } from '../live/LiveTicket';
+import { SouvenirTicket } from '../souvenir/SouvenirTicket';
 import { AnswerBar } from '../thread/AnswerBar';
 import { OutingThread } from '../thread/OutingThread';
 import { DeleteOutingButton } from './DeleteOutingButton';
@@ -28,13 +32,15 @@ export interface OutingHubProps {
 
 /**
  * Main screen of an outing. While it is prepared, it is a ticket: an invitee answers on theirs
- * (`GuestInvitation`), the group chooses on the common one (`GroupTicket`). Once there is a
- * programme, or on the day, it is one thread (`OutingThread`), with a bar to answer. The
+ * (`GuestInvitation`), the group chooses on the common one (`GroupTicket`). On the day, it is the
+ * ticket of the steps (`LiveTicket`). In between, once it is over, and for those who have not
+ * answered, it is one thread (`OutingThread`), with a bar to answer. The
  * « Quand ? », « Qui ? » and « Quoi ? » panels hold the details of each part.
  */
 export const OutingHub: React.FC<OutingHubProps> = ({ outingId, onClose, onOpenPlanning }) => {
   const hub = useOutingHub(outingId);
   const [openSection, setOpenSection] = useState<HubSection | null>(null);
+  const returnTo = useReturnSection(setOpenSection);
   const [isTicketHeld, setIsTicketHeld] = useState(false);
   const steps = useOutingsStore((state) => state.plannedOutings);
   const now = useNow(true);
@@ -85,8 +91,10 @@ export const OutingHub: React.FC<OutingHubProps> = ({ outingId, onClose, onOpenP
 
   const isAtTicket = isAtTicketStage(outing, steps);
   const isOnGuestTicket = isTicketHeld || (isAnswering && isAtTicket);
-  // On the day, the page takes over: it is where the outing starts.
+  // On the day, the ticket of the steps takes over: it is where the outing starts.
   const isOnGroupTicket = !isAnswering && isAtTicket && !canStartOuting(outing, now);
+  const isOnSouvenir = !isAnswering && outing.status === 'done';
+  const isOnLiveTicket = !isAnswering && isAtLiveStage(outing, steps, now);
 
   const page = (
     <Screen scrollable avoidKeyboard header={header} footer={answerBar} testID="outing-hub">
@@ -117,6 +125,22 @@ export const OutingHub: React.FC<OutingHubProps> = ({ outingId, onClose, onOpenP
           onClose={onClose}
           onOpenSection={setOpenSection}
         />
+      ) : isOnLiveTicket && hub.scheduling && hub.userId ? (
+        <LiveTicket
+          outing={outing}
+          hub={hub}
+          userId={hub.userId}
+          onClose={onClose}
+          onOpenSection={setOpenSection}
+        />
+      ) : isOnSouvenir && hub.scheduling && hub.userId ? (
+        <SouvenirTicket
+          outing={outing}
+          hub={hub}
+          userId={hub.userId}
+          onClose={onClose}
+          onOpenSection={setOpenSection}
+        />
       ) : (
         page
       )}
@@ -133,6 +157,10 @@ export const OutingHub: React.FC<OutingHubProps> = ({ outingId, onClose, onOpenP
       <WhatPanel
         visible={openSection === 'what'}
         onClose={() => setOpenSection(null)}
+        onLeave={() => {
+          returnTo('what');
+          setOpenSection(null);
+        }}
         outing={outing}
         userId={hub.userId}
         isOrganizer={hub.isOrganizer}

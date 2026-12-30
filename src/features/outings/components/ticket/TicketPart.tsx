@@ -61,6 +61,7 @@ export const TicketPart: React.FC<TicketPartProps> = ({ part, hasSeparator, disa
       <AppText
         variant="label"
         weight="bold"
+        numberOfLines={1}
         style={[
           styles.label,
           (isCurrent || isPartial) && styles.labelCurrent,

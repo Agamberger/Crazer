@@ -6,7 +6,13 @@ import { UseGroupDecisionResult } from '../../hooks/useGroupDecision';
 import { ActivityResult } from '../../types/activities';
 import { OutingMember } from '../../types/scheduling';
 import { OutingPlace } from '../../types/thread';
-import { involvedMembers, leadingIds, wishVoters } from '../../utils/groupTicketUtils';
+import {
+  involvedMembers,
+  keepWishesLabel,
+  leadingIds,
+  titlesOf,
+  wishVoters,
+} from '../../utils/groupTicketUtils';
 import { wishIllustration } from '../../utils/illustrationUtils';
 import { OutingMap } from '../thread/OutingMap';
 import { PickSwitch } from './PickSwitch';
@@ -69,7 +75,7 @@ export const GroupWishes: React.FC<GroupWishesProps> = ({
       {rows.length > 0 ? (
         <>
           {isPicking ? (
-            <AppText color="secondary">Touche ce que vous gardez, dans l’ordre.</AppText>
+            <AppText color="secondary">Coche ce que vous gardez, dans l’ordre.</AppText>
           ) : null}
           <VoteList rows={rows} disabled={disabled} />
         </>
@@ -86,10 +92,14 @@ export const GroupWishes: React.FC<GroupWishesProps> = ({
           testID="btn-thread-add-wish"
         />
       )}
-      {isOrganizer && rows.length > 1 ? (
+      {isOrganizer && (rows.length > 1 || isPicking) ? (
         <PickSwitch
           isPicking={isPicking}
           title="Garder autre chose"
+          keepTitle={keepWishesLabel(titlesOf(wishes, decision.wishIds))}
+          canKeep={decision.wishIds.length > 0}
+          isSaving={decision.isSaving}
+          onKeep={() => void decision.decideWishes()}
           onStart={decision.startPicking}
           onStop={decision.resetWishes}
         />

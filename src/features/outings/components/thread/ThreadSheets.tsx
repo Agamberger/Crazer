@@ -1,40 +1,30 @@
 import React from 'react';
 import { ConfirmDialog } from '@/shared/components';
 import { UseOutingThreadResult } from '../../hooks/useOutingThread';
-import { DayRecap } from '../../types/scheduling';
-import { ThreadStep } from '../../types/thread';
-import { attendingMembers } from '../../utils/availabilityUtils';
-import { ChooseWishesSheet } from './ChooseWishesSheet';
-import { DecideDaySheet } from './DecideDaySheet';
-import { DecideStepSheet } from './DecideStepSheet';
+import { OptionView, ThreadStep } from '../../types/thread';
+import { stepTheme } from '../../utils/liveTicketUtils';
+import { categoryOfTheme } from '../../utils/outingPlaceItem';
 import { IdeaSheet } from './IdeaSheet';
+import { PlacePicker } from './PlacePicker';
 
-/** The sheet open over the thread; the ones about a step keep its id, to follow its updates. */
+/** The sheet open over the ticket; the ones about a step keep its id, to follow its updates. */
 export type ThreadSheet =
-  | { kind: 'decide-day' | 'decide-wishes' | 'add-wish' | 'add-next' }
-  | { kind: 'decide-step' | 'propose-option' | 'remove-step'; stepId: string };
+  { kind: 'add-next' } | { kind: 'propose-option' | 'pick-place' | 'remove-step'; stepId: string };
 
 const sheetQuestion = (item: ThreadStep): string =>
   item.kind === 'fixed' ? 'Proposer autre chose' : item.question;
 
+const optionsOf = (item: ThreadStep): ReadonlyArray<OptionView> =>
+  item.kind === 'poll' ? item.options : [];
+
 export interface ThreadSheetsProps {
   sheet: ThreadSheet | null;
   thread: UseOutingThreadResult;
-  recaps: DayRecap[];
-  pendingCount: number;
-  onChooseDay: (recap: DayRecap) => void;
   onClose: () => void;
 }
 
-/** The sheet opened from a card of the thread, one at a time. */
-export const ThreadSheets: React.FC<ThreadSheetsProps> = ({
-  sheet,
-  thread,
-  recaps,
-  pendingCount,
-  onChooseDay,
-  onClose,
-}) => {
+/** The sheet opened from the ticket, one at a time. */
+export const ThreadSheets: React.FC<ThreadSheetsProps> = ({ sheet, thread, onClose }) => {
   const sheetStep =
     sheet && 'stepId' in sheet
       ? thread.steps.find(({ step }) => step.id === sheet.stepId)
@@ -42,54 +32,37 @@ export const ThreadSheets: React.FC<ThreadSheetsProps> = ({
 
   return (
     <>
-      {sheet?.kind === 'decide-day' ? (
-        <DecideDaySheet
-          recaps={recaps}
-          pendingCount={pendingCount}
-          onClose={onClose}
-          onChoose={(recap) => {
-            onClose();
-            onChooseDay(recap);
-          }}
-        />
-      ) : null}
-      {sheet?.kind === 'decide-wishes' ? (
-        <ChooseWishesSheet
-          wishes={thread.wishes}
-          onClose={onClose}
-          onConfirm={(ids) => {
-            onClose();
-            void thread.addSteps(ids);
-          }}
-        />
-      ) : null}
-      {sheet?.kind === 'add-wish' ? (
-        <IdeaSheet
-          title="Une envie ?"
-          showSuggestions
-          onClose={onClose}
-          onSubmit={thread.addWish}
-        />
-      ) : null}
       {sheet?.kind === 'add-next' ? (
-        <IdeaSheet title="Et après ?" showSuggestions onClose={onClose} onSubmit={thread.addNext} />
+        <IdeaSheet
+          title="Et après ?"
+          showSuggestions
+          around={thread.places}
+          onClose={onClose}
+          onSubmit={thread.addNext}
+        />
       ) : null}
       {sheet?.kind === 'propose-option' && sheetStep ? (
         <IdeaSheet
           title={sheetQuestion(sheetStep)}
+          around={thread.places}
+          category={categoryOfTheme(stepTheme(sheetStep))}
           onClose={onClose}
           onSubmit={(title, placeId) => thread.proposeOption(sheetStep.step.id, title, placeId)}
         />
       ) : null}
-      {sheet?.kind === 'decide-step' && sheetStep?.kind === 'poll' ? (
-        <DecideStepSheet
-          question={sheetStep.question}
-          options={sheetStep.options}
-          attending={attendingMembers(thread.members)}
+      {sheet?.kind === 'pick-place' && sheetStep ? (
+        <PlacePicker
+          title={sheetQuestion(sheetStep)}
+          around={thread.places}
+          category={categoryOfTheme(stepTheme(sheetStep))}
+          proposed={optionsOf(sheetStep).flatMap(({ place }) => (place ? [place] : []))}
           onClose={onClose}
-          onConfirm={(optionId) => {
-            onClose();
-            void thread.decideStep(sheetStep.step.id, optionId);
+          onDone={onClose}
+          onSubmit={(title, placeId) => {
+            const known = optionsOf(sheetStep).find(({ option }) => option.placeId === placeId);
+            return known
+              ? thread.chooseOption(known.option.id, true)
+              : thread.proposeOption(sheetStep.step.id, title, placeId);
           }}
         />
       ) : null}

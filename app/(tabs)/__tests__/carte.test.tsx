@@ -72,6 +72,10 @@ describe('CarteScreen', () => {
 
     fireEvent.press(getByTestId('btn-clear-target-outing'));
     expect(useMapStore.getState().targetOutingId).toBeNull();
+    expect(useRouter().dismissTo).toHaveBeenCalledWith({
+      pathname: '/outing/[id]',
+      params: { id: 'target-out-1' },
+    });
     expect(queryByTestId('target-outing-banner')).toBeNull();
   });
 

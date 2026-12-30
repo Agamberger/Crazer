@@ -21,13 +21,13 @@ describe('TargetOutingBanner', () => {
     expect(getByText('💡 Proposer une activité pour')).toBeTruthy();
   });
 
-  it('leaves the add mode from the close button', () => {
+  it('goes back to the outing from the arrow', () => {
     const onClear = jest.fn();
     const { getByLabelText } = render(
       <TargetOutingBanner outingTitle="Soirée bowling" onClear={onClear} />,
     );
 
-    fireEvent.press(getByLabelText('Quitter le mode ajout'));
+    fireEvent.press(getByLabelText('Retour à la sortie'));
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 });

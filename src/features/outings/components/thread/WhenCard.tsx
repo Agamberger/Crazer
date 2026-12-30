@@ -1,25 +1,15 @@
 import React from 'react';
-import { AppText, Button, formatTimeLabel } from '@/shared/components';
+import { AppText, formatTimeLabel } from '@/shared/components';
 import { OutingRow } from '@/shared/types';
-import { DayKey, DayRecap } from '../../types/scheduling';
+import { DayRecap } from '../../types/scheduling';
 import { formatDayLabel } from '../../utils/availabilityUtils';
 import { formatOutingDate } from '../../utils/hubSummaryUtils';
-import { CardActions } from './CardActions';
 import { ChoiceRow } from './ChoiceRow';
 import { ThreadCard } from './ThreadCard';
 
 export interface WhenCardProps {
   outing: OutingRow;
   recaps: DayRecap[];
-  /** Days the user is available. */
-  myDays: DayKey[];
-  isOrganizer: boolean;
-  canTakePart: boolean;
-  disabled: boolean;
-  onToggleDay: (day: DayKey) => void;
-  /** Days and slots in detail. */
-  onOpenDetails: () => void;
-  onDecide: () => void;
 }
 
 const slotOf = ({ commonSlot, availableMembers }: DayRecap): string | undefined => {
@@ -30,28 +20,7 @@ const slotOf = ({ commonSlot, availableMembers }: DayRecap): string | undefined 
 };
 
 /** First card of the thread: the date, or the days the group is choosing from. */
-export const WhenCard: React.FC<WhenCardProps> = ({
-  outing,
-  recaps,
-  myDays,
-  isOrganizer,
-  canTakePart,
-  disabled,
-  onToggleDay,
-  onOpenDetails,
-  onDecide,
-}) => {
-  const details = (title: string) => (
-    <Button
-      title={title}
-      variant="outline"
-      size="sm"
-      onPress={onOpenDetails}
-      accessibilityLabel={`${title} (Quand ?)`}
-      testID="hub-row-when"
-    />
-  );
-
+export const WhenCard: React.FC<WhenCardProps> = ({ outing, recaps }) => {
   if (outing.start_date) {
     return (
       <ThreadCard
@@ -59,7 +28,6 @@ export const WhenCard: React.FC<WhenCardProps> = ({
         tone="done"
         status="C’est calé"
         title={formatOutingDate(outing.start_date)}
-        action={details(isOrganizer ? 'Changer' : 'Horaires')}
         testID="thread-when"
       />
     );
@@ -83,21 +51,9 @@ export const WhenCard: React.FC<WhenCardProps> = ({
           detail={slotOf(recap)}
           members={recap.availableMembers}
           emptyLabel="Personne pour l’instant"
-          buttonLabel="Je peux"
-          selected={myDays.includes(recap.day)}
-          disabled={disabled}
-          onToggle={canTakePart ? () => onToggleDay(recap.day) : undefined}
           testID={`when-${recap.day}`}
         />
       ))}
-      {canTakePart ? (
-        <CardActions>
-          {details(isOrganizer ? 'Jours et horaires' : 'Mes horaires')}
-          {isOrganizer && recaps.some((recap) => recap.commonSlot) ? (
-            <Button title="Décider" size="sm" onPress={onDecide} testID="btn-decide-day" />
-          ) : null}
-        </CardActions>
-      ) : null}
     </ThreadCard>
   );
 };

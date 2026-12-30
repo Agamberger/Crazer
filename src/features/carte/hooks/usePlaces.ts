@@ -20,21 +20,18 @@ import { TILE_PLACE_ID_PREFIX } from '../utils/tilePois';
 import { PlaceItem, placeToPlaceItem } from '../types/carte';
 import { useMapStore } from '../store/useMapStore';
 import { MapVisibleArea } from '../utils/leafletMap';
+import {
+  AREA_DEBOUNCE_MS,
+  AREA_MAX_RESULTS,
+  areaRadius,
+  DEFAULT_RADIUS_M,
+} from '../utils/visibleArea';
 import { PlaceCategory, PlaceSearchResult, SearchPlacesParams } from '@/shared/types/place';
 
-// Rayon de recherche par défaut (2km)
-const DEFAULT_RADIUS_M = 2000;
 // Délai debounce pour la recherche texte (ms)
 const SEARCH_DEBOUNCE_MS = 300;
 // Position de repli si la géolocalisation échoue ou est refusée (France centre)
 const FALLBACK_LOCATION = { latitude: 46.603354, longitude: 1.888334 };
-// Délai avant de charger la zone visible : on attend la fin des déplacements successifs (ms)
-const AREA_DEBOUNCE_MS = 400;
-// Bornes du rayon de la zone visible (m) : au moins le rayon par défaut, au plus ~la France
-const MIN_AREA_RADIUS_M = DEFAULT_RADIUS_M;
-const MAX_AREA_RADIUS_M = 1_000_000;
-// Nombre maximal de lieux chargés pour une zone visible
-const AREA_MAX_RESULTS = 100;
 // Une « dernière position connue » plus vieille que ça n'est pas utilisée pour centrer la carte (ms)
 const LAST_KNOWN_MAX_AGE_MS = 2 * 60 * 1000;
 // Délai maximal pour obtenir une position (ms)
@@ -266,9 +263,7 @@ export function usePlaces(): UsePlacesReturn {
       if (areaDebounceRef.current) {
         clearTimeout(areaDebounceRef.current);
       }
-      const radius = Math.round(
-        Math.min(MAX_AREA_RADIUS_M, Math.max(MIN_AREA_RADIUS_M, area.radiusM)),
-      );
+      const radius = areaRadius(area);
       areaDebounceRef.current = setTimeout(() => {
         areaDebounceRef.current = null;
         runPlacesRequest(

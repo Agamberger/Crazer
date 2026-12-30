@@ -1,34 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { MapViewComponent } from '@/features/carte/components/MapViewComponent';
-import { PlaceItem, PlaceCategoryFilter } from '@/features/carte/types/carte';
+import { PlaceItem } from '@/features/carte/types/carte';
 import { AppModal, AppText, Button } from '@/shared/components';
 import { radii, spacing } from '@/shared/theme';
 import { OutingPlace } from '../../types/thread';
-import { LocatedPlace, locatedPlaces, regionOf } from '../../utils/threadUtils';
+import { toPlaceItem } from '../../utils/outingPlaceItem';
+import { locatedPlaces, regionOf } from '../../utils/threadUtils';
 
 export interface OutingMapProps {
   places: OutingPlace[];
 }
-
-const MAP_CATEGORIES: ReadonlyArray<PlaceCategoryFilter> = [
-  'resto',
-  'bar',
-  'activite',
-  'nature',
-  'culture',
-];
-
-const toPlaceItem = (place: LocatedPlace): PlaceItem => ({
-  id: place.id,
-  title: place.name ?? 'Lieu',
-  category: MAP_CATEGORIES.find((category) => category === place.category) ?? 'activite',
-  latitude: place.latitude,
-  longitude: place.longitude,
-  address: place.address ?? '',
-  rating: 0,
-  reviewsCount: 0,
-});
 
 /**
  * Places of the outing (steps, options and wishes) on a map: a still preview that lets the

@@ -117,7 +117,11 @@ export const TicketHeader: React.FC<TicketHeaderProps> = ({
         </AppText>
         {action}
       </View>
-      <AppText variant="h1" style={styles.title} testID={titleTestID}>
+      <AppText
+        variant="h1"
+        style={[styles.title, drawing && action !== undefined && styles.titleBesideDrawing]}
+        testID={titleTestID}
+      >
         {title}
       </AppText>
     </View>
@@ -152,6 +156,9 @@ const useStyles = makeStyles(() => ({
     fontSize: typography.fontSizes.display,
     lineHeight: 38,
     marginTop: spacing.sm,
+  },
+  titleBesideDrawing: {
+    marginRight: LOWERED_DRAWING_SIZE + spacing.md,
   },
   top: {
     alignItems: 'center',

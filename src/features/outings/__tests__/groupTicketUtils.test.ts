@@ -6,6 +6,8 @@ import {
   groupActionLabel,
   GroupSituation,
   involvedMembers,
+  keepDayLabel,
+  keepWishesLabel,
   leadingIds,
   proposedDay,
   proposedWishIds,
@@ -114,7 +116,13 @@ describe('groupAction of the organizer', () => {
     [
       'nothing picked yet',
       { tab: 'wishes', keptTitles: [], isPicking: true },
-      { kind: 'waitForPick' },
+      { kind: 'waitForPick', tab: 'wishes' },
+    ],
+    ['a day being picked', { isPicking: true }, { kind: 'waitForPick', tab: 'when' }],
+    [
+      'wishes being picked',
+      { tab: 'wishes', isPicking: true },
+      { kind: 'waitForPick', tab: 'wishes' },
     ],
     ['no wish yet', { tab: 'wishes', wishCount: 0 }, { kind: 'addWish' }],
   ])('%s', (_name, changes, expected) => {
@@ -133,6 +141,13 @@ describe('groupActionLabel', () => {
     [['Bowling de la gare du nord'], 'On garde cette envie ?'],
   ])('keeps %j', (titles, expected) => {
     expect(groupActionLabel({ kind: 'decideWishes', titles }, true, undefined)).toBe(expected);
+  });
+
+  it('names what is kept on the button under the choices', () => {
+    expect(keepDayLabel('2027-01-08', ['2027-01-08'])).toBe('Garder vendredi');
+    expect(keepDayLabel(null, [])).toBe('Coche un jour');
+    expect(keepWishesLabel(['Resto', 'Bar'])).toBe('Garder Resto et Bar');
+    expect(keepWishesLabel([])).toBe('Coche une envie');
   });
 
   it('names the day, with its number when two of them share it', () => {

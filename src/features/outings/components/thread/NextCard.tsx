@@ -18,8 +18,8 @@ export interface NextCardProps {
 
 const QUICK_IDEAS = 4;
 
-/** « Et après ? »: adds a step after the others, from the wishes left or a general idea. */
-export const NextCard: React.FC<NextCardProps> = ({
+/** What could follow: the wishes left, then general ideas. */
+export const NextIdeas: React.FC<NextCardProps> = ({
   wishes,
   placedTitles,
   disabled,
@@ -34,49 +34,54 @@ export const NextCard: React.FC<NextCardProps> = ({
   ).slice(0, QUICK_IDEAS);
 
   return (
-    <ThreadCard
-      mark="+"
-      tone="next"
-      status="Quand vous voulez"
-      title="Et après ?"
-      testID="thread-next"
-    >
-      <View style={styles.chips}>
-        {wishes.map(({ activity }) => (
-          <Chip
-            key={activity.id}
-            label={activity.title}
-            icon="add"
-            style={styles.chip}
-            disabled={disabled}
-            onPress={() => onAddWish(activity.id)}
-            accessibilityLabel={`Ajouter ${activity.title}`}
-            testID={`next-wish-${activity.id}`}
-          />
-        ))}
-        {ideas.map(({ value, emoji }) => (
-          <Chip
-            key={value}
-            label={value}
-            emoji={emoji}
-            style={styles.chip}
-            disabled={disabled}
-            onPress={() => onAddIdea(value)}
-            accessibilityLabel={`Ajouter ${value}`}
-            testID={`next-idea-${value}`}
-          />
-        ))}
+    <View style={styles.chips}>
+      {wishes.map(({ activity }) => (
         <Chip
+          key={activity.id}
+          label={activity.title}
+          icon="add"
           style={styles.chip}
-          label="Autre chose"
-          onPress={onOther}
           disabled={disabled}
-          testID="next-other"
+          onPress={() => onAddWish(activity.id)}
+          accessibilityLabel={`Ajouter ${activity.title}`}
+          testID={`next-wish-${activity.id}`}
         />
-      </View>
-    </ThreadCard>
+      ))}
+      {ideas.map(({ value, emoji }) => (
+        <Chip
+          key={value}
+          label={value}
+          emoji={emoji}
+          style={styles.chip}
+          disabled={disabled}
+          onPress={() => onAddIdea(value)}
+          accessibilityLabel={`Ajouter ${value}`}
+          testID={`next-idea-${value}`}
+        />
+      ))}
+      <Chip
+        style={styles.chip}
+        label="Autre chose"
+        onPress={onOther}
+        disabled={disabled}
+        testID="next-other"
+      />
+    </View>
   );
 };
+
+/** « Et après ? »: adds a step after the others. */
+export const NextCard: React.FC<NextCardProps> = (props) => (
+  <ThreadCard
+    mark="+"
+    tone="next"
+    status="Quand vous voulez"
+    title="Et après ?"
+    testID="thread-next"
+  >
+    <NextIdeas {...props} />
+  </ThreadCard>
+);
 
 const useStyles = makeStyles(({ colors }) => ({
   // A chip has the colour of the card it is drawn on.

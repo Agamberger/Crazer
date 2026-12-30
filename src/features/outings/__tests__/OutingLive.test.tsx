@@ -115,8 +115,9 @@ const refreshOuting = jest.fn();
 const setSteps = (plannedOutings: PlannedOutingRow[]) =>
   useOutingsStore.setState({ plannedOutings });
 
+const onClose = jest.fn();
 const renderPage = async () => {
-  const page = render(<OutingHub outingId="o1" onClose={jest.fn()} onOpenPlanning={jest.fn()} />);
+  const page = render(<OutingHub outingId="o1" onClose={onClose} onOpenPlanning={jest.fn()} />);
   await waitFor(() => expect(scheduling.fetchMembers).toHaveBeenCalled());
   await act(async () => undefined);
   return page;
@@ -214,54 +215,148 @@ const goLive = () => {
   choices.fetchStepChoices.mockResolvedValue({ options: [], choices: [], places: [BAR_PLACE] });
 };
 
-describe('OutingThread: starting on the day', () => {
-  it('any attendee starts the outing', async () => {
+describe('Live ticket: starting on the day', () => {
+  it('any attendee starts the outing from its programme', async () => {
     mockUserId = 'bob';
     setOuting({ status: 'planned' });
     setSteps([{ ...CINE, scheduled_for: fromNow(30) }]);
-    const { getByTestId, getByText, queryByTestId } = await renderPage();
-    expect(getByText(/On commence par : Ciné/)).toBeTruthy();
-    expect(queryByTestId('thread-step-cine-go')).toBeNull();
-    await act(async () => fireEvent.press(getByTestId('btn-start-outing')));
+    const { getByTestId, getByText } = await renderPage();
+    expect(getByText('Prêts ?')).toBeTruthy();
+    fireEvent.press(getByTestId('step-row-cine'));
+    expect(getByTestId('live-step-cine')).toBeTruthy();
+    expect(getByTestId('btn-live-action')).toHaveTextContent(/C’est parti !/);
+    await act(async () => fireEvent.press(getByTestId('btn-live-action')));
+    expect(live.start).toHaveBeenCalledWith('o1');
+  });
+
+  it('without a programme, the day starts too', async () => {
+    setOuting({ status: 'planned' });
+    setSteps([]);
+    const { getByTestId } = await renderPage();
+    await act(async () => fireEvent.press(getByTestId('btn-live-action')));
     expect(live.start).toHaveBeenCalledWith('o1');
   });
 
   it('is not offered another day, nor to an invitee', async () => {
     setOuting({ start_date: fromNow(3 * 24 * 60), status: 'planned' });
+    setSteps([{ ...CINE, scheduled_for: fromNow(3 * 24 * 60) }]);
     const page = await renderPage();
-    expect(page.queryByTestId('thread-start')).toBeNull();
+    expect(page.getByTestId('btn-live-action')).toHaveTextContent(/Rendez-vous/);
     page.unmount();
     mockUserId = 'charlie';
     setOuting({ status: 'planned' });
-    expect((await renderPage()).queryByTestId('thread-start')).toBeNull();
+    expect((await renderPage()).queryByTestId('btn-live-action')).toBeNull();
   });
 });
 
-describe('OutingThread: during the outing', () => {
-  it('shows what is done, in progress and to come, in this order', async () => {
+describe('Live ticket: during the outing', () => {
+  it('the steps are the parts of the ticket: done, in progress and to come', async () => {
     goLive();
-    const { getByTestId, getAllByRole, queryByTestId } = await renderPage();
-    const headings = getAllByRole('header').map((node) => node.props.children);
-    expect(headings.filter((text) => ['Fait', 'En cours', 'À venir'].includes(text))).toEqual([
-      'Fait',
-      'En cours',
-      'À venir',
-    ]);
-    expect(getByTestId('thread-done-resto')).toHaveTextContent(/Fait à .* · 1h10/);
-    expect(getByTestId('thread-step-bar')).toHaveTextContent(/En cours depuis/);
-    expect(getByTestId('thread-step-cine')).toHaveTextContent(/30 min de retard/);
-    expect(queryByTestId('thread-when')).toBeNull();
+    const { getByTestId, getByLabelText } = await renderPage();
+    expect(getByLabelText('Resto : fait')).toBeTruthy();
+    expect(getByLabelText('Bar : en cours')).toBeSelected();
+    expect(getByLabelText(/^Ciné : à venir à/)).toBeTruthy();
+    expect(getByTestId('live-status')).toHaveTextContent(/En cours depuis/);
+    fireEvent.press(getByTestId('ticket-cine'));
+    expect(getByTestId('live-status')).toHaveTextContent(/30 min de retard/);
+    fireEvent.press(getByTestId('ticket-resto'));
+    expect(getByTestId('live-status')).toHaveTextContent(/Fait à .* · 1h10/);
+    expect(getByTestId('btn-live-action')).toHaveTextContent(/Revenir à maintenant/);
+    fireEvent.press(getByTestId('btn-live-action'));
+    expect(getByTestId('live-status')).toHaveTextContent(/En cours depuis/);
   });
 
-  it('says who is there, and « J’y suis »', async () => {
+  it('says who is there, then « J’y suis » leads to the next step', async () => {
     goLive();
     live.fetchPresences.mockResolvedValue([{ userId: 'bob', status: 'here' }]);
-    const { getByTestId, getByLabelText } = await renderPage();
-    expect(getByTestId('presence-here')).toBeTruthy();
-    expect(getByLabelText('BOB')).toBeTruthy();
-    expect(getByLabelText('ALICE')).toBeTruthy();
-    await act(async () => fireEvent.press(getByTestId('btn-im-here')));
+    const { getByTestId, findByText } = await renderPage();
+    expect(getByTestId('presence-lane').props.accessibilityLabel).toBe(
+      'En route : ALICE. Sur place : BOB',
+    );
+    expect(getByTestId('btn-live-action')).toHaveTextContent(/J’y suis/);
+    live.fetchPresences.mockResolvedValue([
+      { userId: 'bob', status: 'here' },
+      { userId: 'alice', status: 'here' },
+    ]);
+    await act(async () => fireEvent.press(getByTestId('btn-live-action')));
     expect(live.setPresence).toHaveBeenCalledWith('o1', 'here', 'bar');
+    expect(await findByText('On va au ciné')).toBeTruthy();
+    await act(async () => fireEvent.press(getByTestId('btn-live-action')));
+    expect(live.startStep).toHaveBeenCalledWith('cine');
+  });
+
+  it('after the last step: the organizer ends the outing, a guest goes home', async () => {
+    goLive();
+    setSteps([RESTO, BAR]);
+    live.fetchPresences.mockResolvedValue([
+      { userId: 'bob', status: 'here' },
+      { userId: 'alice', status: 'here' },
+    ]);
+    const page = await renderPage();
+    expect(page.getByTestId('thread-next')).toBeTruthy();
+    await act(async () => fireEvent.press(page.getByTestId('btn-live-action')));
+    expect(live.finish).toHaveBeenCalledWith('o1');
+    page.unmount();
+    mockUserId = 'bob';
+    const guest = await renderPage();
+    await act(async () => fireEvent.press(guest.getByTestId('btn-live-action')));
+    expect(live.setPresence).toHaveBeenCalledWith('o1', 'left');
+  });
+
+  describe('where to go next', () => {
+    const goLiveWithPoll = (voters: Record<string, string>) => {
+      goLive();
+      setSteps([BAR, STEP]);
+      choices.fetchStepChoices.mockResolvedValue({
+        ...POLL,
+        choices: Object.entries(voters).map(([userId, optionId]) => ({
+          stepId: 's1',
+          optionId,
+          userId,
+        })),
+      });
+      live.fetchPresences.mockResolvedValue([
+        { userId: 'bob', status: 'here' },
+        { userId: 'alice', status: 'here' },
+      ]);
+    };
+
+    it('is voted from the step in progress', async () => {
+      mockUserId = 'bob';
+      goLiveWithPoll({ alice: 'ramen' });
+      const { getByTestId, getByText, queryByTestId } = await renderPage();
+      expect(getByText('Ensuite, on mange où ?')).toBeTruthy();
+      await act(async () => fireEvent.press(getByTestId('option-pizza')));
+      expect(choices.chooseOption).toHaveBeenCalledWith('pizza', true);
+      expect(queryByTestId('btn-group-pick')).toBeNull();
+    });
+
+    it('is the winner of the votes when the organizer moves on', async () => {
+      goLiveWithPoll({ alice: 'ramen', bob: 'ramen' });
+      const { getByTestId } = await renderPage();
+      expect(getByTestId('btn-live-action')).toHaveTextContent(/On va au resto/);
+      await act(async () => fireEvent.press(getByTestId('btn-live-action')));
+      expect(choices.decideStep).toHaveBeenCalledWith('s1', 'ramen');
+      expect(live.startStep).toHaveBeenCalledWith('s1');
+      expect(useToastStore.getState().queue[0].message).toBe('Ramen l’emporte.');
+    });
+
+    it('stays open when the votes are level, and the organizer can choose or split', async () => {
+      goLiveWithPoll({ alice: 'ramen', bob: 'pizza' });
+      const { getByTestId } = await renderPage();
+      await act(async () => fireEvent.press(getByTestId('btn-live-action')));
+      expect(choices.decideStep).not.toHaveBeenCalled();
+      expect(live.startStep).toHaveBeenCalledWith('s1');
+      fireEvent.press(getByTestId('btn-group-pick'));
+      expect(getByTestId('btn-group-keep')).toHaveTextContent('Coche un lieu');
+      expect(getByTestId('btn-group-keep')).toBeDisabled();
+      fireEvent.press(getByTestId('option-pizza'));
+      await act(async () => fireEvent.press(getByTestId('btn-group-keep')));
+      expect(choices.decideStep).toHaveBeenLastCalledWith('s1', 'pizza');
+      await act(async () => fireEvent.press(getByTestId('btn-step-split')));
+      expect(choices.decideStep).toHaveBeenLastCalledWith('s1', null);
+      expect(choices.chooseOption).not.toHaveBeenCalled();
+    });
   });
 
   it('opens the directions to the step in progress', async () => {
@@ -272,36 +367,68 @@ describe('OutingThread: during the outing', () => {
     expect(openURL).toHaveBeenCalledWith(expect.stringContaining('Le%20Zinc'));
   });
 
-  it('any attendee moves on, or delays what comes next', async () => {
+  it('any attendee skips to a step, or delays it', async () => {
     mockUserId = 'bob';
     goLive();
     const { getByTestId, queryByTestId } = await renderPage();
-    await act(async () => fireEvent.press(getByTestId('thread-step-cine-delay')));
+    fireEvent.press(getByTestId('ticket-cine'));
+    await act(async () => fireEvent.press(getByTestId('btn-step-delay')));
     expect(live.delayStep).toHaveBeenCalledWith('cine', 30);
-    await act(async () => fireEvent.press(getByTestId('thread-step-cine-go')));
+    expect(getByTestId('btn-live-action')).toHaveTextContent(/On y va maintenant/);
+    await act(async () => fireEvent.press(getByTestId('btn-live-action')));
     expect(live.startStep).toHaveBeenCalledWith('cine');
+    fireEvent.press(getByTestId('btn-group-menu'));
     expect(queryByTestId('btn-finish-outing')).toBeNull();
+    await act(async () => fireEvent.press(getByTestId('btn-delay-next')));
+    expect(live.delayStep).toHaveBeenCalledTimes(2);
+  });
+
+  it('closing the map of a step goes back to the ticket', async () => {
+    goLive();
+    const { getByTestId } = await renderPage();
+    fireEvent.press(getByTestId('btn-step-map'));
+    expect(getByTestId('place-picker')).toBeTruthy();
+    fireEvent.press(getByTestId('place-picker-close'));
+    expect(getByTestId('presence-lane')).toBeTruthy();
+  });
+
+  it('the way back leads from a step to the programme, then out of the outing', async () => {
+    goLive();
+    onClose.mockClear();
+    const { getByTestId, queryByTestId } = await renderPage();
+    for (const id of ['ticket-resto', 'ticket-add']) {
+      fireEvent.press(getByTestId(id));
+      expect(queryByTestId('presence-lane')).toBeNull();
+      fireEvent.press(getByTestId('btn-hub-close'));
+      expect(getByTestId('presence-lane')).toBeTruthy();
+    }
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.press(getByTestId('btn-hub-close'));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('a step added on the spot never starts in the past', async () => {
     setOuting({ status: 'ongoing' });
     setSteps([{ ...RESTO, scheduled_for: fromNow(-300) }]);
-    const { getByTestId } = await renderPage();
+    const { getByTestId, queryByTestId } = await renderPage();
+    fireEvent.press(getByTestId('ticket-add'));
     await act(async () => fireEvent.press(getByTestId('next-wish-a1')));
     const { scheduledFor } = placeActivity.mock.calls[0][0];
     expect(Math.abs(new Date(scheduledFor).getTime() - Date.now())).toBeLessThan(MINUTE);
+    expect(queryByTestId('presence-lane')).toBeTruthy();
   });
 
   it('going home, then coming back', async () => {
     mockUserId = 'bob';
     goLive();
-    const { getByTestId, findByText, queryByTestId } = await renderPage();
+    const { getByTestId, findByText } = await renderPage();
     live.fetchPresences.mockResolvedValue([{ userId: 'bob', status: 'left' }]);
+    fireEvent.press(getByTestId('btn-group-menu'));
     await act(async () => fireEvent.press(getByTestId('btn-leave-outing')));
     expect(live.setPresence).toHaveBeenLastCalledWith('o1', 'left');
-    expect(await findByText(/Le groupe continue sans toi/)).toBeTruthy();
-    expect(queryByTestId('btn-im-here')).toBeNull();
-    await act(async () => fireEvent.press(getByTestId('btn-leave-outing')));
+    expect(await findByText('À la maison : BOB')).toBeTruthy();
+    expect(getByTestId('btn-live-action')).toHaveTextContent(/Je reviens/);
+    await act(async () => fireEvent.press(getByTestId('btn-live-action')));
     expect(live.setPresence).toHaveBeenLastCalledWith('o1', 'on_the_way');
   });
 
@@ -310,6 +437,7 @@ describe('OutingThread: during the outing', () => {
     goLive();
     live.fetchPresences.mockResolvedValue([{ userId: 'alice', status: 'left' }]);
     const { getByTestId } = await renderPage();
+    fireEvent.press(getByTestId('btn-group-menu'));
     await act(async () => fireEvent.press(getByTestId('btn-finish-outing')));
     expect(live.finish).toHaveBeenCalledWith('o1');
   });
@@ -320,10 +448,10 @@ describe('OutingThread: during the outing', () => {
     live.fetchPresences.mockResolvedValue([{ userId: 'alice', status: 'left' }]);
     const { getByTestId, queryByTestId } = await renderPage();
     expect(getByTestId('answer-bar')).toBeTruthy();
-    for (const id of ['btn-im-here', 'thread-step-cine-go', 'btn-leave-outing', 'thread-next']) {
+    expect(getByTestId('thread-step-bar')).toHaveTextContent(/En cours depuis/);
+    for (const id of ['btn-live-action', 'btn-group-menu', 'thread-next', 'ticket-add']) {
       expect(queryByTestId(id)).toBeNull();
     }
-    expect(queryByTestId('btn-finish-outing')).toBeNull();
   });
 
   it('any attendee ends an outing forgotten since the day before', async () => {
@@ -331,6 +459,7 @@ describe('OutingThread: during the outing', () => {
     goLive();
     setOuting({ status: 'ongoing', start_date: fromNow(-25 * 60) });
     const { getByTestId } = await renderPage();
+    fireEvent.press(getByTestId('btn-group-menu'));
     expect(getByTestId('btn-finish-outing')).toBeTruthy();
   });
 
@@ -353,21 +482,24 @@ describe('OutingThread: during the outing', () => {
     goLive();
     live.startStep.mockRejectedValue(new Error('offline'));
     const { getByTestId } = await renderPage();
-    await act(async () => fireEvent.press(getByTestId('thread-step-cine-go')));
+    fireEvent.press(getByTestId('ticket-cine'));
+    await act(async () => fireEvent.press(getByTestId('btn-live-action')));
     expect(useToastStore.getState().queue[0]).toMatchObject({
       message: 'Impossible de passer à cette étape.',
     });
   });
 });
 
-describe('OutingThread: once it is over', () => {
-  it('keeps what the group did, and can go on', async () => {
+describe('Souvenir ticket', () => {
+  it('keeps what the group did, stamped, and can go on', async () => {
     setOuting({ status: 'done' });
     setSteps([CINE, { ...BAR, finished_at: fromNow(0) }, RESTO]);
-    const { getByTestId, getByText, queryByTestId } = await renderPage();
+    const { getByTestId, getByText, getByLabelText, queryByTestId } = await renderPage();
     expect(getByText(/^2 étapes, de/)).toBeTruthy();
-    expect(getByTestId('thread-done-bar')).toBeTruthy();
-    for (const id of ['thread-step-cine', 'thread-next', 'thread-start', 'btn-finish-outing']) {
+    expect(getByTestId('souvenir-step-bar')).toBeTruthy();
+    expect(getByLabelText('Avec ALICE et BOB')).toBeTruthy();
+    expect(getByTestId('souvenir-stamp')).toHaveTextContent('On y était');
+    for (const id of ['souvenir-step-cine', 'ticket-add', 'btn-live-action']) {
       expect(queryByTestId(id)).toBeNull();
     }
     await act(async () => fireEvent.press(getByTestId('btn-resume-outing')));
@@ -377,7 +509,7 @@ describe('OutingThread: once it is over', () => {
   it('cannot go on days later', async () => {
     setOuting({ status: 'done', start_date: fromNow(-25 * 60) });
     const page = await renderPage();
-    expect(page.getByTestId('thread-end')).toBeTruthy();
+    expect(page.getByTestId('souvenir-ticket')).toBeTruthy();
     expect(page.queryByTestId('btn-resume-outing')).toBeNull();
     page.unmount();
     setOuting({ status: 'done', start_date: fromNow(-25 * 60), outing_type: 'holidays' });
@@ -389,7 +521,7 @@ describe('OutingThread: once it is over', () => {
     setOuting({ status: 'done', description: 'Pense au pull' });
     setSteps([{ ...RESTO, notes: 'Table au nom de Bob' }]);
     const { getByTestId, getByText, queryByTestId } = await renderPage();
-    fireEvent.press(getByTestId('hub-row-what'));
+    fireEvent.press(getByTestId('btn-souvenir-details'));
     expect(getByText('Pense au pull')).toBeTruthy();
     expect(getByText('Table au nom de Bob')).toBeTruthy();
     expect(queryByTestId('btn-what-planning')).toBeNull();
@@ -401,7 +533,7 @@ describe('OutingThread: once it is over', () => {
     setSteps([{ ...CINE, scheduled_for: fromNow(7 * 24 * 60) }]);
     const { getByTestId, queryByTestId } = await renderPage();
     expect(queryByTestId('btn-resume-outing')).toBeNull();
-    fireEvent.press(getByTestId('hub-row-what'));
+    fireEvent.press(getByTestId('btn-souvenir-details'));
     expect(getByTestId('what-status-planned')).toBeTruthy();
   });
 });
@@ -434,7 +566,7 @@ describe('OutingThread: cancelled', () => {
   });
 });
 
-describe('OutingThread: several days', () => {
+describe('Ticket of the steps: several days', () => {
   it('says the day of a step that is not on the same day as the one before', async () => {
     const at = (day: number, hour: number) => new Date(2099, 10, day, hour).toISOString();
     setOuting({ status: 'planned', start_date: at(14, 20) });
@@ -444,8 +576,8 @@ describe('OutingThread: several days', () => {
       { ...CINE, id: 'expo', scheduled_for: at(15, 14) },
     ]);
     const { getByTestId } = await renderPage();
-    expect(getByTestId('thread-step-brunch')).toHaveTextContent(/15 nov\. · 11:00/);
-    expect(getByTestId('thread-step-resto')).not.toHaveTextContent(/14 nov/);
-    expect(getByTestId('thread-step-expo')).not.toHaveTextContent(/15 nov/);
+    expect(getByTestId('step-row-brunch')).toHaveTextContent(/15 nov\. · 11:00/);
+    expect(getByTestId('step-row-resto')).not.toHaveTextContent(/14 nov/);
+    expect(getByTestId('step-row-expo')).not.toHaveTextContent(/15 nov/);
   });
 });

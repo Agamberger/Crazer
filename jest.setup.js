@@ -6,6 +6,7 @@ const mockRouter = {
   back: jest.fn(),
   navigate: jest.fn(),
   canGoBack: jest.fn(() => true),
+  dismissTo: jest.fn(),
 };
 
 jest.mock('expo-router', () => {

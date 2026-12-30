@@ -1,7 +1,5 @@
-import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { AppText, IconName } from '@/shared/components';
-import { makeStyles, useTheme } from '@/shared/theme';
+import { IconName } from '@/shared/components';
 import { ActivityResult } from '../../types/activities';
 import { GroupTab } from '../../types/groupTicket';
 import { DayRecap, OutingMember } from '../../types/scheduling';
@@ -16,24 +14,7 @@ import {
 import { formatOutingDate } from '../../utils/hubSummaryUtils';
 import { formatShortDay } from '../../utils/proposalCalendarUtils';
 import { TicketPartData } from '../ticket/TicketPart';
-
-const PartContent: React.FC<{ icon: IconName; text: string; isFilled: boolean }> = ({
-  icon,
-  text,
-  isFilled,
-}) => {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  const color = isFilled ? colors.onPrimary : colors.textPrimary;
-  return (
-    <>
-      <Ionicons name={icon} size={18} color={color} />
-      <AppText weight="bold" numberOfLines={1} style={[styles.text, { color }]}>
-        {text}
-      </AppText>
-    </>
-  );
-};
+import { TicketPartContent } from '../ticket/TicketPartContent';
 
 export interface GroupTicketPartsInput {
   tab: GroupTab;
@@ -79,7 +60,7 @@ export const groupTicketParts = ({
     isFilled,
     isCurrent: tab === id,
     emptyShape: 'circle',
-    content: <PartContent icon={icon} text={text} isFilled={isFilled} />,
+    content: <TicketPartContent icon={icon} text={text} isFilled={isFilled} />,
     onPress: () => onOpen(id),
   });
 
@@ -104,11 +85,3 @@ export const groupTicketParts = ({
     }),
   ];
 };
-
-const useStyles = makeStyles(() => ({
-  text: {
-    fontSize: 15,
-    lineHeight: 20,
-    marginLeft: 5,
-  },
-}));

@@ -4,7 +4,7 @@ import { AppText, Button, formatTimeLabel } from '@/shared/components';
 import { ILLUSTRATION_COLORS, spacing } from '@/shared/theme';
 import { UseGroupDecisionResult } from '../../hooks/useGroupDecision';
 import { DayKey, DayRecap, OutingMember } from '../../types/scheduling';
-import { involvedMembers, leadingIds } from '../../utils/groupTicketUtils';
+import { involvedMembers, keepDayLabel, leadingIds } from '../../utils/groupTicketUtils';
 import { formatOutingDate } from '../../utils/hubSummaryUtils';
 import { MOMENT_ILLUSTRATIONS } from '../../utils/illustrationUtils';
 import { momentsOfRange } from '../../utils/momentUtils';
@@ -93,12 +93,21 @@ export const GroupDays: React.FC<GroupDaysProps> = ({
         </AppText>
       ) : rows.length > 0 ? (
         <>
-          {isPicking ? <AppText color="secondary">Touche le jour à garder.</AppText> : null}
+          {isPicking ? (
+            <AppText color="secondary">Coche le jour à garder pour tous.</AppText>
+          ) : null}
           <VoteList rows={rows} disabled={disabled} />
-          {canPick ? (
+          {canPick || isPicking ? (
             <PickSwitch
               isPicking={isPicking}
               title="Garder un autre jour"
+              keepTitle={keepDayLabel(
+                decision.day,
+                recaps.map(({ day }) => day),
+              )}
+              canKeep={decision.day !== null}
+              isSaving={decision.isSaving}
+              onKeep={decision.decideDay}
               onStart={decision.startPicking}
               onStop={decision.resetDay}
             />

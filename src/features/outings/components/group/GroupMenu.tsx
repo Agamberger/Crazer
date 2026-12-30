@@ -14,6 +14,8 @@ export interface GroupMenuProps {
   onOpenDetails: () => void;
   onDeleted: () => void;
   onClose: () => void;
+  /** Actions of the moment, before the others. */
+  children?: React.ReactNode;
 }
 
 /** What is not needed at each visit: renaming, details, deletion. */
@@ -24,9 +26,11 @@ export const GroupMenu: React.FC<GroupMenuProps> = ({
   onOpenDetails,
   onDeleted,
   onClose,
+  children,
 }) => (
   <AppModal visible onClose={onClose} variant="sheet" title="La sortie" testID="group-menu">
     <View style={styles.content}>
+      {children}
       {isOrganizer ? <OutingHubTitle title={outing.title} editable onRename={onRename} /> : null}
       <Button
         title="Envies et programme en détail"

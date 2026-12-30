@@ -75,27 +75,27 @@ Until the outing has a programme, whoever comes (the organizer included) sees on
 - **« Quand »** (`GroupDays`) and **« Envies »** (`GroupWishes`): one full-width line per choice (`VoteRow`, compact enough for a phone), which fills from left to right with the share of the group that wants it, next to their faces. A tap adds or removes one's own. « En tête » needs at least two people, and not everything level (`leadingIds`). Whoever declined is not counted any more. The wishes stay in the order they were proposed, so that they do not move while the group votes.
 - **Fill** of a part: the share of the group that answered. Its colour is quieter until it is complete.
 - **Stub** (`groupAction`): the one thing to do next. A member says when they can, then what they like, then reads who decides. The organizer is offered the winner (« On dit samedi ? », then « On garde Resto et Bar ? »), without waiting for anybody.
-- **The organizer's choice** (`useGroupDecision`): the day with the most people and a common slot, the first one when level (`proposedDay`); the most wanted wishes (`proposedWishIds`), none when more than three are level. « Garder un autre jour » / « Garder autre chose » turns the same lines into the choice, the wishes being numbered in the order they will be done; « Revenir aux votes » proposes the winner again.
+- **The organizer's choice** (`useGroupDecision`): the day with the most people and a common slot, the first one when level (`proposedDay`); the most wanted wishes (`proposedWishIds`), none when more than three are level. « Garder un autre jour » / « Garder autre chose » turns the same lines into the choice, the wishes being numbered in the order they will be done, and is confirmed right under them (`PickSwitch`: « Garder samedi ») while the stub waits; « Revenir aux votes » proposes the winner again.
 - **« … »** (`GroupMenu`): renaming and deletion (organizer), details (« Quoi ? »).
 - A programme, or the day of the outing (`canStartOuting`), replaces the ticket with the thread.
 
 #### The thread
 
-Everything follows in one thread (`components/thread/`, hook `useOutingThread`, pure logic in `utils/threadUtils.ts`). Cards take the full width; nothing blocks anything: each card can be answered, decided or left open.
+An outing with a programme is read on one page (`components/thread/`) by those who have not answered, and by everybody once it is cancelled; the others act on the ticket (see « On the day »). Both share the hook `useOutingThread` and the pure logic of `utils/threadUtils.ts`.
 
-1. **Who**: `ParticipantAvatars`, « Inviter » (opens « Qui ? »).
+1. **Who**: `ParticipantAvatars`, « Qui vient ? ».
 2. **Map** (`OutingMap`): places of the steps, options and wishes. A still preview (the page scrolls over it) and « Voir la carte » in full page. Hidden while no place has a known position: a free text has none, and a Google place only stores its ID.
-3. **When** (`WhenCard`): the days with who can come and « Je peux », which takes the organizer's slot of that day; « Décider » (organizer, `DecideDaySheet`, says how many have not answered). « Horaires » opens « Quand ? ».
-4. **What** (`WishesCard`), on the day, until something is in the programme: « Ça me tente » (the « Partant » vote), « + Une envie », « Décider » (organizer, `ChooseWishesSheet`: one or several wishes, in order).
-5. **Each step** (`StepCard`), in chronological order (hours are shown once the outing has a date):
-   - `poll`: no place yet, or a question reopened. « On mange où ? » (`stepQuestion`) with **several options in the same step**, one choice per person, « + Une idée »;
-   - `fixed`: its place is known or decided. « Proposer autre chose » turns it into a question whose first option is its current place;
+3. **When** (`WhenCard`): the date, or the days with who can come.
+4. **Each step** (`StepCard`; `LiveStep` and `StepOptions` on the ticket), in chronological order (hours are shown once the outing has a date):
+   - `poll`: no place yet, or a question reopened. « On mange où ? » (`stepQuestion`) with **several options in the same step**, one choice per person, « Une idée »;
+   - `fixed`: its place is known or decided. « Autre idée » turns it into a question whose first option is its current place;
    - `unavailable`: a question whose options are not loaded, with « Réessayer » after a failure (never shown as an empty question: an idea added there would reopen the choice);
-   - `split`: **one group per chosen option**; whoever did not choose follows the largest group, anybody can « Rejoindre » another.
-     The organizer ends a poll in `DecideStepSheet`: « Tous à : … » or « On se sépare en n groupes » (at least two chosen options), and can « Rouvrir le choix ».
-6. **« Et après ? »** (`NextCard`): the wishes left and general ideas, added after the last step.
+   - `split`: **one group per chosen option**; whoever did not choose follows the largest group, anybody can join another.
+     The organizer ends a poll with « Choisir pour tous » (`usePlacePick`: the winner is already ticked, another place can be, and the button under the list confirms: « Garder Ramen Ya ») or « Se séparer » (at least two chosen options), and can « Rouvrir le choix ».
 
-- **Invitee**: answers on their ticket (see « The ticket of a guest »). Once the outing has a programme or has begun, they read the whole page without acting on it and answer in one tap (`AnswerBar`); the cards then become active in place. After « Je ne peux pas », « Finalement, je viens » stays available.
+- **Invitee**: answers on their ticket (see « The ticket of a guest »). Once the outing has a programme or has begun, they read the page and answer in one tap (`AnswerBar`), which leads to the ticket. After « Je ne peux pas », « Finalement, je viens » stays available.
+- **Map to pick a place** (`PlacePicker`, `usePlacePicker`): « Sur la carte » on a step, « Choisir sur la carte » in `IdeaSheet`. It opens on the places of the outing (else around the user, whose position is only asked for then) and on the kind of place looked for (`categoryOfTheme`). A place already proposed gets a vote instead of a second option. Its places are its own (`useAreaPlaces`): the map tab does not change.
+- **Way back**: from an opened step, the arrow (and the Android button) leads to the programme, then out of the outing. The planning and the map tab lead back to the panel they were opened from (`useReturnSection`), and the map tab closes itself (`dismissTo`) rather than opening the outing a second time.
 - **Ideas** (`IdeaSheet`, `usePlaceIdeas`): general ideas, free text, or a place found by name (Crazer's places around the user, and the map's search provider, which only gets the centre of the map rounded to about 1 km, never the user's position). While the map shows a whole country, Crazer's places are searched everywhere.
 - **Data** (`outing_step_choices` migration): `outing_step_options` and `outing_step_votes` are read by the members and written only through RPCs: `propose_step_option`, `choose_step_option` (attendees), `decide_outing_step`, `reopen_outing_step` (organizer). `planned_outings.choice_status` is `NULL`, `open`, `decided` or `split`; `place_id` is the place of the decided option, `NULL` while open or split. `outing_map_places` returns the places with their coordinates.
 - Live: `stepChoicesService.subscribeToSteps` (outing, steps, options, choices), besides the scheduling and activities subscriptions.
@@ -103,20 +103,25 @@ Everything follows in one thread (`components/thread/`, hook `useOutingThread`, 
 
 #### On the day (`useOutingLive`, `utils/liveUtils.ts`, `outing_live` migration)
 
-The same thread lives the outing; nothing starts or ends by itself.
+The ticket lives the outing (`LiveTicket`, `useLiveTicket`, `isAtLiveStage`); nothing starts or ends by itself. The same ticket shows the programme before the day (`liveStage`): its stub leads to the days while there is no date, then to the first place left to vote, then gives the meeting time. Those who have not answered follow it, read only, on the thread.
 
-- **« C'est parti ! »** (`StartCard`): offered to any attendee on the day of the outing (and until 12 h after its time, for a late start). `outings.status` becomes `ongoing` and the first step begins.
-- **« Fait » / « En cours » / « À venir »** (`ThreadSteps`): from `planned_outings.started_at` / `finished_at` (`stepPhase`). A started step takes the real time as its `scheduled_for`, so the planning, the agenda and the home agree. The hours say how long is left, or how late the group is (`useNow`, every 30 s). The page is also reloaded at that pace and when the app comes back, for a phone that missed live updates in a pocket (`refreshOuting`, silent: a form being edited keeps its state and its error).
+- **Parts** (`liveTicketParts`, `TicketStrip`): one per step, full once done, filling up with the people there, empty when to come; they scroll when there are too many, and « + » (`NextCard`) adds one. Any step can be opened (`LiveStep`).
+- **Stub** (`liveAction`): « C'est parti ! », « J'y suis », « On va au resto »…, then « Finir la sortie » (« Je rentre » for a guest). On another step: « On y va maintenant », or « Revenir à maintenant ». The rest is behind « … » (`LiveMenuActions`).
+- **Where to go** (`StepOptions`): « Ensuite, on mange où ? » is voted from the step in progress. When the organizer moves on, the winner is decided (`winningOption`); level, the question stays open. The organizer can also choose for everybody or split the group.
+- **Who is there** (`PresenceLane`): the faces move from « En route » to « Sur place ».
+
+- **« C'est parti ! »**: offered to any attendee on the day of the outing (and until 12 h after its time, for a late start). `outings.status` becomes `ongoing` and the first step begins.
+- **Done, in progress, to come**: from `planned_outings.started_at` / `finished_at` (`stepPhase`). A started step takes the real time as its `scheduled_for`, so the planning, the agenda and the home agree. The hours say how long is left, or how late the group is (`useNow`, every 30 s). The page is also reloaded at that pace and when the app comes back, for a phone that missed live updates in a pocket (`refreshOuting`, silent: a form being edited keeps its state and its error).
 - **In progress**: who is there, on the way or gone home (`outing_presences`), « J'y suis » (names the step on screen: refused, then refreshed, when the group has already left it), « Itinéraire » (opens the maps app; the place of the user's own group after a split).
-- **To come**: « On y va » on any step (it finishes the one in progress, everybody is on the way again), « +30 min » (from now when the step is already late; pushes the next steps only as much as needed), another idea, or removing it. « Et après ? » adds a step on the spot, never in the past.
+- **To come**: « On y va maintenant » on any step (it finishes the one in progress, everybody is on the way again), « +30 min » (from now when the step is already late; pushes the next steps only as much as needed), another idea, or removing it. « Et après ? » adds a step on the spot, never in the past.
 - **« Je rentre » / « Je reviens »** for oneself; **« Finir la sortie »** for everybody: the organizer, or any attendee once the organizer went home or forgot the outing (`isForgottenOuting`: 24 h after its start, 14 days for holidays; the home stops putting it forward too). « En fait, on continue » (from the day of the outing, for the same period: `isLongPast`) goes back to the step it ended with (`planned_outings.ended_outing`), however it was ended: here or from its status.
-- **Over** (`EndCard`): only what the group did is kept on the page; the steps not started stay in the database. « Détails de la sortie » still opens the « Quoi ? » panel: description and status (editable by the organizer), steps to read. Set back to « Planifiée » or « Brouillon », the outing has nothing in progress any more, and gets back its planned date and the planned time of its step (kept aside in `outing_planned_times`, read by the database only). Set « En cours » by hand without a date, it begins now.
+- **Over** (`SouvenirTicket`, `keptSteps`): the ticket unfolds, stamped « On y était », with what the group did; the steps not started stay in the database. « Revoir les détails » opens the « Quoi ? » panel: description and status (editable by the organizer), steps to read. Set back to « Planifiée » or « Brouillon », the outing has nothing in progress any more, and gets back its planned date and the planned time of its step (kept aside in `outing_planned_times`, read by the database only). Set « En cours » by hand without a date, it begins now.
 - **Cancelled** (`CancelledCard`): « Sortie annulée » with the date it had; the steps are only to read, as in the « Quoi ? » panel.
 - A step marked « Passée » is left out of the thread and never started (`isKeptStep`). It takes no room in the planning nor in the programme, its place leaves the map, and its wish can be placed again.
 - A step on another day than the one before says its day (« dim. 15 nov. · 11:00 », `stepDayLabel`).
 - **« Planifier la journée » during the outing**: what has started stays where it is, only the steps to come are moved, after the one in progress and never in the past (after midnight included, when the suggestion does not wait for the evening); a step added from « Quoi ? » or the map follows the same rule (`notInThePast`).
 - Any attendee moves the outing forward; writes go through the RPCs `start_outing`, `start_outing_step`, `delay_outing_step`, `set_outing_presence`, `finish_outing`, `resume_outing` (`outingLiveService`, `useOutingLiveStore`). Presences are declared by hand: no position is read or shared.
-- Known limits: nobody is notified outside the page; an « On y va » tapped by mistake cannot be undone; there is no « on sort maintenant » creation yet.
+- Known limits: nobody is notified outside the page; a move tapped by mistake cannot be undone; there is no « on sort maintenant » creation yet.
 
 ### Hub shell (`useOutingHub`)
 
@@ -217,7 +222,9 @@ src/features/outings/
 │   │   ├── WhatPanel.tsx
 │   │   └── what/                  # WhatQuestionsSection, WhatActivitiesSection, WhatDetailsSection, WhatStepsSection,
 │   │                              # ProgrammeDragContext / ProgrammeDragParts (pool → programme drag-and-drop)
-│   ├── thread/                    # Outing page: OutingThread, its cards (When, Wishes, Step, Next),
+│   ├── live/                      # Ticket of the steps: LiveTicket, LivePlan, LiveNow, LiveStep, StepOptions, PresenceLane
+│   ├── souvenir/                  # Ticket once it is over: SouvenirTicket, SouvenirBody
+│   ├── thread/                    # Page to read: OutingThread, its cards (When, Step), NextCard,
 │   │                              # its sheets (ThreadSheets), OutingMap, AnswerBar;
 │   │                              # on the day: ThreadSteps, DoneStepCard, LiveCards, PresenceLines
 │   ├── creation/                  # CreationHeader, CreationTicket, WhoWhenStep (FriendPicker, WhenPicker and its

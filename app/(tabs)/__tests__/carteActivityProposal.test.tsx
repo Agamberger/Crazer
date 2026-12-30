@@ -126,7 +126,7 @@ describe('CarteScreen — « Chercher sur la carte » (proposer une activité)',
       ),
     );
     await waitFor(() =>
-      expect(useRouter().navigate).toHaveBeenCalledWith({
+      expect(useRouter().dismissTo).toHaveBeenCalledWith({
         pathname: '/outing/[id]',
         params: { id: 'o1' },
       }),

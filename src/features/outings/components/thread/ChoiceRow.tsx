@@ -1,7 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import { StoredPlaceRef } from '@/features/carte/components/PlaceNameLabel';
-import { AppText, Button } from '@/shared/components';
+import { AppText } from '@/shared/components';
 import { makeStyles, spacing } from '@/shared/theme';
 import { OutingMember } from '../../types/scheduling';
 import { MemberFaces } from './MemberFaces';
@@ -15,15 +15,10 @@ export interface ChoiceRowProps {
   placeTitle?: string;
   members: OutingMember[];
   emptyLabel?: string;
-  /** Label of the button; without it (or `onToggle`) the row is only read. */
-  buttonLabel?: string;
-  selected?: boolean;
-  disabled?: boolean;
-  onToggle?: () => void;
   testID: string;
 }
 
-/** One possible answer of a card: what it is, who wants it, and the user's own choice. */
+/** One possible answer of a card: what it is and who wants it. */
 export const ChoiceRow: React.FC<ChoiceRowProps> = ({
   title,
   detail,
@@ -31,10 +26,6 @@ export const ChoiceRow: React.FC<ChoiceRowProps> = ({
   placeTitle,
   members,
   emptyLabel,
-  buttonLabel,
-  selected = false,
-  disabled = false,
-  onToggle,
   testID,
 }) => {
   const styles = useStyles();
@@ -50,18 +41,6 @@ export const ChoiceRow: React.FC<ChoiceRowProps> = ({
         {place ? <PlaceLine title={placeTitle ?? title} place={place} /> : null}
         <MemberFaces members={members} emptyLabel={emptyLabel} />
       </View>
-      {buttonLabel && onToggle ? (
-        <Button
-          title={selected ? `✓ ${buttonLabel}` : buttonLabel}
-          variant={selected ? 'primary' : 'outline'}
-          size="sm"
-          disabled={disabled}
-          onPress={onToggle}
-          accessibilityLabel={`${buttonLabel} : ${title}`}
-          accessibilityState={{ selected, disabled }}
-          testID={`${testID}-toggle`}
-        />
-      ) : null}
     </View>
   );
 };

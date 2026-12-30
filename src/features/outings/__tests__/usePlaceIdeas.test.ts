@@ -87,4 +87,18 @@ describe('usePlaceIdeas', () => {
     );
     store.setUserLocation(null);
   });
+
+  it('searches around the map on screen when there is one', async () => {
+    jest.mocked(searchPlaces).mockResolvedValue([]);
+    useMapStore.getState().setUserLocation({ latitude: 48.8566, longitude: 2.3522 });
+    renderHook(() => usePlaceIdeas('ramen', { latitude: 45.76, longitude: 4.84, zoomLevel: 14 }));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(400);
+    });
+    expect(mockSearch.mock.calls[0][1]).toEqual({ latitude: 45.76, longitude: 4.84 });
+    expect(searchPlaces).toHaveBeenLastCalledWith(
+      expect.objectContaining({ lat: 45.76, lng: 4.84 }),
+    );
+    useMapStore.getState().setUserLocation(null);
+  });
 });

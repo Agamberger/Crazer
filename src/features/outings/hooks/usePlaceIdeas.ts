@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getPlaceSearchProvider } from '@/features/carte/services/placeSearch';
 import { searchPlaces } from '@/features/carte/services/placeService';
 import { useMapStore } from '@/features/carte/store/useMapStore';
-import { PlaceItem, placeToPlaceItem } from '@/features/carte/types/carte';
+import { MapRegion, PlaceItem, placeToPlaceItem } from '@/features/carte/types/carte';
 import { mergeSearchHits } from '@/features/carte/utils/mergeSearchHits';
 import { roundSearchBias } from '@/features/carte/utils/searchBias';
 
@@ -22,11 +22,22 @@ export interface UsePlaceIdeasResult {
  * Places matching a text typed in an outing: Crazer's places and those of the map search
  * provider, around the user or where the map was last centred. A source that fails is left out: the
  * text itself can always be proposed.
+ *
+ * @param query - text typed
+ * @param visibleRegion - region of the map on screen, if any: the search is then around it
  */
-export const usePlaceIdeas = (query: string): UsePlaceIdeasResult => {
+export const usePlaceIdeas = (
+  query: string,
+  visibleRegion: MapRegion | null = null,
+): UsePlaceIdeasResult => {
   const [places, setPlaces] = useState<PlaceItem[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const text = query.trim();
+  const visibleRef = useRef(visibleRegion);
+
+  useEffect(() => {
+    visibleRef.current = visibleRegion;
+  }, [visibleRegion]);
 
   useEffect(() => {
     setPlaces([]);
@@ -37,7 +48,9 @@ export const usePlaceIdeas = (query: string): UsePlaceIdeasResult => {
     setIsSearching(true);
     const controller = new AbortController();
     const timer = setTimeout(async () => {
-      const { userLocation, centerRegion } = useMapStore.getState();
+      const store = useMapStore.getState();
+      const centerRegion = visibleRef.current ?? store.centerRegion;
+      const userLocation = visibleRef.current ? null : store.userLocation;
       // The search service only gets the centre of the map, never the position of the user.
       const bias = roundSearchBias(centerRegion);
       const around = roundSearchBias(userLocation ?? centerRegion);

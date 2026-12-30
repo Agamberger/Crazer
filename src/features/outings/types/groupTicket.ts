@@ -13,5 +13,5 @@ export type GroupAction =
   | { kind: 'addWish' }
   | { kind: 'pickWishes' }
   | { kind: 'decideWishes'; titles: ReadonlyArray<string> }
-  | { kind: 'waitForPick' }
+  | { kind: 'waitForPick'; tab: 'when' | 'wishes' }
   | { kind: 'wait' };

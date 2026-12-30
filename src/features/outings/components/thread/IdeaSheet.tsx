@@ -1,65 +1,42 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { useAuth } from '@/features/auth';
-import { ensurePlaceExists } from '@/features/carte/services/placeService';
-import { PlaceItem } from '@/features/carte/types/carte';
+import { PlaceCategoryFilter } from '@/features/carte/types/carte';
 import { AppModal, Button, Chip, InlineAlert, ListItem, SearchBar } from '@/shared/components';
 import { makeStyles, spacing } from '@/shared/theme';
+import { SubmitIdea, useIdeaSubmission } from '../../hooks/useIdeaSubmission';
 import { usePlaceIdeas } from '../../hooks/usePlaceIdeas';
+import { OutingPlace } from '../../types/thread';
 import { MAX_WISH_LENGTH, WISH_SUGGESTIONS } from '../../utils/wishUtils';
+import { PlacePicker } from './PlacePicker';
 
 export interface IdeaSheetProps {
   title: string;
   /** Offers the general ideas (« Resto », « Ciné »…) while nothing is typed. */
   showSuggestions?: boolean;
+  /** Places of the outing: the map opens on them. */
+  around: ReadonlyArray<OutingPlace>;
+  /** Kind of place the map shows first. */
+  category?: PlaceCategoryFilter;
   onClose: () => void;
   /** Saves the idea; resolves `true` once done (the sheet then closes). */
-  onSubmit: (title: string, placeId: string | null) => Promise<boolean>;
+  onSubmit: SubmitIdea;
 }
 
 /** Proposes something to the group: a general idea, a place found by name, or free text. */
 export const IdeaSheet: React.FC<IdeaSheetProps> = ({
   title,
   showSuggestions = false,
+  around,
+  category,
   onClose,
   onSubmit,
 }) => {
   const styles = useStyles();
-  const { user } = useAuth();
   const [query, setQuery] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
-  const [hasFailed, setHasFailed] = useState(false);
+  const [isMapOpen, setIsMapOpen] = useState(false);
+  const { isSaving, hasFailed, submit } = useIdeaSubmission(onSubmit, onClose);
   const { places, isSearching } = usePlaceIdeas(query);
   const typed = query.trim();
-  const isMounted = useRef(true);
-
-  useEffect(() => {
-    isMounted.current = true;
-    return () => {
-      isMounted.current = false;
-    };
-  }, []);
-
-  const submit = async (idea: string, place: PlaceItem | null) => {
-    if (isSaving) return;
-    setIsSaving(true);
-    setHasFailed(false);
-    let saved = false;
-    try {
-      const placeId = place ? await ensurePlaceExists(place, user?.id) : null;
-      saved = await onSubmit(idea.slice(0, MAX_WISH_LENGTH), placeId);
-    } catch {
-      saved = false;
-    }
-    // Dismissed during the save: another sheet may be open by now.
-    if (!isMounted.current) return;
-    if (saved) {
-      onClose();
-      return;
-    }
-    setIsSaving(false);
-    setHasFailed(true);
-  };
 
   return (
     <AppModal visible onClose={onClose} variant="sheet" title={title} testID="idea-sheet">
@@ -77,6 +54,14 @@ export const IdeaSheet: React.FC<IdeaSheetProps> = ({
           placeholder="Un lieu ou une idée"
           accessibilityLabel="Un lieu ou une idée"
           testID="input-idea"
+        />
+        <Button
+          title="Choisir sur la carte"
+          leftIcon="map-outline"
+          variant="outline"
+          disabled={isSaving}
+          onPress={() => setIsMapOpen(true)}
+          testID="btn-idea-map"
         />
         {hasFailed ? (
           <InlineAlert message="Impossible d’enregistrer cette idée. Réessaie." />
@@ -116,6 +101,16 @@ export const IdeaSheet: React.FC<IdeaSheetProps> = ({
           />
         ))}
       </ScrollView>
+      {isMapOpen ? (
+        <PlacePicker
+          title={title}
+          around={around}
+          category={category}
+          onClose={() => setIsMapOpen(false)}
+          onSubmit={onSubmit}
+          onDone={onClose}
+        />
+      ) : null}
     </AppModal>
   );
 };

@@ -17,6 +17,8 @@ import { WhatStepsSection } from './what/WhatStepsSection';
 export interface WhatPanelProps {
   visible: boolean;
   onClose: () => void;
+  /** Closes the panel to open another screen, which leads back to it. */
+  onLeave: () => void;
   outing: OutingRow;
   userId: string | null;
   isOrganizer: boolean;
@@ -30,6 +32,7 @@ export interface WhatPanelProps {
 export const WhatPanel: React.FC<WhatPanelProps> = ({
   visible,
   onClose,
+  onLeave,
   outing,
   userId,
   isOrganizer,
@@ -40,7 +43,7 @@ export const WhatPanel: React.FC<WhatPanelProps> = ({
 
   /** A screen pushed under a modal stays hidden: close the panel first. */
   const leave = (navigate: () => void) => {
-    onClose();
+    onLeave();
     navigate();
   };
 

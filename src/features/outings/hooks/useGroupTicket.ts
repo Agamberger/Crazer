@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { OutingRow } from '@/shared/types';
 import { TicketStub } from '../components/ticket/TicketFrame';
 import { GroupAction, GroupTab } from '../types/groupTicket';
-import { groupAction, groupActionLabel } from '../utils/groupTicketUtils';
+import { groupAction, groupActionLabel, titlesOf } from '../utils/groupTicketUtils';
 import { useGroupDecision, UseGroupDecisionResult } from './useGroupDecision';
 import { UseOutingHubResult } from './useOutingHub';
 import { useOutingThread, UseOutingThreadResult } from './useOutingThread';
@@ -46,9 +46,7 @@ export const useGroupTicket = ({
     addSteps: thread.addSteps,
     onDayDecided: () => setTab('wishes'),
   });
-  const keptTitles = decision.wishIds.flatMap((id) =>
-    wishes.filter(({ activity }) => activity.id === id).map(({ activity }) => activity.title),
-  );
+  const keptTitles = titlesOf(wishes, decision.wishIds);
 
   const openTab = (next: GroupTab) => {
     decision.stopPicking();
