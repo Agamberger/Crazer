@@ -3,11 +3,9 @@ import { View } from 'react-native';
 import { useReducedMotion } from '@/shared/hooks';
 import { CreationPart } from '../types/creation';
 import { ChoiceChange, FlightPoint, TicketChoices, TicketFlight } from '../types/flight';
-import { diffChoices } from '../utils/flightUtils';
+import { diffChoices, staggerDelay } from '../utils/flightUtils';
 
 export const FLIGHT_DURATION_MS = 560;
-const STAGGER_MS = 100;
-const MAX_STAGGERED = 6;
 
 type ViewInstance = React.ComponentRef<typeof View>;
 type RegisterView = (view: ViewInstance | null) => void;
@@ -106,7 +104,7 @@ export const useTicketFlights = (choices: TicketChoices): TicketFlights => {
       return [{ flight, origin, target }];
     });
     launched.forEach(({ flight, origin, target }, index) => {
-      flight.delayMs = Math.min(index, MAX_STAGGERED) * STAGGER_MS;
+      flight.delayMs = staggerDelay(index);
       finishLater(flight);
       if (!flight.isAdded) land(flight.part, false);
       void measurePath(flight, layer, origin, target);

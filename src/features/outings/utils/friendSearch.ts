@@ -31,21 +31,27 @@ const rankMatch = (text: string, query: string): number | null => {
   return name.includes(query) ? 2 : null;
 };
 
-/** Friends whose name matches the search, best match first; all of them without a search. */
+/** Items whose name matches the search, best match first; all of them without a search. */
+export const searchByName = <T>(
+  items: ReadonlyArray<T>,
+  query: string,
+  nameOf: (item: T) => string,
+): T[] => {
+  const searched = normalizeText(query);
+  if (!searched) return [...items];
+  return items
+    .flatMap((item) => {
+      const rank = rankMatch(nameOf(item), searched);
+      return rank === null ? [] : [{ item, rank }];
+    })
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ item }) => item);
+};
+
 export const searchFriends = (
   friends: ReadonlyArray<UserSearchResult>,
   query: string,
-): UserSearchResult[] => {
-  const searched = normalizeText(query);
-  if (!searched) return [...friends];
-  return friends
-    .flatMap((friend) => {
-      const rank = rankMatch(getUserDisplayName(friend), searched);
-      return rank === null ? [] : [{ friend, rank }];
-    })
-    .sort((a, b) => a.rank - b.rank)
-    .map(({ friend }) => friend);
-};
+): UserSearchResult[] => searchByName(friends, query, getUserDisplayName);
 
 /** First name, or the full name when only the rest of it explains why the friend is found. */
 export const shownFriendName = (friend: UserSearchResult, query: string): string => {

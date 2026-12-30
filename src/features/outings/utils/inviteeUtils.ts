@@ -6,6 +6,12 @@ import { joinNames } from './threadUtils';
 const MAX_LISTED_NAMES = 4;
 const NAMES_BEFORE_COUNT = 2;
 
+/** Adds all these ids, or removes them when they all are already there. */
+export const toggleAll = (current: ReadonlyArray<string>, ids: ReadonlyArray<string>): string[] => {
+  const missing = ids.filter((id) => !current.includes(id));
+  return missing.length > 0 ? [...current, ...missing] : current.filter((id) => !ids.includes(id));
+};
+
 /** A friend as drawn on the ticket. */
 export const toTicketPerson = (friend: UserSearchResult): TicketPerson => ({
   id: friend.id,

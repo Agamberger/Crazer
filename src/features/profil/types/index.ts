@@ -10,6 +10,13 @@ export interface UserSearchResult {
   friendshipId?: string;
 }
 
+/** Friends invited together in one tap. Private to the user who made it. */
+export interface FriendGroup {
+  id: string;
+  name: string;
+  memberIds: string[];
+}
+
 export interface Friendship {
   id: string;
   userId: string;

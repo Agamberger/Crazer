@@ -21,8 +21,10 @@ src/features/profil/
 ├── hooks/                       # Custom hook
 │   └── useFriends.ts                  # Encapsulation des sélecteurs et actions amitié
 ├── services/                    # Service Supabase
+│   ├── friendGroupsService.ts         # Groups of friends (list, create, rename, delete)
 │   └── friendsService.ts              # Requêtes SQL Supabase (searchUsers, sendRequest, accept, remove)
 ├── store/                       # Stores Zustand
+│   ├── useFriendGroupsStore.ts        # Groups of friends of the signed-in user
 │   ├── useFriendsStore.ts             # État réactif de la recherche et de la liste d'amis
 │   └── useProfilStore.ts              # État du profil utilisateur courant
 ├── types/                       # Définitions TypeScript
@@ -71,6 +73,17 @@ Table SQL `public.friendships` (`supabase/migrations/20260806213000_create_frien
 - Modification (`UPDATE`) : **destinataire uniquement** (`friend_id = auth.uid()`), colonnes `status` et `updated_at` seulement.
 - Suppression (`DELETE`) : l'un ou l'autre des deux participants.
 - Durcissement et tests : `supabase/migrations/20261107155629_harden_rls_security.sql`, `supabase/tests/database/rls_security.test.sql`.
+
+---
+
+### 4 bis. Groups of friends (`friendGroupsService.ts`, `useFriendGroupsStore.ts`)
+
+Tables `friend_groups` and `friend_group_members` (`supabase/migrations/20261230120000_friend_groups.sql`), shown while preparing an outing:
+
+- **Private**: only their owner reads, renames (`name` only) or deletes them; their members are never told.
+- Created through the RPC `create_friend_group(p_name, p_member_ids)` only: 2 to 50 **accepted** friends, a name of 1 to 30 characters, 30 groups at most.
+- A member leaves the group when the friendship ends, and a group nobody is left in disappears (triggers).
+- Tests: `supabase/tests/database/friend_groups.test.sql`.
 
 ---
 

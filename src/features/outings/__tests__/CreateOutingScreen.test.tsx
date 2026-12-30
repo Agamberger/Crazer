@@ -1,7 +1,7 @@
 import React from 'react';
 import { BackHandler } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import { useFriendsStore, UserSearchResult } from '@/features/profil';
+import { useFriendGroupsStore, useFriendsStore, UserSearchResult } from '@/features/profil';
 import { useToastStore } from '@/shared/store/useToastStore';
 import { CreateOutingScreen, CreateOutingScreenProps } from '../components/hub/CreateOutingScreen';
 import { useActivityVotesStore } from '../store/useActivityVotesStore';
@@ -60,6 +60,7 @@ describe('CreateOutingScreen', () => {
     inviteFriends.mockResolvedValue(1);
     proposeWishes.mockResolvedValue({ addedIds: [], failed: [] });
     updateOuting.mockResolvedValue({ id: 'o1' });
+    useFriendGroupsStore.setState({ fetchGroups: jest.fn(async () => undefined) });
     useOutingsStore.setState({ updateOuting });
     useOutingSchedulingStore.setState({ createOutingWithInvites, inviteFriends });
     useActivityVotesStore.setState({ proposeWishes });

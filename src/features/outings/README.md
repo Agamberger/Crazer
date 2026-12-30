@@ -29,6 +29,8 @@ Everything is a local draft (`useCreateOuting`): nothing is saved nor sent befor
 **The ticket** (`components/ticket/`, `CreationTicket`) stays at the bottom of the three pages. Its parts « Avec », « Quand » and « Envies » fill up with each choice and open its page, and a mark shows the current one; its stub is the one main action and names what comes next. Back goes one page back, and closes from the first one. The header (`CreationHeader`) carries a large drawing that follows the last choice (`utils/creationDrawing.ts`).
 
 1. **« Avec qui ? »** (`FriendPicker`): every accepted friend in a grid of four columns (`FriendTile`), under a search without accents (`utils/friendSearch.ts`) that puts the best match first and highlights it. « Done » on the keyboard picks the first match not chosen yet.
+   - Above them, the **groups** of the user (`GroupGrid`, `GroupTile`, `useFriendSelection`): a tap chooses everyone in it, one after another, a second one takes them all back. The search finds them too. Only members who are still friends are shown.
+   - From two friends chosen, « Enregistrer ce groupe » names them (`GroupEditor`). When they are exactly a saved group, the same place offers « Modifier « Le brunch » » (rename, delete), also reached by a long press or a screen reader action.
 2. **« Quand ? »** (`WhenPicker`):
    - shortcuts « Ce soir », « Demain soir », « Ce week-end » (Saturday afternoon and evening, Sunday afternoon; only Sunday on a Sunday);
    - four weeks starting with the current one (`utils/proposalCalendarUtils.ts`), up to a year ahead. Tapping a day proposes it with the moments chosen last and opens « Matin / Aprem / Soir » under its week (`DayMomentsPanel`); the day takes the colors of its sky. A second tap closes the day and **keeps** it; « Retirer » or unticking its last moment removes it (`useDayProposals`). The moments of today that are over cannot be proposed.
@@ -230,7 +232,7 @@ src/features/outings/
 │   ├── thread/                    # Page to read: OutingThread, its cards (When, Step), NextCard,
 │   │                              # its sheets (ThreadSheets), OutingMap, AnswerBar;
 │   │                              # on the day: ThreadSteps, DoneStepCard, LiveCards, PresenceLines
-│   ├── creation/                  # CreationHeader, CreationTicket, CreationPage (FriendPicker, FriendTile, WhenPicker and its
+│   ├── creation/                  # CreationHeader, CreationTicket, CreationPage (FriendPicker, FriendTile, GroupGrid, GroupTile, GroupEditor, WhenPicker and its
 │   │                              # DayShortcuts, DayCell, DayMomentsPanel, MomentButton), FlightLayer, Sparks, WishesStep (WishTile), InvitationStep (InvitationTicket,
 │   │                              # InvitationBody, InvitationRow, InvitationNote, InvitationDetails)
 │   ├── sending/                   # SendingScene (SendingSeat, FlyingTicket, SendingCard, SendingCaption), TornTicket
@@ -246,7 +248,7 @@ src/features/outings/
 │   ├── planning/                  # OutingPlanning and its cards
 │   ├── OutingCard.tsx, PlannedOutingCard.tsx, PlannedOutingsTimeline.tsx, TimelineStep.tsx
 │   └── PlannedOutingEditForm.tsx, PlannedOutingFormActions.tsx, DurationField.tsx
-├── hooks/                         # useOutingHub, useCreateOuting, useTicketFlights, useHop, useDayProposals, useWhenPanel, useDayChoice, useMyAnswer,
+├── hooks/                         # useOutingHub, useCreateOuting, useTicketFlights, useHop, useFriendSelection, useDayProposals, useWhenPanel, useDayChoice, useMyAnswer,
 │                                  # useInviteFriends, useOutingScheduling, useOutingThread, useOutingLive, useNow, usePlaceIdeas, useOutingQuestions,
 │                                  # useActivityVotes, useProgrammePlacement, useOutingPlanning, useOutingPlannedOutings, …
 ├── services/                      # outingService, outingSchedulingService, outingAnswersService,

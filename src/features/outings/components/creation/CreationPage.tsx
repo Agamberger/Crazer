@@ -21,8 +21,7 @@ export const CreationPage: React.FC<CreationPageProps> = ({ creation, part, scro
       <FriendPicker
         friends={creation.friends}
         selectedIds={creation.invitees.map(({ id }) => id)}
-        lastSelectedId={creation.lastInviteeId}
-        onToggle={creation.toggleInvitee}
+        onToggle={creation.toggleInvitees}
         status={creation.friendsStatus}
         onRetry={creation.retryFriends}
         flights={flights}

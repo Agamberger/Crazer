@@ -7,7 +7,7 @@ import { useOutingsStore } from '../store/useOutingsStore';
 import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
 import { CreationStage, OutingWish, RepeatedOuting } from '../types/creation';
 import { Sending } from '../types/sending';
-import { toTicketPerson } from '../utils/inviteeUtils';
+import { toggleAll, toTicketPerson } from '../utils/inviteeUtils';
 import { momentsToRange, suggestOutingTitle } from '../utils/momentUtils';
 import { addWish, isSameWish, removeWish, resolveTypedWish } from '../utils/wishUtils';
 import { DayProposals, useDayProposals } from './useDayProposals';
@@ -38,7 +38,8 @@ export interface UseCreateOutingResult {
   invitees: UserSearchResult[];
   /** Friend chosen last. */
   lastInviteeId: string | null;
-  toggleInvitee: (id: string) => void;
+  /** Chooses these friends, or takes them back when they all are already chosen. */
+  toggleInvitees: (ids: ReadonlyArray<string>) => void;
   /** First day that can be proposed. */
   today: Date;
   proposals: DayProposals;
@@ -249,8 +250,7 @@ export const useCreateOuting = (
     retryFriends: () => void loadFriends(),
     invitees,
     lastInviteeId: [...selectedIds].reverse().find((id) => inviteeIds.includes(id)) ?? null,
-    toggleInvitee: (id) =>
-      setSelectedIds((ids) => (ids.includes(id) ? ids.filter((v) => v !== id) : [...ids, id])),
+    toggleInvitees: (ids) => setSelectedIds((current) => toggleAll(current, ids)),
     today,
     proposals,
     wishes,

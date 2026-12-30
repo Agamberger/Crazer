@@ -1,40 +1,43 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { FlatList, StyleSheet, TextInput, View } from 'react-native';
 import { UserSearchResult } from '@/features/profil';
-import { EmptyState, Loader, SearchBar } from '@/shared/components';
+import { Button, EmptyState, Loader, SearchBar } from '@/shared/components';
 import { spacing } from '@/shared/theme';
 import { FriendsStatus } from '../../hooks/useCreateOuting';
+import { useFriendSelection } from '../../hooks/useFriendSelection';
 import { TicketFlights } from '../../hooks/useTicketFlights';
-import { searchFriends } from '../../utils/friendSearch';
 import { FriendTile } from './FriendTile';
+import { EditedGroup, GroupEditor } from './GroupEditor';
+import { GroupGrid } from './GroupGrid';
 
 const COLUMNS = 4;
 const WAVE_STAGGER_MS = 50;
+/** Longer than the wait between two friends of a group, whose landings each start the wave. */
+const WAVE_DELAY_MS = 120;
 
 export interface FriendPickerProps {
   friends: UserSearchResult[];
   selectedIds: string[];
-  /** Friend chosen last: the others wave at them. */
-  lastSelectedId: string | null;
-  onToggle: (id: string) => void;
+  /** Chooses these friends, or takes them back when they all are already chosen. */
+  onToggle: (ids: ReadonlyArray<string>) => void;
   flights: TicketFlights;
   status: FriendsStatus;
   onRetry: () => void;
 }
 
-/** « Avec qui ? »: a search, then every friend in a grid. It scrolls by itself. */
+/** « Avec qui ? »: a search, the groups, then every friend in a grid. It scrolls by itself. */
 export const FriendPicker: React.FC<FriendPickerProps> = ({
   friends,
   selectedIds,
-  lastSelectedId,
   onToggle,
   flights,
   status,
   onRetry,
 }) => {
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const [query, setQuery] = useState('');
-  const matches = useMemo(() => searchFriends(friends, query), [friends, query]);
+  const [editedGroup, setEditedGroup] = useState<EditedGroup | null>(null);
+  const selection = useFriendSelection({ friends, selectedIds, onToggle });
+  const { query } = selection;
 
   if (friends.length === 0) {
     if (status === 'loading') return <Loader message="Chargement des amis..." />;
@@ -55,42 +58,39 @@ export const FriendPicker: React.FC<FriendPickerProps> = ({
     );
   }
 
-  const toggle = (id: string) => {
-    onToggle(id);
-    setQuery('');
-  };
-
   /** « Done » on the keyboard picks the best match, and is ready for the next name. */
-  const pickFirst = () => {
-    if (!query.trim()) {
-      input.current?.blur();
-      return;
-    }
-    const first = matches.find(({ id }) => !selectedIds.includes(id));
-    if (first) toggle(first.id);
+  const submitSearch = () => {
+    if (query.trim()) selection.pickFirst();
+    else input.current?.blur();
   };
 
   const greetingOf = (id: string) =>
-    selectedIds.includes(id) && id !== lastSelectedId
-      ? { count: flights.arrivals.who, delayMs: selectedIds.indexOf(id) * WAVE_STAGGER_MS }
+    selectedIds.includes(id) && !selection.isJustToggled(id)
+      ? {
+          count: flights.arrivals.who,
+          delayMs: WAVE_DELAY_MS + selectedIds.indexOf(id) * WAVE_STAGGER_MS,
+        }
       : null;
+
+  const placeholder = selection.hasGroups ? 'Chercher un ami ou un groupe' : 'Chercher un ami';
+  const { exactGroup, canSaveGroup } = selection;
 
   return (
     <View style={styles.container}>
       <SearchBar
         ref={input}
         value={query}
-        onChangeText={setQuery}
-        onSubmitEditing={pickFirst}
+        onChangeText={selection.setQuery}
+        onSubmitEditing={submitSearch}
         submitBehavior="submit"
         returnKeyType="done"
-        placeholder="Chercher un ami"
-        accessibilityLabel="Chercher un ami"
+        placeholder={placeholder}
+        accessibilityLabel={placeholder}
         containerStyle={styles.search}
         testID="input-friend-search"
       />
       <FlatList
-        data={matches}
+        data={selection.friends}
         extraData={[selectedIds, flights]}
         numColumns={COLUMNS}
         keyExtractor={(friend) => friend.id}
@@ -99,18 +99,61 @@ export const FriendPicker: React.FC<FriendPickerProps> = ({
             friend={item}
             selected={selectedIds.includes(item.id)}
             query={query}
-            onPress={() => toggle(item.id)}
+            hopDelayMs={selection.hopDelayOf(item.id)}
+            onPress={() => selection.toggleFriend(item.id)}
             faceRef={flights.originRef('who', item.id)}
             greeting={greetingOf(item.id)}
           />
         )}
-        ListEmptyComponent={<EmptyState icon="search-outline" title="Aucun ami à ce nom" />}
+        ListHeaderComponent={
+          selection.groups.length > 0 ? (
+            <GroupGrid
+              groups={selection.groups}
+              selectedIds={selectedIds}
+              query={query}
+              onToggle={selection.toggleGroup}
+              onEdit={setEditedGroup}
+            />
+          ) : undefined
+        }
+        ListEmptyComponent={
+          selection.groups.length > 0 ? undefined : (
+            <EmptyState icon="search-outline" title="Aucun ami à ce nom" />
+          )
+        }
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         style={styles.list}
         contentContainerStyle={styles.listContent}
         testID="friend-picker"
       />
+      {canSaveGroup ? (
+        <Button
+          title="Enregistrer ce groupe"
+          variant="ghost"
+          leftIcon="bookmark-outline"
+          onPress={() =>
+            setEditedGroup({
+              id: null,
+              name: '',
+              members: friends.filter(({ id }) => selectedIds.includes(id)),
+            })
+          }
+          testID="btn-new-group"
+        />
+      ) : null}
+      {exactGroup ? (
+        <Button
+          title={`Modifier « ${exactGroup.name} »`}
+          variant="ghost"
+          leftIcon="create-outline"
+          onPress={() => setEditedGroup(exactGroup)}
+          testID="btn-edit-group"
+        />
+      ) : null}
+      {editedGroup ? (
+        <GroupEditor group={editedGroup} onClose={() => setEditedGroup(null)} />
+      ) : null}
     </View>
   );
 };

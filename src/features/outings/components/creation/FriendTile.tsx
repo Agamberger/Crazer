@@ -2,13 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Animated, TouchableOpacity, View } from 'react-native';
 import { getUserDisplayName, UserSearchResult } from '@/features/profil';
-import { AppText, Avatar } from '@/shared/components';
+import { Avatar } from '@/shared/components';
 import { usePlayback } from '@/shared/hooks';
 import { makeStyles, opacity, radii, spacing, useTheme } from '@/shared/theme';
 import { followAngle, followKeyframes } from '@/shared/utils/keyframes';
 import { useHop } from '../../hooks/useHop';
-import { shownFriendName, splitMatch } from '../../utils/friendSearch';
+import { shownFriendName } from '../../utils/friendSearch';
 import { faceColor } from '../../utils/illustrationUtils';
+import { MatchedName } from './MatchedName';
 import { Sparks } from './Sparks';
 
 const FACE_SIZE = 60;
@@ -34,6 +35,8 @@ export interface FriendTileProps {
   selected: boolean;
   /** Search in progress: the letters it matches are highlighted. */
   query: string;
+  /** Wait before hopping, when several friends are chosen at once. */
+  hopDelayMs: number;
   onPress: () => void;
   faceRef: (view: React.ComponentRef<typeof View> | null) => void;
   /** Waves each time it changes, to greet whoever joins; `null` for who does not wave. */
@@ -45,19 +48,19 @@ export const FriendTile: React.FC<FriendTileProps> = ({
   friend,
   selected,
   query,
+  hopDelayMs,
   onPress,
   faceRef,
   greeting,
 }) => {
   const styles = useStyles();
   const { colors } = useTheme();
-  const hop = useHop(selected);
+  const hop = useHop(selected, hopDelayMs);
   const wave = usePlayback(greeting?.count ?? 0, {
     durationMs: WAVE_DURATION_MS,
     delayMs: greeting?.delayMs,
   });
   const fullName = getUserDisplayName(friend);
-  const name = splitMatch(shownFriendName(friend, query), query);
   return (
     <TouchableOpacity
       style={styles.tile}
@@ -94,15 +97,7 @@ export const FriendTile: React.FC<FriendTileProps> = ({
           ) : null}
         </Animated.View>
       </Animated.View>
-      <AppText variant="bodySmall" weight="semibold" align="center" numberOfLines={2}>
-        {name.before}
-        {name.match ? (
-          <AppText variant="bodySmall" weight="bold" style={styles.match}>
-            {name.match}
-          </AppText>
-        ) : null}
-        {name.after}
-      </AppText>
+      <MatchedName name={shownFriendName(friend, query)} query={query} />
     </TouchableOpacity>
   );
 };
@@ -120,9 +115,6 @@ const useStyles = makeStyles(({ colors }) => ({
     position: 'absolute',
     right: -4,
     width: 28,
-  },
-  match: {
-    color: colors.primaryText,
   },
   ring: {
     borderColor: colors.transparent,

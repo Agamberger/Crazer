@@ -25,9 +25,12 @@ export interface Hop {
   transform: Animated.WithAnimatedValue<ViewStyle>['transform'];
 }
 
-/** Makes an element jump when it is chosen, and shrink back when it no longer is. */
-export const useHop = (isSelected: boolean): Hop => {
-  const clock = usePlayback(isSelected, { durationMs: HOP_DURATION_MS });
+/**
+ * Makes an element jump when it is chosen, and shrink back when it no longer is.
+ * @param delayMs wait before moving, for elements that move one after another.
+ */
+export const useHop = (isSelected: boolean, delayMs = 0): Hop => {
+  const clock = usePlayback(isSelected, { durationMs: HOP_DURATION_MS, delayMs });
   return useMemo(
     () => ({
       clock,
