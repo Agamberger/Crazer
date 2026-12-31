@@ -37,5 +37,12 @@ module.exports = {
     'react-native/no-raw-text': 'off',
     'react-native/sort-styles': 'off',
   },
-  ignorePatterns: ['node_modules/', '.expo/', 'dist/', 'coverage/'],
+  ignorePatterns: [
+    'node_modules/',
+    '.expo/',
+    'dist/',
+    'coverage/',
+    // Deno code (Edge Functions entry points); their pure helpers in push.ts are linted.
+    'supabase/functions/*/index.ts',
+  ],
 };

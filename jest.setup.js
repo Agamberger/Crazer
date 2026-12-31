@@ -6,11 +6,13 @@ const mockRouter = {
   back: jest.fn(),
   navigate: jest.fn(),
   canGoBack: jest.fn(() => true),
+  dismissTo: jest.fn(),
 };
 
 jest.mock('expo-router', () => {
   const React = require('react');
-  const MockTabs = ({ children }: any) => React.createElement('Tabs', null, children);
+  const MockTabs = ({ children, screenOptions }: any) =>
+    React.createElement('Tabs', { screenOptions }, children);
   MockTabs.Screen = ({ name, options, listeners }: any) =>
     React.createElement('Tabs.Screen', { testID: `tab-screen-${name}`, name, options, listeners });
 
@@ -29,6 +31,20 @@ jest.mock('expo-router', () => {
     Stack: 'Stack',
   };
 });
+
+// Mock expo-notifications (native module: no remote push in Jest)
+jest.mock('expo-notifications', () => ({
+  PermissionStatus: { GRANTED: 'granted', DENIED: 'denied', UNDETERMINED: 'undetermined' },
+  AndroidImportance: { HIGH: 4 },
+  DEFAULT_ACTION_IDENTIFIER: 'expo.modules.notifications.actions.DEFAULT',
+  setNotificationHandler: jest.fn(),
+  getPermissionsAsync: jest.fn(async () => ({ status: 'undetermined' })),
+  requestPermissionsAsync: jest.fn(async () => ({ status: 'denied' })),
+  getExpoPushTokenAsync: jest.fn(async () => ({ data: 'ExponentPushToken[jest]' })),
+  setNotificationChannelAsync: jest.fn(async () => null),
+  useLastNotificationResponse: jest.fn(() => null),
+  clearLastNotificationResponse: jest.fn(),
+}));
 
 // Mock AsyncStorage
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -103,6 +119,8 @@ jest.mock(
     const { Text } = require('react-native');
     return {
       Ionicons: (props: any) => React.createElement(Text, props, props.name || 'Ionicons'),
+      MaterialCommunityIcons: (props: any) =>
+        React.createElement(Text, props, props.name || 'MaterialCommunityIcons'),
       Octicons: (props: any) => React.createElement(Text, props, props.name || 'Octicons'),
     };
   },

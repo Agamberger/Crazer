@@ -41,6 +41,13 @@
       ],
       "@maplibre/maplibre-react-native",
       [
+        "expo-notifications",
+        {
+          "color": "#14121F",
+          "defaultChannel": "default"
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {

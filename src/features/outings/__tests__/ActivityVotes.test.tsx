@@ -54,6 +54,9 @@ const OUTING: OutingRow = {
   created_by: 'alice',
   status: 'draft',
   cover_image: null,
+  guests_can_edit: true,
+  guests_can_choose_day: false,
+  guests_can_invite: false,
   outing_type: 'precise',
   created_at: '2026-11-01T00:00:00Z',
   updated_at: '2026-11-01T00:00:00Z',
@@ -150,6 +153,12 @@ describe('WhatActivitiesSection', () => {
           id: 's1',
           outing_id: 'o1',
           activity_id: 'a',
+          choice_status: null,
+          decided_option_id: null,
+          question_title: null,
+          started_at: null,
+          finished_at: null,
+          ended_outing: false,
           place_id: null,
           title: 'Bowling',
           description: null,
@@ -166,6 +175,36 @@ describe('WhatActivitiesSection', () => {
     const { findByTestId, queryByTestId } = renderVotes();
     await findByTestId('activity-bb');
     expect(queryByTestId('activity-a')).toBeNull();
+  });
+
+  it('the wish of a step the group skips comes back to the pool', async () => {
+    useOutingsStore.setState({
+      plannedOutings: [
+        {
+          id: 's1',
+          outing_id: 'o1',
+          activity_id: 'a',
+          choice_status: null,
+          decided_option_id: null,
+          question_title: null,
+          started_at: null,
+          finished_at: null,
+          ended_outing: false,
+          place_id: null,
+          title: 'Bowling',
+          description: null,
+          notes: null,
+          scheduled_for: '2026-11-10T17:00:00.000Z',
+          duration_min: 60,
+          status: 'skipped',
+          created_by: 'alice',
+          created_at: 't',
+          updated_at: 't',
+        },
+      ],
+    });
+    const { findByTestId } = renderVotes();
+    expect(await findByTestId('activity-a')).toBeTruthy();
   });
 
   it('un vote « Partant » est envoyé puis recharge les résultats', async () => {

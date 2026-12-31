@@ -7,6 +7,12 @@ import {
 
 const plannedOuting: PlannedOutingRow = {
   activity_id: null,
+  choice_status: null,
+  decided_option_id: null,
+  question_title: null,
+  started_at: null,
+  finished_at: null,
+  ended_outing: false,
   id: 'po-1',
   outing_id: 'out-1',
   place_id: null,
@@ -58,7 +64,7 @@ describe('usePlannedOutingEditForm', () => {
     expect(result.current.displayError).toBe("Le nom de l'étape est obligatoire.");
   });
 
-  it('submits trimmed values, with empty texts as null', async () => {
+  it('submits the changed values trimmed, with empty texts as null', async () => {
     const onSubmit = jest.fn();
     const { result } = renderForm({ onSubmit });
 
@@ -72,12 +78,29 @@ describe('usePlannedOutingEditForm', () => {
 
     expect(onSubmit).toHaveBeenCalledWith({
       title: 'Billard',
-      description: null,
       notes: null,
-      scheduled_for: '2026-08-30T20:00:00.000Z',
-      duration_min: 90,
-      status: 'confirmed',
     });
+  });
+
+  it('submits only what the user changed, whatever the group did meanwhile', async () => {
+    const onSubmit = jest.fn();
+    const { result, rerender } = renderHook(
+      (step: PlannedOutingRow) =>
+        usePlannedOutingEditForm(step, {
+          onSubmit,
+          isLoading: false,
+          isDeleting: false,
+          error: null,
+        }),
+      { initialProps: plannedOuting },
+    );
+    act(() => result.current.setNotes('Piste 5'));
+    // « Décider », then « On y va ».
+    rerender({ ...plannedOuting, title: 'Chez Lulu', scheduled_for: '2026-08-30T20:12:00.000Z' });
+    await act(async () => {
+      await result.current.handleSubmit();
+    });
+    expect(onSubmit).toHaveBeenCalledWith({ notes: 'Piste 5' });
   });
 
   it('deletes the step and closes the confirmation', async () => {

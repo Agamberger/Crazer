@@ -1,7 +1,8 @@
 import React from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { spacing } from '@/shared/theme';
 import { OutingTargetKind, PlaceItem } from '../types/carte';
+import { PlaceDetailActions } from './PlaceDetailActions';
 import { PlaceDetailsBody } from './PlaceDetailsBody';
 import { PlaceSheetFrame } from './PlaceSheetFrame';
 
@@ -16,7 +17,7 @@ export interface PlaceDetailsSheetProps {
 }
 
 /**
- * The only full-screen card of a place, whatever way it was found (a pin on the map or the
+ * Full-screen card of a place of the map, whatever way it was found (a pin on the map or the
  * search bar): Crazer, OpenStreetMap and Google data merged (see `PlaceDetailsBody`).
  */
 export const PlaceDetailsSheet: React.FC<PlaceDetailsSheetProps> = ({
@@ -30,19 +31,26 @@ export const PlaceDetailsSheet: React.FC<PlaceDetailsSheetProps> = ({
   <PlaceSheetFrame visible={place !== null} onClose={onClose} testID="place-sheet">
     <ScrollView contentContainerStyle={styles.content}>
       {place ? (
-        <PlaceDetailsBody
-          place={place}
-          onAddToOuting={onAddToOuting}
-          onGetDirections={onGetDirections}
-          isTargetMode={isTargetMode}
-          targetKind={targetKind}
-        />
+        <>
+          <PlaceDetailsBody place={place} />
+          <View style={styles.actions}>
+            <PlaceDetailActions
+              isTargetMode={isTargetMode}
+              targetKind={targetKind}
+              onGetDirections={() => onGetDirections(place)}
+              onAddToOuting={() => onAddToOuting(place)}
+            />
+          </View>
+        </>
       ) : null}
     </ScrollView>
   </PlaceSheetFrame>
 );
 
 const styles = StyleSheet.create({
+  actions: {
+    marginTop: spacing.md,
+  },
   content: {
     gap: spacing.sm,
     padding: spacing.md,

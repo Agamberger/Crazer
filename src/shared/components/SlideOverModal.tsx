@@ -1,8 +1,9 @@
 import React from 'react';
-import { Animated, KeyboardAvoidingView, Modal, Platform } from 'react-native';
+import { Animated, Modal } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, spacing } from '@/shared/theme';
 import { useSlideOverAnimation } from '@/shared/hooks/useSlideOverAnimation';
+import { KeyboardAvoider } from './KeyboardAvoider';
 
 export interface SlideOverModalProps {
   visible: boolean;
@@ -41,15 +42,14 @@ export const SlideOverModal: React.FC<SlideOverModalProps> = ({
         accessibilityViewIsModal
         testID={testID ? `${testID}-page` : undefined}
       >
-        <KeyboardAvoidingView
+        <KeyboardAvoider
           style={[
             styles.content,
             { paddingBottom: Math.max(insets.bottom, spacing.md), paddingTop: insets.top },
           ]}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           {children}
-        </KeyboardAvoidingView>
+        </KeyboardAvoider>
       </Animated.View>
     </Modal>
   );
@@ -57,7 +57,6 @@ export const SlideOverModal: React.FC<SlideOverModalProps> = ({
 
 const useStyles = makeStyles(({ colors }) => ({
   content: {
-    flex: 1,
     paddingHorizontal: spacing.md,
   },
   page: {

@@ -8,7 +8,12 @@ import {
   SearchPlacesParams,
 } from '@/shared/types/place';
 
-import { PlaceItem, placeItemToCreatePlaceDto } from '../types/carte';
+import {
+  PlaceItem,
+  placeItemToCreatePlaceDto,
+  placeToPlaceItem,
+  SavedPlaceRef,
+} from '../types/carte';
 import { GOOGLE_PLACE_ITEM_PREFIX } from './googlePlaces/googlePlaceMappers';
 
 /** Code Postgres d'une violation de contrainte d'unicité. */
@@ -57,6 +62,43 @@ export async function fetchNearbyPlaces(
   max_results?: number,
 ): Promise<PlaceSearchResult[]> {
   return searchPlaces({ lat, lng, radius_m, filter_cat, max_results });
+}
+
+/**
+ * Reads what Crazer saved about a public place. A private address is never returned, even to
+ * those who can read it: the details of a place are also looked up outside Crazer.
+ *
+ * @param ref - the saved place, with its position
+ * @returns the place, or `null` when it is private, gone or has no position
+ * @throws when Supabase refuses
+ */
+export async function fetchPublicPlace({
+  id,
+  latitude,
+  longitude,
+}: SavedPlaceRef): Promise<PlaceItem | null> {
+  if (latitude === null || longitude === null) return null;
+  const { data, error } = await supabase
+    .from('places')
+    .select(
+      'id, name, category, address, city, rating, reviews_count, price_range, images, tags, source, source_id, description, opening_hours, phone, website',
+    )
+    .eq('id', id)
+    .eq('is_public', true)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data?.name) return null;
+  return placeToPlaceItem({
+    ...data,
+    name: data.name,
+    category: data.category ?? 'autre',
+    images: data.images ?? [],
+    tags: data.tags ?? [],
+    reviews_count: data.reviews_count ?? 0,
+    latitude,
+    longitude,
+    distance_m: null,
+  });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

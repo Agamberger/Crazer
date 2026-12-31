@@ -5,6 +5,7 @@ import { AppText, Badge, Card } from '@/shared/components';
 import { iconSizes, makeStyles, radii, spacing, useTheme } from '@/shared/theme';
 import { PLANNED_OUTING_STATUS_CONFIG, PlannedOutingRow } from '@/shared/types';
 import { formatFieldTime } from '@/shared/components/DateTimeField';
+import { StepPhase, stepPhase } from '../utils/liveUtils';
 
 export interface TimelineStepProps {
   item: PlannedOutingRow;
@@ -17,12 +18,18 @@ export interface TimelineStepProps {
 const NODE_SIZE = 16;
 const LINE_WIDTH = 2;
 
+/** Once the outing has begun, where the step stands replaces its status in the plan. */
+const LIVE_BADGES: Partial<Record<StepPhase, { label: string; emoji: string }>> = {
+  done: { label: 'Fait', emoji: '✅' },
+  current: { label: 'En cours', emoji: '📍' },
+};
+
 /** Une étape de la timeline : nœud + segments de ligne + carte de détail. */
 export const TimelineStep: React.FC<TimelineStepProps> = ({ item, isFirst, isLast, onPress }) => {
   const styles = useStyles();
   const { colors } = useTheme();
 
-  const status = PLANNED_OUTING_STATUS_CONFIG[item.status];
+  const status = LIVE_BADGES[stepPhase(item)] ?? PLANNED_OUTING_STATUS_CONFIG[item.status];
   const hasDuration = Boolean(item.duration_min && item.duration_min > 0);
 
   return (

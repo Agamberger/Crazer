@@ -1,15 +1,8 @@
 import React from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleProp,
-  StyleSheet,
-  View,
-  ViewStyle,
-} from 'react-native';
+import { ScrollView, ScrollViewProps, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { Edge, SafeAreaView } from 'react-native-safe-area-context';
 import { makeStyles, spacing } from '@/shared/theme';
+import { KeyboardAvoider } from './KeyboardAvoider';
 
 export interface ScreenProps {
   children: React.ReactNode;
@@ -25,6 +18,11 @@ export interface ScreenProps {
   header?: React.ReactNode;
   /** Élément fixe en bas (bouton d'action principal). */
   footer?: React.ReactNode;
+  /** `bar` : bandeau avec filet ; `floating` : posé sur le fond, l'élément gère ses marges. */
+  footerVariant?: 'bar' | 'floating';
+  /** Accès au défilement (avec `scrollable`). */
+  scrollRef?: React.RefObject<React.ComponentRef<typeof ScrollView> | null>;
+  scrollEvents?: Pick<ScrollViewProps, 'onLayout' | 'onScroll'>;
   contentStyle?: StyleProp<ViewStyle>;
   testID?: string;
 }
@@ -38,6 +36,9 @@ export const Screen: React.FC<ScreenProps> = ({
   avoidKeyboard = false,
   header,
   footer,
+  footerVariant = 'bar',
+  scrollRef,
+  scrollEvents,
   contentStyle,
   testID = 'screen',
 }) => {
@@ -47,6 +48,9 @@ export const Screen: React.FC<ScreenProps> = ({
 
   const body = scrollable ? (
     <ScrollView
+      ref={scrollRef}
+      scrollEventThrottle={16}
+      {...scrollEvents}
       style={styles.flex}
       contentContainerStyle={[styles.scrollContent, padding, contentStyle]}
       keyboardShouldPersistTaps="handled"
@@ -61,17 +65,10 @@ export const Screen: React.FC<ScreenProps> = ({
   return (
     <SafeAreaView style={styles.container} edges={edges} testID={testID}>
       {header}
-      {avoidKeyboard ? (
-        <KeyboardAvoidingView
-          style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          {body}
-        </KeyboardAvoidingView>
-      ) : (
-        body
-      )}
-      {footer ? <View style={[styles.footer, padding]}>{footer}</View> : null}
+      {avoidKeyboard ? <KeyboardAvoider>{body}</KeyboardAvoider> : body}
+      {footer ? (
+        <View style={footerVariant === 'bar' ? [styles.footer, padding] : null}>{footer}</View>
+      ) : null}
     </SafeAreaView>
   );
 };

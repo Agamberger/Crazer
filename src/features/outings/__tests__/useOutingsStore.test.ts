@@ -41,6 +41,34 @@ describe('useOutingsStore', () => {
     });
   });
 
+  it('refreshOuting updates the outing silently, even while a step is edited', async () => {
+    const outing = { id: 'o1', title: 'New' } as OutingRow;
+    useOutingsStore.setState({
+      outings: [{ ...outing, title: 'Old' }],
+      selectedOutingId: 'o1',
+      error: 'Enregistrement impossible',
+    });
+    const flags: boolean[] = [];
+    const stop = useOutingsStore.subscribe((state) =>
+      flags.push(state.isLoading || state.isLoadingPlannedOutings),
+    );
+    (outingService.getOutingById as jest.Mock).mockResolvedValue(outing);
+    (outingService.fetchPlannedOutings as jest.Mock).mockResolvedValue([{ id: 's1' }]);
+    await useOutingsStore.getState().refreshOuting('o1');
+    expect(useOutingsStore.getState()).toMatchObject({
+      outings: [{ title: 'New' }],
+      plannedOutings: [{ id: 's1' }],
+      error: 'Enregistrement impossible',
+    });
+    expect(flags).not.toContain(true);
+
+    // Without network: nothing changes, nothing is reported.
+    (outingService.getOutingById as jest.Mock).mockRejectedValue(new Error('offline'));
+    await useOutingsStore.getState().refreshOuting('o1');
+    expect(useOutingsStore.getState().plannedOutings).toEqual([{ id: 's1' }]);
+    stop();
+  });
+
   it('fetchOutings populates outings state', async () => {
     const mockOutings: OutingRow[] = [
       {
@@ -51,6 +79,9 @@ describe('useOutingsStore', () => {
         created_by: 'user-1',
         status: 'planned',
         cover_image: null,
+        guests_can_edit: true,
+        guests_can_choose_day: false,
+        guests_can_invite: false,
         outing_type: null,
         created_at: '2026-08-24T20:00:00Z',
         updated_at: '2026-08-24T20:00:00Z',
@@ -87,6 +118,9 @@ describe('useOutingsStore', () => {
       created_by: 'user-1',
       status: 'draft',
       cover_image: null,
+      guests_can_edit: true,
+      guests_can_choose_day: false,
+      guests_can_invite: false,
       outing_type: null,
       created_at: '2026-08-24T20:00:00Z',
       updated_at: '2026-08-24T20:00:00Z',
@@ -116,6 +150,9 @@ describe('useOutingsStore', () => {
       created_by: 'user-1',
       status: 'planned',
       cover_image: null,
+      guests_can_edit: true,
+      guests_can_choose_day: false,
+      guests_can_invite: false,
       outing_type: null,
       created_at: '2026-08-24T20:00:00Z',
       updated_at: '2026-08-24T20:00:00Z',
@@ -149,6 +186,9 @@ describe('useOutingsStore', () => {
       created_by: 'user-1',
       status: 'draft',
       cover_image: null,
+      guests_can_edit: true,
+      guests_can_choose_day: false,
+      guests_can_invite: false,
       outing_type: null,
       created_at: '2026-08-24T20:00:00Z',
       updated_at: '2026-08-24T20:00:00Z',
@@ -197,6 +237,9 @@ describe('useOutingsStore', () => {
       created_by: 'user-1',
       status: 'draft',
       cover_image: null,
+      guests_can_edit: true,
+      guests_can_choose_day: false,
+      guests_can_invite: false,
       outing_type: null,
       created_at: '2026-08-24T20:00:00Z',
       updated_at: '2026-08-24T20:00:00Z',
@@ -244,6 +287,12 @@ describe('useOutingsStore', () => {
       const mockSteps: PlannedOutingRow[] = [
         {
           activity_id: null,
+          choice_status: null,
+          decided_option_id: null,
+          question_title: null,
+          started_at: null,
+          finished_at: null,
+          ended_outing: false,
           id: 'po-1',
           outing_id: 'out-1',
           title: 'Étape 1',
@@ -297,6 +346,12 @@ describe('useOutingsStore', () => {
       resolveFirstCall([
         {
           activity_id: null,
+          choice_status: null,
+          decided_option_id: null,
+          question_title: null,
+          started_at: null,
+          finished_at: null,
+          ended_outing: false,
           id: 'po-stale',
           outing_id: 'out-1',
           title: 'Étape périmée',
@@ -325,6 +380,9 @@ describe('useOutingsStore', () => {
         created_by: 'user-1',
         status: 'draft',
         cover_image: null,
+        guests_can_edit: true,
+        guests_can_choose_day: false,
+        guests_can_invite: false,
         outing_type: null,
         created_at: '2026-08-24T20:00:00Z',
         updated_at: '2026-08-24T20:00:00Z',
@@ -333,6 +391,12 @@ describe('useOutingsStore', () => {
 
       const createdStep: PlannedOutingRow = {
         activity_id: null,
+        choice_status: null,
+        decided_option_id: null,
+        question_title: null,
+        started_at: null,
+        finished_at: null,
+        ended_outing: false,
         id: 'po-first',
         outing_id: 'out-1',
         title: 'Étape 1',
@@ -378,6 +442,9 @@ describe('useOutingsStore', () => {
           created_by: 'user-1',
           status: 'draft',
           cover_image: null,
+          guests_can_edit: true,
+          guests_can_choose_day: false,
+          guests_can_invite: false,
           outing_type: null,
           created_at: '2026-08-24T20:00:00Z',
           updated_at: '2026-08-24T20:00:00Z',
@@ -402,6 +469,9 @@ describe('useOutingsStore', () => {
         created_by: 'user-1',
         status: 'draft',
         cover_image: null,
+        guests_can_edit: true,
+        guests_can_choose_day: false,
+        guests_can_invite: false,
         outing_type: null,
         created_at: '2026-08-24T20:00:00Z',
         updated_at: '2026-08-24T20:00:00Z',
@@ -422,6 +492,12 @@ describe('useOutingsStore', () => {
 
       const createdStep: PlannedOutingRow = {
         activity_id: null,
+        choice_status: null,
+        decided_option_id: null,
+        question_title: null,
+        started_at: null,
+        finished_at: null,
+        ended_outing: false,
         id: 'po-custom',
         ...payload,
         description: 'Dîner sympa',
@@ -443,6 +519,20 @@ describe('useOutingsStore', () => {
       expect(useOutingsStore.getState().plannedOutings).toEqual([createdStep]);
     });
 
+    it('createPlannedOuting does not add a step in the past during the outing', async () => {
+      const outing = { id: 'out-1', status: 'ongoing', start_date: '2020-01-01T18:00:00Z' };
+      const last = { id: 'po-1', scheduled_for: '2020-01-01T20:00:00Z', duration_min: 60 };
+      useOutingsStore.setState({
+        outings: [outing as OutingRow],
+        plannedOutings: [last as PlannedOutingRow],
+      });
+      (outingService.createPlannedOuting as jest.Mock).mockResolvedValue({ id: 'po-2' });
+      const before = new Date().toISOString();
+      await useOutingsStore.getState().createPlannedOuting('out-1', { userId: 'user-1' });
+      const [payload] = (outingService.createPlannedOuting as jest.Mock).mock.calls[0];
+      expect(payload.scheduled_for >= before).toBe(true);
+    });
+
     it('createPlannedOuting increments time based on previous step', async () => {
       const parentOuting: OutingRow = {
         id: 'out-1',
@@ -452,6 +542,9 @@ describe('useOutingsStore', () => {
         created_by: 'user-1',
         status: 'draft',
         cover_image: null,
+        guests_can_edit: true,
+        guests_can_choose_day: false,
+        guests_can_invite: false,
         outing_type: null,
         created_at: '2026-08-24T20:00:00Z',
         updated_at: '2026-08-24T20:00:00Z',
@@ -459,6 +552,12 @@ describe('useOutingsStore', () => {
 
       const existingStep1: PlannedOutingRow = {
         activity_id: null,
+        choice_status: null,
+        decided_option_id: null,
+        question_title: null,
+        started_at: null,
+        finished_at: null,
+        ended_outing: false,
         id: 'po-1',
         outing_id: 'out-1',
         title: 'Étape 1',
@@ -480,6 +579,12 @@ describe('useOutingsStore', () => {
 
       const createdStep2: PlannedOutingRow = {
         activity_id: null,
+        choice_status: null,
+        decided_option_id: null,
+        question_title: null,
+        started_at: null,
+        finished_at: null,
+        ended_outing: false,
         id: 'po-2',
         outing_id: 'out-1',
         title: 'Étape 2',
@@ -514,6 +619,12 @@ describe('useOutingsStore', () => {
     it('updatePlannedOuting updates step in store', async () => {
       const existingStep: PlannedOutingRow = {
         activity_id: null,
+        choice_status: null,
+        decided_option_id: null,
+        question_title: null,
+        started_at: null,
+        finished_at: null,
+        ended_outing: false,
         id: 'po-1',
         outing_id: 'out-1',
         title: 'Ancien titre',
@@ -543,6 +654,12 @@ describe('useOutingsStore', () => {
     it('deletePlannedOuting removes step from store and clears selectedPlannedOutingId if matching', async () => {
       const existingStep: PlannedOutingRow = {
         activity_id: null,
+        choice_status: null,
+        decided_option_id: null,
+        question_title: null,
+        started_at: null,
+        finished_at: null,
+        ended_outing: false,
         id: 'po-1',
         outing_id: 'out-1',
         title: 'Étape à supprimer',

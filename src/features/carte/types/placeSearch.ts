@@ -12,6 +12,14 @@ export type PlaceSearchHit =
       longitude: number;
     };
 
+/** A street address, with its position. */
+export interface AddressHit {
+  /** « 10 Rue de Rivoli, 75004 Paris ». */
+  address: string;
+  latitude: number;
+  longitude: number;
+}
+
 /** Where the search is centred: results close to it come first. */
 export interface SearchBias {
   latitude: number;

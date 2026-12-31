@@ -3,6 +3,17 @@ import { fireEvent, render } from '@testing-library/react-native';
 import { NativeMapLibreView } from '../components/NativeMapLibreView';
 import { MapRegion, PlaceItem } from '../types/carte';
 
+const mockFlyTo = jest.fn();
+jest.mock('../utils/mapLibreModule', () => {
+  const { useImperativeHandle } = jest.requireActual<typeof React>('react');
+  const actual = jest.requireActual('../utils/mapLibreModule');
+  const Camera = ({ ref, ...props }: { ref: React.Ref<unknown> }) => {
+    useImperativeHandle(ref, () => ({ flyTo: mockFlyTo }));
+    return <actual.MapLibreCamera {...props} />;
+  };
+  return { ...actual, MapLibreCamera: Camera };
+});
+
 const center: MapRegion = { latitude: 48.85, longitude: 2.35, zoomLevel: 12 };
 
 const places: PlaceItem[] = [
@@ -33,6 +44,7 @@ const renderMap = (props: Partial<React.ComponentProps<typeof NativeMapLibreView
     <NativeMapLibreView
       mapStyle="https://example.com/style.json"
       center={center}
+      centerVersion={0}
       userLocation={null}
       places={places}
       selectedPlaceId={null}
@@ -49,6 +61,42 @@ describe('NativeMapLibreView', () => {
     const camera = getByTestId('maplibre-camera');
     expect(camera.props.centerCoordinate).toEqual([2.35, 48.85]);
     expect(camera.props.zoomLevel).toBe(12);
+  });
+
+  it('comes back to the same centre when it is asked for again', () => {
+    mockFlyTo.mockClear();
+    const { rerender } = renderMap();
+    const mapAt = (region: MapRegion, centerVersion: number) => (
+      <NativeMapLibreView
+        mapStyle="https://example.com/style.json"
+        center={region}
+        centerVersion={centerVersion}
+        userLocation={null}
+        places={places}
+        selectedPlaceId={null}
+        onSelectPlace={jest.fn()}
+      />
+    );
+    rerender(mapAt({ ...center }, 0));
+    // Another centre: the camera follows its props.
+    rerender(mapAt({ ...center, latitude: 45 }, 1));
+    expect(mockFlyTo).not.toHaveBeenCalled();
+    rerender(mapAt({ ...center, latitude: 45 }, 2));
+    expect(mockFlyTo).toHaveBeenCalledTimes(1);
+    expect(mockFlyTo).toHaveBeenCalledWith(expect.objectContaining({ center: [2.35, 45] }));
+  });
+
+  it('says when the user moves the map, not when the app does', () => {
+    const onUserMove = jest.fn();
+    const { getByTestId } = renderMap({ onUserMove });
+    const move = (userInteraction: boolean) =>
+      fireEvent(getByTestId('maplibre-map-view'), 'regionWillChange', {
+        nativeEvent: { userInteraction },
+      });
+    move(false);
+    expect(onUserMove).not.toHaveBeenCalled();
+    move(true);
+    expect(onUserMove).toHaveBeenCalledTimes(1);
   });
 
   it('renders one marker per place and forwards the selected place', () => {

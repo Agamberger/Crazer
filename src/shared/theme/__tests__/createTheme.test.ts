@@ -1,6 +1,12 @@
-import { contrastRatio, mix, withAlpha } from '../colorUtils';
+import { contrastRatio, mix, readableTint, withAlpha } from '../colorUtils';
 import { createTheme, THEMES } from '../createTheme';
-import { DEFAULT_THEME_NAME, isThemeName, PALETTES, THEME_NAMES } from '../palettes';
+import {
+  DEFAULT_THEME_NAME,
+  ILLUSTRATION_COLORS,
+  isThemeName,
+  PALETTES,
+  THEME_NAMES,
+} from '../palettes';
 import type { Palette } from '../types';
 
 const HEX = /^#[0-9A-F]{6}$/i;
@@ -56,6 +62,25 @@ describe('readable contrast (WCAG AA)', () => {
   });
 });
 
+describe('illustration colors', () => {
+  const { ink, paper, sky, wishes, faces } = ILLUSTRATION_COLORS;
+  const fills = [paper, ...Object.values(sky), ...Object.values(wishes), ...faces];
+
+  it.each(fills)('ink is readable on %s', (fill) => {
+    expect(contrastRatio(ink, fill)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(THEME_NAMES)('%s: drawings and ticket labels stand out', (name) => {
+    const { colors } = THEMES[name];
+    fills.forEach((fill) => {
+      [colors.background, colors.surface].forEach((background) =>
+        expect(contrastRatio(readableTint(fill, background), background)).toBeGreaterThanOrEqual(3),
+      );
+    });
+    expect(contrastRatio(colors.textSecondary, colors.surfaceLight)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 describe('createTheme', () => {
   it('maps palette roles to semantic colors', () => {
     const theme = createTheme('sun');
@@ -99,6 +124,10 @@ describe('colorUtils', () => {
   it('computes WCAG contrast', () => {
     expect(contrastRatio('#000000', '#FFFFFF')).toBeCloseTo(21, 0);
     expect(contrastRatio('#777777', '#777777')).toBe(1);
+  });
+
+  it('keeps a color that already stands out', () => {
+    expect(readableTint('#FFC857', '#14121F')).toBe('#FFC857');
   });
 
   it('rejects colors it cannot parse', () => {

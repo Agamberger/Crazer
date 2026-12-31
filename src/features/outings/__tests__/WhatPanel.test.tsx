@@ -2,6 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { OutingRow, PlannedOutingRow } from '@/shared/types';
 import { WhatPanel, WhatPanelProps } from '../components/hub/WhatPanel';
+import { WhatDetailsSection } from '../components/hub/what/WhatDetailsSection';
 import { activityVotesService } from '../services/activityVotesService';
 import { outingAnswersService } from '../services/outingAnswersService';
 import { outingSchedulingService } from '../services/outingSchedulingService';
@@ -65,6 +66,9 @@ const OUTING: OutingRow = {
   created_by: 'alice',
   status: 'draft',
   cover_image: null,
+  guests_can_edit: true,
+  guests_can_choose_day: false,
+  guests_can_invite: false,
   outing_type: 'one_day',
   created_at: '2026-11-01T00:00:00Z',
   updated_at: '2026-11-01T00:00:00Z',
@@ -96,6 +100,7 @@ const member = (userId: string): OutingMember => ({
 
 const onClose = jest.fn();
 const onOpenPlanning = jest.fn();
+const onLeave = jest.fn();
 
 const renderPanel = (overrides: Partial<WhatPanelProps> = {}) =>
   render(
@@ -105,6 +110,8 @@ const renderPanel = (overrides: Partial<WhatPanelProps> = {}) =>
       outing={OUTING}
       userId={mockUserId}
       isOrganizer={mockUserId === 'alice'}
+      canEdit
+      onLeave={onLeave}
       onOpenPlanning={onOpenPlanning}
       {...overrides}
     />,
@@ -206,6 +213,23 @@ describe('WhatPanel', () => {
     expect(getByTestId('what-details-feedback')).toHaveTextContent(/Les détails sont enregistrés/);
   });
 
+  it('saving the description alone does not send the status, which may have changed', async () => {
+    outings.updateOuting.mockResolvedValue({ ...OUTING, description: 'Gare de Lyon' });
+    const { getByTestId } = renderPanel();
+    fireEvent.changeText(getByTestId('input-what-description'), 'Gare de Lyon');
+    await act(async () => fireEvent.press(getByTestId('btn-what-save-details')));
+    expect(outings.updateOuting).toHaveBeenCalledWith('o1', { description: 'Gare de Lyon' });
+  });
+
+  it('keeps the description being typed when the outing starts', () => {
+    const { getByTestId, rerender } = render(
+      <WhatDetailsSection outing={{ ...OUTING, status: 'planned' }} isOrganizer />,
+    );
+    fireEvent.changeText(getByTestId('input-what-description'), 'Gare de');
+    rerender(<WhatDetailsSection outing={{ ...OUTING, status: 'ongoing' }} isOrganizer />);
+    expect(getByTestId('input-what-description').props.value).toBe('Gare de');
+  });
+
   it('un membre lit la description sans pouvoir la modifier', () => {
     mockUserId = 'bob';
     const { getByTestId, queryByTestId } = renderPanel();
@@ -228,6 +252,44 @@ describe('WhatPanel', () => {
       's1',
       expect.objectContaining({ title: 'Karting indoor' }),
     );
+    expect(useOutingsStore.getState().selectedPlannedOutingId).toBeNull();
+  });
+
+  it('a guest only opens their own steps when the organizer keeps the programme', async () => {
+    mockUserId = 'bob';
+    outings.fetchPlannedOutings.mockResolvedValue([
+      STEP,
+      { ...STEP, id: 's2', title: 'Pizza', created_by: 'bob' },
+    ]);
+    const { findByText, getByTestId, getByLabelText, queryByLabelText, findByTestId } = renderPanel(
+      { canEdit: false },
+    );
+    expect(await findByText('Karting')).toBeTruthy();
+    expect(queryByLabelText("Modifier l'étape Karting")).toBeNull();
+    expect(getByTestId('btn-add-planned-outing')).toBeTruthy();
+    fireEvent.press(getByLabelText("Modifier l'étape Pizza"));
+    expect(await findByTestId('planned-outing-edit-form')).toBeTruthy();
+  });
+
+  it('says in French that a step could not be saved, and keeps it open', async () => {
+    outings.updatePlannedOuting.mockRejectedValue(
+      new Error('Cannot coerce the result to a single JSON object'),
+    );
+    const { findByLabelText, getByTestId, getByText, queryByText } = renderPanel();
+    fireEvent.press(await findByLabelText("Modifier l'étape Karting"));
+    fireEvent.changeText(getByTestId('input-planned-title'), 'Karting indoor');
+    await act(async () => fireEvent.press(getByTestId('btn-submit-planned')));
+    expect(getByText(/Impossible d’enregistrer cette étape/)).toBeTruthy();
+    expect(queryByText(/JSON object/)).toBeNull();
+    expect(getByTestId('planned-outing-edit-form')).toBeTruthy();
+  });
+
+  it('closes the step without saving when nothing was changed', async () => {
+    const { findByLabelText, getByTestId, findByTestId } = renderPanel();
+    fireEvent.press(await findByLabelText("Modifier l'étape Karting"));
+    await findByTestId('planned-outing-edit-form');
+    await act(async () => fireEvent.press(getByTestId('btn-submit-planned')));
+    expect(outings.updatePlannedOuting).not.toHaveBeenCalled();
     expect(useOutingsStore.getState().selectedPlannedOutingId).toBeNull();
   });
 
@@ -254,7 +316,7 @@ describe('WhatPanel', () => {
   it('ferme le panneau avant d’ouvrir le planning de la journée', async () => {
     const { getByTestId } = renderPanel();
     fireEvent.press(getByTestId('btn-what-planning'));
-    expect(onClose).toHaveBeenCalled();
+    expect(onLeave).toHaveBeenCalled();
     expect(onOpenPlanning).toHaveBeenCalled();
   });
 });

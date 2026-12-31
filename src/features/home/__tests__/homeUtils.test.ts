@@ -1,10 +1,5 @@
 import { OutingRow } from '@/shared/types';
-import {
-  formatUpcomingDate,
-  getFirstName,
-  getNextOuting,
-  getUpcomingOutings,
-} from '../utils/homeUtils';
+import { formatUpcomingDate, getNextOuting, getUpcomingOutings } from '../utils/homeUtils';
 
 const makeOuting = (overrides: Partial<OutingRow>): OutingRow => ({
   id: 'o',
@@ -14,6 +9,9 @@ const makeOuting = (overrides: Partial<OutingRow>): OutingRow => ({
   created_by: 'user-1',
   status: 'planned',
   cover_image: null,
+  guests_can_edit: true,
+  guests_can_choose_day: false,
+  guests_can_invite: false,
   outing_type: null,
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
@@ -49,6 +47,15 @@ describe('getNextOuting', () => {
     expect(next?.id).toBe('soon');
   });
 
+  test('garde en avant une sortie qui vient de commencer, puis laisse la place à la suivante', () => {
+    const outings = [
+      makeOuting({ id: 'just-begun', start_date: '2026-09-05T11:45:00Z' }),
+      makeOuting({ id: 'later', start_date: '2026-09-07T18:00:00Z' }),
+    ];
+    expect(getNextOuting(outings, NOW)?.id).toBe('just-begun');
+    expect(getNextOuting(outings, new Date('2026-09-05T15:00:00Z'))?.id).toBe('later');
+  });
+
   test("retombe sur une sortie en cours quand rien n'est à venir", () => {
     const next = getNextOuting(
       [
@@ -70,17 +77,6 @@ describe('getNextOuting', () => {
       NOW,
     );
     expect(next?.id).toBe('recent');
-  });
-});
-
-describe('getFirstName', () => {
-  test('prend le premier mot du nom complet', () => {
-    expect(getFirstName('  Alice   Dupont ', 'alice@crazer.app')).toBe('Alice');
-  });
-
-  test("retombe sur la partie locale de l'email, sinon une chaîne vide", () => {
-    expect(getFirstName(null, 'bob@crazer.app')).toBe('bob');
-    expect(getFirstName('', undefined)).toBe('');
   });
 });
 

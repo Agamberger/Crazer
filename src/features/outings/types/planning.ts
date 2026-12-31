@@ -55,7 +55,8 @@ export interface DayPlanning {
 export interface StepSchedule {
   id: string;
   scheduledFor: string;
-  durationMin: number;
+  /** `null` keeps the one it has. */
+  durationMin: number | null;
 }
 
 /** A retained activity to turn into a step. */

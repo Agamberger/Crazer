@@ -2,15 +2,16 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Badge, Button, Card, IconButton, InlineAlert } from '@/shared/components';
 import { spacing } from '@/shared/theme';
-import { formatDuration } from '../PlannedOutingCard';
+import { formatDuration } from '../../utils/timeUtils';
 import { MoveDirection, PlanningStepView, StepAttendance } from '../../types/planning';
 import { describeAttendanceDetail, StepAttendanceList } from './StepAttendanceList';
 
 export interface PlanningStepCardProps {
   view: PlanningStepView;
+  /** First, or last, of the steps to come. */
   isFirst: boolean;
   isLast: boolean;
-  /** Organizer: shows the reorder and duration actions. */
+  /** Organizer: shows the reorder and duration actions (as long as the step is not over). */
   canEdit: boolean;
   isSaving: boolean;
   onMove: (stepId: string, direction: MoveDirection) => void;
@@ -33,6 +34,7 @@ export const PlanningStepCard: React.FC<PlanningStepCardProps> = ({
 }) => {
   const { step } = view;
   const id = step.id;
+  const hasStarted = step.started_at !== null;
   return (
     <Card testID={`planning-step-${id}`} style={styles.card}>
       <View style={styles.header}>
@@ -58,14 +60,14 @@ export const PlanningStepCard: React.FC<PlanningStepCardProps> = ({
           testID={`planning-warning-${id}`}
         />
       ) : null}
-      {canEdit ? (
+      {canEdit && !step.finished_at ? (
         <View style={styles.actions}>
           <IconButton
             icon="arrow-up"
             size="sm"
             variant="surface"
             accessibilityLabel={`Avancer ${step.title}`}
-            disabled={isFirst || isSaving}
+            disabled={isFirst || hasStarted || isSaving}
             onPress={() => onMove(id, 'up')}
             testID={`planning-move-up-${id}`}
           />
@@ -74,7 +76,7 @@ export const PlanningStepCard: React.FC<PlanningStepCardProps> = ({
             size="sm"
             variant="surface"
             accessibilityLabel={`Reculer ${step.title}`}
-            disabled={isLast || isSaving}
+            disabled={isLast || hasStarted || isSaving}
             onPress={() => onMove(id, 'down')}
             testID={`planning-move-down-${id}`}
           />

@@ -77,6 +77,11 @@ describe('Avatar', () => {
     expect(getByTestId('av-image').props.source).toEqual({ uri: 'https://x/nouvelle.png' });
   });
 
+  it('prend la couleur de la personne et un diamètre libre', () => {
+    const { getByTestId } = render(<Avatar name="A" tint="#FF8A5C" size={60} testID="av" />);
+    expect(getByTestId('av')).toHaveStyle({ backgroundColor: '#FF8A5C', height: 60, width: 60 });
+  });
+
   it('affiche la pastille en ligne', () => {
     const { getByTestId } = render(<Avatar name="A" online testID="av" />);
     expect(getByTestId('av-online')).toBeTruthy();

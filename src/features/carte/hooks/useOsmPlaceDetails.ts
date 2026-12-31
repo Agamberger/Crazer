@@ -1,38 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { fetchOsmPlaceDetails, OsmPlaceDetails } from '../services/osmPlacesService';
+import { fetchOsmPlaceDetails } from '../services/osmPlacesService';
 import { useMapStore } from '../store/useMapStore';
 import { PlaceItem, UNKNOWN_PLACE_ADDRESS } from '../types/carte';
-import { TILE_PLACE_ID_PREFIX } from '../utils/tilePois';
+import { applyOsmDetails, osmLookupIdOf } from '../utils/osmPlaceItem';
 
 /** Address shown for a tile place until its details are known. */
 export const UNKNOWN_OSM_ADDRESS = UNKNOWN_PLACE_ADDRESS;
 
 /** Status of the details of the selected OpenStreetMap place. */
 export type OsmDetailsStatus = 'idle' | 'loading' | 'ready' | 'unavailable';
-
-const applyDetails = (place: PlaceItem, details: OsmPlaceDetails): PlaceItem => ({
-  ...place,
-  address: details.address ?? place.address,
-  openingHours: details.openingHours ?? place.openingHours,
-  phone: details.phone ?? place.phone,
-  website: details.website ?? place.website,
-  osmDetails: details,
-});
-
-/**
- * Id under which the details of a place are looked up: the map id of its OSM element (a saved
- * place keeps it in `osmTileId`), else its own id (found again by name and position).
- *
- * @param place - place selected on the map, or `null`
- * @returns the id, or `null` when the place is not an OSM place
- */
-const osmLookupIdOf = (place: PlaceItem | null): string | null => {
-  if (!place) return null;
-  if (place.id.startsWith(TILE_PLACE_ID_PREFIX) || place.source === 'osm') {
-    return place.osmTileId ?? place.id;
-  }
-  return null;
-};
 
 /**
  * Completes the selected OpenStreetMap place with its OSM details (address, hours, contact,
@@ -75,7 +51,9 @@ export function useOsmPlaceDetails(place: PlaceItem | null): OsmDetailsStatus {
         }
         setStatus('ready');
         const { places, setPlaces } = useMapStore.getState();
-        setPlaces(places.map((item) => (item.id === placeId ? applyDetails(item, details) : item)));
+        setPlaces(
+          places.map((item) => (item.id === placeId ? applyOsmDetails(item, details) : item)),
+        );
       })
       .catch(() => {
         if (isCurrent) setStatus('unavailable');

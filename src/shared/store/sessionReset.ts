@@ -61,3 +61,32 @@ export function resetUserScopedStores(): void {
     }
   });
 }
+
+type BeforeLogoutFn = () => Promise<void>;
+
+const beforeLogoutHandlers = new Set<BeforeLogoutFn>();
+
+/**
+ * Registers work that needs the user's session and must run *before* signing out
+ * (e.g. detaching this device's push token, which RLS only lets the signed-in user do).
+ * Returns a function that unregisters the handler.
+ */
+export function registerBeforeLogout(handler: BeforeLogoutFn): () => void {
+  beforeLogoutHandlers.add(handler);
+  return () => {
+    beforeLogoutHandlers.delete(handler);
+  };
+}
+
+/** Runs every before-logout handler; a failing one never blocks the sign-out. */
+export async function runBeforeLogout(): Promise<void> {
+  await Promise.all(
+    [...beforeLogoutHandlers].map(async (handler) => {
+      try {
+        await handler();
+      } catch (err: unknown) {
+        console.warn('[sessionReset] Échec d’une tâche avant déconnexion', err);
+      }
+    }),
+  );
+}

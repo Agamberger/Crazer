@@ -18,10 +18,9 @@ export const WhatDetailsSection: React.FC<WhatDetailsSectionProps> = ({ outing, 
   const [isSaving, setIsSaving] = useState(false);
   const [feedback, setFeedback] = useState<PanelFeedback | null>(null);
 
-  useEffect(() => {
-    setDescription(outing.description ?? '');
-    setStatus(outing.status);
-  }, [outing.description, outing.status]);
+  // One effect per field: the outing starting must not erase a description being typed.
+  useEffect(() => setDescription(outing.description ?? ''), [outing.description]);
+  useEffect(() => setStatus(outing.status), [outing.status]);
 
   if (!isOrganizer) {
     const config = OUTING_STATUS_CONFIG[outing.status];
@@ -42,7 +41,8 @@ export const WhatDetailsSection: React.FC<WhatDetailsSectionProps> = ({ outing, 
     setIsSaving(true);
     const updated = await updateOuting(outing.id, {
       description: trimmed ? trimmed : null,
-      status,
+      // Someone may have started the outing since: only a status chosen here is sent.
+      ...(status !== outing.status ? { status } : {}),
     });
     setIsSaving(false);
     setFeedback(

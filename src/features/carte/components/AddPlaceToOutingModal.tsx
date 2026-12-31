@@ -5,6 +5,7 @@ import { useOutingsStore } from '@/features/outings/store/useOutingsStore';
 import { useVisibleOutings } from '@/features/outings/hooks/useVisibleOutings';
 import { toast } from '@/shared/store/useToastStore';
 import { OutingRow, PlannedOutingInsert, PlannedOutingRow } from '@/shared/types';
+import { isActiveOuting } from '@/shared/utils/outingUtils';
 import { ensurePlaceExists } from '../services/placeService';
 import { useMapStore } from '../store/useMapStore';
 import { PlaceItem } from '../types/carte';
@@ -26,9 +27,6 @@ export interface AddPlaceToOutingModalProps {
    */
   onCreateNewOuting: (place: PlaceItem) => Promise<void> | void;
 }
-
-const isActiveOuting = (outing: OutingRow) =>
-  outing.status !== 'done' && outing.status !== 'cancelled';
 
 export const AddPlaceToOutingModal: React.FC<AddPlaceToOutingModalProps> = ({
   visible,

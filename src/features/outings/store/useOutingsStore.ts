@@ -8,6 +8,7 @@ import {
   PlannedOutingRow,
   PlannedOutingUpdate,
 } from '@/shared/types';
+import { notInThePast } from '@/shared/utils/outingUtils';
 import { outingService } from '../services/outingService';
 import { resolveStepBaseDate } from '../services/stepBaseDate';
 
@@ -28,8 +29,15 @@ interface OutingsState {
 
   fetchOutings: () => Promise<OutingRow[]>;
   fetchOutingById: (id: string) => Promise<OutingRow | null>;
+  /**
+   * Reloads an outing and its steps without any loading or error state, for what the user did
+   * not ask for (live updates): nothing changes when it fails.
+   */
+  refreshOuting: (id: string) => Promise<void>;
   createOuting: (userId: string) => Promise<OutingRow>;
   updateOuting: (id: string, updates: OutingUpdate) => Promise<OutingRow | null>;
+  /** Chooses the day, or takes it back (`null`); resolves with `null` on failure. */
+  setOutingDate: (id: string, startDate: string | null) => Promise<OutingRow | null>;
   deleteOuting: (id: string) => Promise<boolean>;
   setSelectedOutingId: (id: string | null) => void;
   selectOuting: (id: string | null) => void;
@@ -99,6 +107,26 @@ export const useOutingsStore = create<OutingsState>((set, get) => ({
     }
   },
 
+  refreshOuting: async (id: string) => {
+    // Ignore les réponses arrivées après une déconnexion (compte suivant).
+    const setLive = bindSetToSession(set);
+    try {
+      const [outing, steps] = await Promise.all([
+        outingService.getOutingById(id),
+        outingService.fetchPlannedOutings(id),
+      ]);
+      setLive((state) => ({
+        outings: outing ? state.outings.map((o) => (o.id === id ? outing : o)) : state.outings,
+        plannedOutings:
+          state.selectedOutingId === id || state.selectedOutingId === null
+            ? steps
+            : state.plannedOutings,
+      }));
+    } catch {
+      // The outing stays as it was; the next update loads it again.
+    }
+  },
+
   createOuting: async (userId: string) => {
     // Ignore les réponses arrivées après une déconnexion (compte suivant).
     const setLive = bindSetToSession(set);
@@ -138,6 +166,23 @@ export const useOutingsStore = create<OutingsState>((set, get) => ({
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Erreur lors de la modification de la sortie';
+      setLive({ error: message, isLoading: false });
+      return null;
+    }
+  },
+
+  setOutingDate: async (id, startDate) => {
+    const setLive = bindSetToSession(set);
+    setLive({ isLoading: true, error: null });
+    try {
+      const updated = await outingService.setOutingDate(id, startDate);
+      setLive((state) => ({
+        outings: state.outings.map((o) => (o.id === id ? updated : o)),
+        isLoading: false,
+      }));
+      return updated;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Erreur lors du choix du jour';
       setLive({ error: message, isLoading: false });
       return null;
     }
@@ -218,7 +263,9 @@ export const useOutingsStore = create<OutingsState>((set, get) => ({
         const lastDate = new Date(lastStep.scheduled_for);
         const durationMin = lastStep.duration_min || 60;
         lastDate.setMinutes(lastDate.getMinutes() + durationMin);
-        scheduledFor = lastDate.toISOString();
+        scheduledFor = (
+          parentOuting ? notInThePast(parentOuting, lastDate) : lastDate
+        ).toISOString();
       }
 
       let createdBy: string | undefined = opts.userId || opts.created_by;

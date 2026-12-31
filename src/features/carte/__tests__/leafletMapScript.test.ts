@@ -1,5 +1,10 @@
 import { parseLeafletPois } from '../utils/tilePois';
-import { buildLeafletHtml, LeafletMapState, parseLeafletRegion } from '../utils/leafletMap';
+import {
+  buildLeafletHtml,
+  isLeafletUserMove,
+  LeafletMapState,
+  parseLeafletRegion,
+} from '../utils/leafletMap';
 import { MAP_STYLE_URLS } from '../constants';
 import { PlaceItem } from '../types/carte';
 
@@ -176,6 +181,10 @@ const loadMap = (state: LeafletMapState) => {
       .map(([data]: [string]) => parseLeafletRegion(data))
       .filter((region): region is NonNullable<typeof region> => region !== null);
 
+  const fireMap = (event: string) => (handlers[event] ?? []).forEach((handler) => handler());
+  const userMoves = () =>
+    postMessage.mock.calls.filter(([data]: [string]) => isLeafletUserMove(data)).length;
+
   const fireGl = (event: string) => (glHandlers[event] ?? []).forEach((handler) => handler());
   const poiMessages = () =>
     postMessage.mock.calls
@@ -195,6 +204,8 @@ const loadMap = (state: LeafletMapState) => {
     update,
     moveTo,
     regions,
+    fireMap,
+    userMoves,
     gl,
     fireGl,
     poiMessages,
@@ -226,6 +237,28 @@ describe('Carte Leaflet — centrage', () => {
     // L'utilisateur reclique sur le même lieu après avoir déplacé la carte.
     update({ ...baseState, center: toulouse, centerVersion: 2 });
     expect(map.flyTo).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Leaflet map: moved by the user', () => {
+  const toulouse = { latitude: 43.6, longitude: 1.44, zoomLevel: 14 };
+
+  test('says so when they drag it or zoom, not when it is centred by the app', () => {
+    const { map, update, fireMap, userMoves } = loadMap(baseState);
+    map.flyTo.mockImplementation(() => fireMap('movestart'));
+    update({ ...baseState, center: toulouse, centerVersion: 1 });
+    fireMap('moveend');
+    expect(userMoves()).toBe(0);
+    fireMap('movestart');
+    expect(userMoves()).toBe(1);
+  });
+
+  test('says so when they catch it on its way', () => {
+    const { map, update, fireMap, userMoves } = loadMap(baseState);
+    map.flyTo.mockImplementation(() => fireMap('movestart'));
+    update({ ...baseState, center: toulouse, centerVersion: 1 });
+    fireMap('dragstart');
+    expect(userMoves()).toBe(1);
   });
 });
 

@@ -55,8 +55,9 @@ export const OutingPlanning: React.FC<OutingPlanningProps> = ({ outingId, onClos
   }
 
   const { planning } = plan;
-  const canSuggest =
-    !!planning && (planning.steps.length > 0 || planning.unplacedActivities.length > 0);
+  /** The steps that can still be reordered. */
+  const upcoming = planning?.steps.filter(({ step }) => !step.started_at) ?? [];
+  const canSuggest = !!planning && (upcoming.length > 0 || planning.unplacedActivities.length > 0);
 
   return (
     <Screen
@@ -67,9 +68,9 @@ export const OutingPlanning: React.FC<OutingPlanningProps> = ({ outingId, onClos
     >
       <AppText variant="h2">{plan.outing.title}</AppText>
       <AppText color="secondary">
-        {plan.isOrganizer
+        {plan.canEdit
           ? 'Place les activités retenues dans la journée : l’app propose des horaires selon les dispos de chacun, tu choisis l’ordre. Tout le monde voit le planning en direct.'
-          : 'Le planning de la journée, mis à jour en direct par l’organisateur.'}
+          : 'Le planning de la journée, mis à jour en direct.'}
       </AppText>
 
       {plan.days.length > 1 ? (
@@ -96,7 +97,7 @@ export const OutingPlanning: React.FC<OutingPlanningProps> = ({ outingId, onClos
             Début conseillé : {planning.suggestedStart} (quand la majorité est dispo)
           </AppText>
 
-          {plan.isOrganizer ? (
+          {plan.canEdit ? (
             <>
               <ChipGroup
                 label="Trajet entre deux activités"
@@ -121,7 +122,7 @@ export const OutingPlanning: React.FC<OutingPlanningProps> = ({ outingId, onClos
               icon="time-outline"
               title="Rien de prévu ce jour-là"
               description={
-                plan.isOrganizer
+                plan.canEdit
                   ? 'Place une activité retenue ou propose des horaires.'
                   : 'L’organisateur n’a encore rien placé.'
               }
@@ -129,14 +130,14 @@ export const OutingPlanning: React.FC<OutingPlanningProps> = ({ outingId, onClos
             />
           ) : (
             <View testID="planning-steps">
-              {planning.steps.map((view, index) => (
+              {planning.steps.map((view) => (
                 <React.Fragment key={view.step.id}>
                   <PlanningGapRow gap={view.gapBefore} testID={`planning-gap-${view.step.id}`} />
                   <PlanningStepCard
                     view={view}
-                    isFirst={index === 0}
-                    isLast={index === planning.steps.length - 1}
-                    canEdit={plan.isOrganizer}
+                    isFirst={view === upcoming[0]}
+                    isLast={view === upcoming[upcoming.length - 1]}
+                    canEdit={plan.canEdit}
                     isSaving={plan.isSaving}
                     onMove={(id, direction) => void plan.move(id, direction)}
                     onEditDuration={setEditedStep}
@@ -148,16 +149,16 @@ export const OutingPlanning: React.FC<OutingPlanningProps> = ({ outingId, onClos
 
           <UnplacedActivitiesSection
             activities={planning.unplacedActivities}
-            canPlace={plan.isOrganizer}
+            canPlace={plan.canEdit}
             isSaving={plan.isSaving}
             onPlace={(id) => void plan.place(id)}
           />
 
           {plan.canSetMyAvailability ? (
             <MyAvailabilityCard
-              slot={plan.mySlot}
+              slots={plan.mySlots}
               isSaving={plan.isSaving}
-              onSave={(range) => void plan.saveMyAvailability(range)}
+              onSave={(slots) => void plan.saveMyAvailability(slots)}
             />
           ) : null}
         </>

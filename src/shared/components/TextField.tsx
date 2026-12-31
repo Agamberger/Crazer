@@ -1,13 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { forwardRef, useState } from 'react';
 import { StyleProp, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
-import { iconSizes, makeStyles, radii, spacing, typography, useTheme } from '@/shared/theme';
+import { iconSizes, useTheme, withAlpha } from '@/shared/theme';
+import { useTextFieldStyles } from './TextField.styles';
 import { TextFieldFooter } from './TextFieldFooter';
 import { TextFieldTrailingIcon } from './TextFieldTrailingIcon';
 import { IconName } from './types';
 
 /** `default` : champ encadré ; `title` : grand titre éditable, simplement souligné. */
 export type TextFieldVariant = 'default' | 'title';
+
+/** `onPrimary` : posé sur un fond de la couleur principale (ticket). */
+export type TextFieldTone = 'default' | 'onPrimary';
 
 export interface TextFieldProps extends TextInputProps {
   label?: string;
@@ -25,6 +29,7 @@ export interface TextFieldProps extends TextInputProps {
   /** Hauteur minimale en mode `multiline` (zone de texte). Par défaut : 96. */
   minHeight?: number;
   variant?: TextFieldVariant;
+  tone?: TextFieldTone;
   containerStyle?: StyleProp<ViewStyle>;
 }
 
@@ -50,20 +55,25 @@ export const TextField = forwardRef<React.ComponentRef<typeof TextInput>, TextFi
       multiline = false,
       minHeight = 96,
       variant = 'default',
+      tone = 'default',
       accessibilityLabel,
       testID,
       ...props
     },
     ref,
   ) => {
-    const styles = useStyles();
+    const styles = useTextFieldStyles();
     const { colors } = useTheme();
 
     const [isFocused, setIsFocused] = useState(false);
     const [isSecureVisible, setIsSecureVisible] = useState(false);
 
     const isTitle = variant === 'title';
-    const borderColor = error ? colors.error : isFocused ? colors.primary : colors.border;
+    const isOnPrimary = tone === 'onPrimary';
+    const restColor = isOnPrimary ? withAlpha(colors.onPrimary, 0.35) : colors.border;
+    const focusColor = isOnPrimary ? colors.onPrimary : colors.primary;
+    const borderColor = error ? colors.error : isFocused ? focusColor : restColor;
+    const mutedColor = isOnPrimary ? withAlpha(colors.onPrimary, 0.8) : colors.textMuted;
 
     return (
       <View style={[styles.container, containerStyle]}>
@@ -71,6 +81,7 @@ export const TextField = forwardRef<React.ComponentRef<typeof TextInput>, TextFi
         <View
           style={[
             styles.inputWrapper,
+            isOnPrimary && styles.inputWrapperOnPrimary,
             isTitle && styles.inputWrapperTitle,
             { borderColor },
             multiline && styles.inputWrapperMultiline,
@@ -82,7 +93,7 @@ export const TextField = forwardRef<React.ComponentRef<typeof TextInput>, TextFi
             <Ionicons
               name={leftIcon}
               size={iconSizes.md}
-              color={colors.textMuted}
+              color={mutedColor}
               style={styles.leftIcon}
             />
           ) : null}
@@ -91,12 +102,13 @@ export const TextField = forwardRef<React.ComponentRef<typeof TextInput>, TextFi
             style={[
               styles.input,
               isTitle && styles.inputTitle,
+              isOnPrimary && styles.inputOnPrimary,
               multiline && [styles.inputMultiline, { minHeight }],
               style,
             ]}
             multiline={multiline}
-            placeholderTextColor={colors.textMuted}
-            selectionColor={colors.primaryText}
+            placeholderTextColor={mutedColor}
+            selectionColor={isOnPrimary ? colors.onPrimary : colors.primaryText}
             editable={editable}
             value={value}
             maxLength={maxLength}
@@ -116,6 +128,7 @@ export const TextField = forwardRef<React.ComponentRef<typeof TextInput>, TextFi
           />
           <TextFieldTrailingIcon
             icon={rightIcon}
+            color={mutedColor}
             onPress={onPressRightIcon}
             isPassword={isPassword}
             isSecureVisible={isSecureVisible}
@@ -136,58 +149,3 @@ export const TextField = forwardRef<React.ComponentRef<typeof TextInput>, TextFi
 );
 
 TextField.displayName = 'TextField';
-
-const useStyles = makeStyles(({ colors }) => ({
-  container: {
-    marginBottom: spacing.md,
-  },
-  disabled: {
-    opacity: 0.5,
-  },
-  input: {
-    color: colors.textPrimary,
-    flex: 1,
-    fontSize: typography.fontSizes.md + 1,
-    ...typography.weight.semibold,
-    // On web an <input> has an intrinsic width: without minWidth 0 it overflows its container.
-    minWidth: 0,
-    minHeight: 52,
-    paddingVertical: spacing.sm + 2,
-  },
-  inputTitle: {
-    fontSize: typography.fontSizes.xxl,
-    ...typography.heading,
-    minHeight: 0,
-    paddingVertical: spacing.xs,
-  },
-  inputMultiline: {
-    textAlignVertical: 'top',
-  },
-  inputWrapper: {
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radii.lg,
-    borderWidth: 1.5,
-    flexDirection: 'row',
-    paddingHorizontal: spacing.md,
-  },
-  inputWrapperTitle: {
-    backgroundColor: colors.transparent,
-    borderBottomWidth: 1.5,
-    borderRadius: 0,
-    borderWidth: 0,
-    paddingHorizontal: spacing.xs,
-  },
-  inputWrapperMultiline: {
-    alignItems: 'flex-start',
-  },
-  label: {
-    color: colors.textSecondary,
-    fontSize: typography.fontSizes.sm - 1,
-    ...typography.weight.medium,
-    marginBottom: spacing.xs + 2,
-  },
-  leftIcon: {
-    marginRight: spacing.sm,
-  },
-}));

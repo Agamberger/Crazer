@@ -8,6 +8,12 @@ describe('PlannedOutingsTimeline Component', () => {
   const mockPlannedOutings: PlannedOutingRow[] = [
     {
       activity_id: null,
+      choice_status: null,
+      decided_option_id: null,
+      question_title: null,
+      started_at: null,
+      finished_at: null,
+      ended_outing: false,
       id: 'po-2',
       outing_id: 'out-1',
       title: 'Dîner Burger',
@@ -23,6 +29,12 @@ describe('PlannedOutingsTimeline Component', () => {
     },
     {
       activity_id: null,
+      choice_status: null,
+      decided_option_id: null,
+      question_title: null,
+      started_at: null,
+      finished_at: null,
+      ended_outing: false,
       id: 'po-1',
       outing_id: 'out-1',
       title: 'Apéro Bar',
@@ -38,6 +50,12 @@ describe('PlannedOutingsTimeline Component', () => {
     },
     {
       activity_id: null,
+      choice_status: null,
+      decided_option_id: null,
+      question_title: null,
+      started_at: null,
+      finished_at: null,
+      ended_outing: false,
       id: 'po-3',
       outing_id: 'out-1',
       title: 'Soirée Dansante',
@@ -163,5 +181,20 @@ describe('PlannedOutingsTimeline Component', () => {
         title: 'Apéro Bar',
       }),
     );
+  });
+
+  it('says what the group did, whatever was planned', () => {
+    const [step, other] = mockPlannedOutings;
+    const { getByText, queryByText } = render(
+      <PlannedOutingsTimeline
+        plannedOutings={[
+          { ...other, started_at: other.scheduled_for, finished_at: step.scheduled_for },
+          { ...step, started_at: step.scheduled_for },
+        ]}
+      />,
+    );
+    expect(getByText('✅ Fait')).toBeTruthy();
+    expect(getByText('📍 En cours')).toBeTruthy();
+    expect(queryByText('⏳ En attente')).toBeNull();
   });
 });

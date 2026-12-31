@@ -4,12 +4,15 @@ import { useOutingsStore } from '../store/useOutingsStore';
 import { DayRecap } from '../types/scheduling';
 import { buildStartDate } from '../utils/availabilityUtils';
 
+/** A day with the hours kept for the group. */
+export type DayToChoose = Pick<DayRecap, 'day' | 'commonSlot'>;
+
 export interface UseDayChoiceResult {
   isSaving: boolean;
   /** Day waiting for « continuer sans tout le monde ? », `null` otherwise. */
-  pendingChoice: DayRecap | null;
+  pendingChoice: DayToChoose | null;
   /** Chooses a day; asks for a confirmation first while some invitees have not answered. */
-  chooseDay: (recap: DayRecap) => void;
+  chooseDay: (choice: DayToChoose) => void;
   confirmPendingChoice: () => Promise<void>;
   cancelPendingChoice: () => void;
   /** Removes the chosen date: the outing becomes an undated `draft` again. */
@@ -17,8 +20,7 @@ export interface UseDayChoiceResult {
 }
 
 /**
- * The organizer's choice of the outing day: `start_date` = day + start of the common slot,
- * status `planned`.
+ * The choice of the outing day: `start_date` = day + start of the common slot, status `planned`.
  * @param outingId the outing.
  * @param pendingCount invitees who have not answered yet.
  * @param onPlanned called once a day is saved.
@@ -32,17 +34,14 @@ export const useDayChoice = (
   notify = true,
   onFailed?: () => void,
 ): UseDayChoiceResult => {
-  const updateOuting = useOutingsStore((state) => state.updateOuting);
-  const [pendingChoice, setPendingChoice] = useState<DayRecap | null>(null);
+  const setOutingDate = useOutingsStore((state) => state.setOutingDate);
+  const [pendingChoice, setPendingChoice] = useState<DayToChoose | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  const confirmDay = async (recap: DayRecap) => {
-    if (!recap.commonSlot) return;
+  const confirmDay = async ({ day, commonSlot }: DayToChoose) => {
+    if (!commonSlot) return;
     setIsSaving(true);
-    const updated = await updateOuting(outingId, {
-      start_date: buildStartDate(recap.day, recap.commonSlot.start),
-      status: 'planned',
-    });
+    const updated = await setOutingDate(outingId, buildStartDate(day, commonSlot.start));
     setIsSaving(false);
     setPendingChoice(null);
     if (updated) {
@@ -56,7 +55,7 @@ export const useDayChoice = (
 
   const clearDay = async () => {
     setIsSaving(true);
-    const updated = await updateOuting(outingId, { start_date: null, status: 'draft' });
+    const updated = await setOutingDate(outingId, null);
     setIsSaving(false);
     return updated !== null;
   };
@@ -64,9 +63,9 @@ export const useDayChoice = (
   return {
     isSaving,
     pendingChoice,
-    chooseDay: (recap) => {
-      if (pendingCount > 0) setPendingChoice(recap);
-      else void confirmDay(recap);
+    chooseDay: (choice) => {
+      if (pendingCount > 0) setPendingChoice(choice);
+      else void confirmDay(choice);
     },
     confirmPendingChoice: () => (pendingChoice ? confirmDay(pendingChoice) : Promise.resolve()),
     cancelPendingChoice: () => setPendingChoice(null),

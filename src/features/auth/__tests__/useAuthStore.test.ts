@@ -1,6 +1,7 @@
 import { act } from '@testing-library/react-native';
 import { Session } from '@supabase/supabase-js';
 import { useAuthStore } from '../store/useAuthStore';
+import { registerBeforeLogout } from '@/shared/store/sessionReset';
 import { authService } from '../services/authService';
 
 jest.mock('../services/authService', () => ({
@@ -91,5 +92,22 @@ describe('useAuthStore', () => {
     expect(state.user).toBeNull();
     expect(state.session).toBeNull();
     expect(state.isLoading).toBe(false);
+  });
+
+  it('détache les tâches de session (jeton push) avant de fermer la session', async () => {
+    const order: string[] = [];
+    const unregister = registerBeforeLogout(async () => {
+      order.push('before-logout');
+    });
+    (authService.signOut as jest.Mock).mockImplementation(async () => {
+      order.push('sign-out');
+    });
+
+    await act(async () => {
+      await useAuthStore.getState().logout();
+    });
+
+    expect(order).toEqual(['before-logout', 'sign-out']);
+    unregister();
   });
 });

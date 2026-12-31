@@ -1,7 +1,12 @@
 import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import OutingsScreen from '../sorties';
-import { useOutingSchedulingStore, useOutingsStore } from '@/features/outings';
+import {
+  OutingInvitation,
+  outingSchedulingService,
+  useOutingSchedulingStore,
+  useOutingsStore,
+} from '@/features/outings';
 import { OutingRow } from '@/shared/types';
 import { useRouter } from 'expo-router';
 
@@ -41,13 +46,24 @@ describe('OutingsScreen (Outings Tab)', () => {
     created_by: 'test-user-id',
     status: 'planned',
     cover_image: null,
+    guests_can_edit: true,
+    guests_can_choose_day: false,
+    guests_can_invite: false,
     outing_type: null,
     created_at: '2026-08-24T18:00:00Z',
     updated_at: '2026-08-24T18:00:00Z',
   };
 
+  const mockInvitation: OutingInvitation = {
+    outing: mockOuting,
+    invitedBy: { id: 'maceo', name: 'Macéo', avatarUrl: null },
+    proposedDays: [],
+    invitedAt: mockOuting.created_at,
+  };
+
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.spyOn(outingSchedulingService, 'subscribeToMyInvitations').mockReturnValue(jest.fn());
     useOutingsStore.setState({
       outings: [],
       isLoading: false,
@@ -98,11 +114,9 @@ describe('OutingsScreen (Outings Tab)', () => {
     expect(useRouter().push).toHaveBeenCalledWith('/outing/create');
   });
 
-  it('lists pending invitations and opens the join flow', () => {
+  it('lists pending invitations and opens the outing, where they are answered', () => {
     useOutingSchedulingStore.setState({
-      invitations: [
-        { outing: mockOuting, organizerName: 'Macéo', invitedAt: mockOuting.created_at },
-      ],
+      invitations: [mockInvitation],
     });
     const { getByTestId } = render(<OutingsScreen />);
 
@@ -110,7 +124,7 @@ describe('OutingsScreen (Outings Tab)', () => {
     fireEvent.press(getByTestId('invitation-out-1'));
 
     expect(useRouter().push).toHaveBeenCalledWith({
-      pathname: '/outing/[id]/join',
+      pathname: '/outing/[id]',
       params: { id: 'out-1' },
     });
   });
@@ -143,9 +157,7 @@ describe('OutingsScreen (Outings Tab)', () => {
 
     it('garde les invitations en attente visibles dans l’agenda', () => {
       useOutingSchedulingStore.setState({
-        invitations: [
-          { outing: mockOuting, organizerName: 'Macéo', invitedAt: mockOuting.created_at },
-        ],
+        invitations: [mockInvitation],
       });
       const { getByTestId } = render(<OutingsScreen />);
 
