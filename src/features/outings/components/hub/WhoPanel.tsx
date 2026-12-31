@@ -1,13 +1,16 @@
 import React from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
-import { AppModal, Button, InlineAlert } from '@/shared/components';
+import { AppModal, Button } from '@/shared/components';
 import { spacing } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
 import { useInviteFriends } from '../../hooks/useInviteFriends';
 import { useMyAnswer } from '../../hooks/useMyAnswer';
+import { useReminders } from '../../hooks/useReminders';
+import { OutingRights } from '../../types/outingRights';
 import { OutingMember, OutingScheduling } from '../../types/scheduling';
-import { InviteFriendsStep } from '../scheduling/InviteFriendsStep';
-import { MembersList } from '../scheduling/MembersList';
+import { inviteActionLabel, toTicketPerson } from '../../utils/inviteeUtils';
+import { InvitePeople } from '../scheduling/InvitePeople';
+import { MembersGrid } from '../scheduling/MembersGrid';
 import { MyAnswerSection } from './MyAnswerSection';
 
 export interface WhoPanelProps {
@@ -18,11 +21,12 @@ export interface WhoPanelProps {
   scheduling: OutingScheduling | null;
   userId: string | null;
   isOrganizer: boolean;
+  rights: OutingRights;
 }
 
 /**
- * « Qui ? » panel of the hub: members with their answer; a member answers (or changes their
- * answer), the organizer invites more friends.
+ * « Qui vient ? » page of an outing: everybody invited with their answer; a member answers (or
+ * changes their answer), and those who may invite add friends, chosen as for a new outing.
  */
 export const WhoPanel: React.FC<WhoPanelProps> = ({
   visible,
@@ -32,15 +36,35 @@ export const WhoPanel: React.FC<WhoPanelProps> = ({
   scheduling,
   userId,
   isOrganizer,
+  rights,
 }) => {
-  const invitation = useInviteFriends(outing, members, visible && isOrganizer);
+  const invitation = useInviteFriends(outing, members, visible && rights.canInvite);
   const myAnswer = useMyAnswer(outing, scheduling, userId, isOrganizer);
-  const count = invitation.selectedIds.length;
+  const reminders = useReminders(outing, visible && rights.canRemind);
+  const { invitees } = invitation;
+
+  const people = (
+    <>
+      {myAnswer.canAnswer && myAnswer.myStatus ? (
+        <MyAnswerSection
+          myStatus={myAnswer.myStatus}
+          onAnswer={(response) => void myAnswer.answer(response)}
+          disabled={myAnswer.isSaving}
+          feedback={myAnswer.feedback}
+        />
+      ) : null}
+      <MembersGrid
+        members={members}
+        userId={userId}
+        reminders={rights.canRemind ? reminders : undefined}
+      />
+    </>
+  );
 
   const footer =
-    isOrganizer && count > 0 ? (
+    rights.canInvite && invitees.length > 0 ? (
       <Button
-        title={`Inviter ${count} ami${count > 1 ? 's' : ''}`}
+        title={inviteActionLabel(invitees.map(toTicketPerson))}
         fullWidth
         loading={invitation.isInviting}
         onPress={() => void invitation.invite()}
@@ -54,50 +78,25 @@ export const WhoPanel: React.FC<WhoPanelProps> = ({
       visible={visible}
       onClose={onClose}
       variant="slideOver"
-      title="Qui ?"
+      title="Qui vient ?"
       footer={footer}
       testID="hub-who-panel"
     >
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {myAnswer.myStatus ? (
-          <MyAnswerSection
-            myStatus={myAnswer.myStatus}
-            onAnswer={(response) => void myAnswer.answer(response)}
-            disabled={myAnswer.isSaving}
-            feedback={myAnswer.feedback}
-          />
-        ) : null}
-        <MembersList members={members} />
-        {invitation.feedback ? (
-          <InlineAlert
-            tone={invitation.feedback.tone}
-            message={invitation.feedback.message}
-            testID="hub-invite-feedback"
-          />
-        ) : null}
-        {isOrganizer ? (
-          <InviteFriendsStep
-            heading="Inviter des amis"
-            description="Ils recevront une invitation à rejoindre la sortie."
-            emptyTitle="Personne d'autre à inviter"
-            emptyDescription="Tous tes amis sont déjà invités."
-            friends={invitation.invitableFriends}
-            selectedIds={invitation.selectedIds}
-            onChange={invitation.setSelectedIds}
-            isLoading={invitation.isLoadingFriends}
-          />
-        ) : null}
-      </ScrollView>
+      {rights.canInvite ? (
+        <InvitePeople invitation={invitation}>{people}</InvitePeople>
+      ) : (
+        <ScrollView contentContainerStyle={styles.content}>{people}</ScrollView>
+      )}
     </AppModal>
   );
 };
 
 const styles = StyleSheet.create({
+  content: {
+    gap: spacing.lg,
+    paddingBottom: spacing.lg,
+  },
   footerButton: {
     flex: 1,
-  },
-  content: {
-    gap: spacing.sm,
-    paddingBottom: spacing.lg,
   },
 });

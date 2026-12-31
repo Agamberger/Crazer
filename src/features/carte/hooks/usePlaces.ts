@@ -3,7 +3,7 @@
  *
  * Hook métier pour la feature carte.
  * Gère :
- *  - La géolocalisation de l'utilisateur (expo-location)
+ *  - La géolocalisation de l'utilisateur (`locateUser`)
  *  - Le chargement des places Supabase autour de la position
  *  - Le chargement des places de la zone visible de la carte (déplacement / zoom)
  *  - La recherche full-text avec debounce
@@ -12,48 +12,26 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import * as Location from 'expo-location';
 import { captureUserSession } from '@/shared/store/sessionReset';
+import { locateUser } from '../services/locationService';
 import { fetchNearbyPlaces, searchPlaces } from '../services/placeService';
 import { findSamePlace, mergeOsmPlaces } from '../utils/placeMerge';
 import { TILE_PLACE_ID_PREFIX } from '../utils/tilePois';
 import { PlaceItem, placeToPlaceItem } from '../types/carte';
 import { useMapStore } from '../store/useMapStore';
 import { MapVisibleArea } from '../utils/leafletMap';
+import {
+  AREA_DEBOUNCE_MS,
+  AREA_MAX_RESULTS,
+  areaRadius,
+  DEFAULT_RADIUS_M,
+} from '../utils/visibleArea';
 import { PlaceCategory, PlaceSearchResult, SearchPlacesParams } from '@/shared/types/place';
 
-// Rayon de recherche par défaut (2km)
-const DEFAULT_RADIUS_M = 2000;
 // Délai debounce pour la recherche texte (ms)
 const SEARCH_DEBOUNCE_MS = 300;
 // Position de repli si la géolocalisation échoue ou est refusée (France centre)
 const FALLBACK_LOCATION = { latitude: 46.603354, longitude: 1.888334 };
-// Délai avant de charger la zone visible : on attend la fin des déplacements successifs (ms)
-const AREA_DEBOUNCE_MS = 400;
-// Bornes du rayon de la zone visible (m) : au moins le rayon par défaut, au plus ~la France
-const MIN_AREA_RADIUS_M = DEFAULT_RADIUS_M;
-const MAX_AREA_RADIUS_M = 1_000_000;
-// Nombre maximal de lieux chargés pour une zone visible
-const AREA_MAX_RESULTS = 100;
-// Une « dernière position connue » plus vieille que ça n'est pas utilisée pour centrer la carte (ms)
-const LAST_KNOWN_MAX_AGE_MS = 2 * 60 * 1000;
-// Délai maximal pour obtenir une position (ms)
-const LOCATION_TIMEOUT_MS = 15_000;
-
-/**
- * Options de position. `maximumAge` et `timeout` ne sont lus que sur le web (navigator.geolocation) :
- * sans `maximumAge: 0`, expo-location web accepte une position en cache de n'importe quel âge,
- * éventuellement prise ailleurs.
- */
-const getCurrentPositionOptions = (): Location.LocationOptions & {
-  maximumAge: number;
-  timeout: number;
-} => ({
-  accuracy: Location.Accuracy.Balanced,
-  maximumAge: 0,
-  timeout: LOCATION_TIMEOUT_MS,
-});
-
 export interface UsePlacesReturn {
   /** Places chargées (format PlaceItem pour les composants UI) */
   isLoading: boolean;
@@ -163,39 +141,11 @@ export function usePlaces(): UsePlacesReturn {
     setIsLocating(true);
     setError(null);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        return null;
-      }
-
-      // Essayer d'abord la dernière position connue pour un centrage instantané
-      try {
-        const lastKnown = await Location.getLastKnownPositionAsync({
-          maxAge: LAST_KNOWN_MAX_AGE_MS,
-        });
-        if (lastKnown) {
-          const coords = {
-            latitude: lastKnown.coords.latitude,
-            longitude: lastKnown.coords.longitude,
-          };
-          setUserCoords(coords);
-          setUserLocation(coords);
-          setCenterRegion({ ...coords, zoomLevel: 14 });
-        }
-      } catch {
-        // Ignorer si indisponible
-      }
-
-      // Obtenir la position GPS exacte
-      const position = await Location.getCurrentPositionAsync(getCurrentPositionOptions());
-      const coords = {
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-      };
-      setUserCoords(coords);
-      setUserLocation(coords);
-      setCenterRegion({ ...coords, zoomLevel: 14 });
-      return coords;
+      return await locateUser((coords) => {
+        setUserCoords(coords);
+        setUserLocation(coords);
+        setCenterRegion({ ...coords, zoomLevel: 14 });
+      });
     } catch (err) {
       const current = useMapStore.getState().userLocation;
       if (current) {
@@ -266,9 +216,7 @@ export function usePlaces(): UsePlacesReturn {
       if (areaDebounceRef.current) {
         clearTimeout(areaDebounceRef.current);
       }
-      const radius = Math.round(
-        Math.min(MAX_AREA_RADIUS_M, Math.max(MIN_AREA_RADIUS_M, area.radiusM)),
-      );
+      const radius = areaRadius(area);
       areaDebounceRef.current = setTimeout(() => {
         areaDebounceRef.current = null;
         runPlacesRequest(

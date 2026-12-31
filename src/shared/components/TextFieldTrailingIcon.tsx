@@ -8,6 +8,8 @@ export interface TextFieldTrailingIconProps {
   /** Icon shown on the right (ignored when `isPassword`: the eye icon is used instead). */
   icon?: IconName;
   onPress?: () => void;
+  /** Muted text color by default. */
+  color?: string;
   /** Turns the icon into a show / hide password toggle. */
   isPassword: boolean;
   isSecureVisible: boolean;
@@ -20,12 +22,14 @@ export interface TextFieldTrailingIconProps {
 export const TextFieldTrailingIcon: React.FC<TextFieldTrailingIconProps> = ({
   icon,
   onPress,
+  color,
   isPassword,
   isSecureVisible,
   onToggleSecure,
   testID,
 }) => {
   const { colors } = useTheme();
+  const iconColor = color ?? colors.textMuted;
 
   const trailingIcon: IconName | undefined = isPassword
     ? isSecureVisible
@@ -37,7 +41,7 @@ export const TextFieldTrailingIcon: React.FC<TextFieldTrailingIconProps> = ({
   if (!trailingIcon) return null;
 
   if (!handlePress) {
-    return <Ionicons name={trailingIcon} size={iconSizes.md} color={colors.textMuted} />;
+    return <Ionicons name={trailingIcon} size={iconSizes.md} color={iconColor} />;
   }
 
   return (
@@ -54,7 +58,7 @@ export const TextFieldTrailingIcon: React.FC<TextFieldTrailingIconProps> = ({
       hitSlop={8}
       testID={testID ? `${testID}-right-icon` : undefined}
     >
-      <Ionicons name={trailingIcon} size={iconSizes.md} color={colors.textMuted} />
+      <Ionicons name={trailingIcon} size={iconSizes.md} color={iconColor} />
     </TouchableOpacity>
   );
 };

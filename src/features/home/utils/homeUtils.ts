@@ -1,9 +1,6 @@
 import { UNDATED_OUTING_LABEL } from '@/shared/constants/outings';
 import { OutingRow } from '@/shared/types';
-
-/** Une sortie est « active » tant qu'elle n'est ni terminée ni annulée. */
-export const isActiveOuting = (outing: OutingRow): boolean =>
-  outing.status !== 'done' && outing.status !== 'cancelled';
+import { isActiveOuting } from '@/shared/utils/outingUtils';
 
 const toTime = (value: string | null): number | null => {
   if (!value) return null;
@@ -11,9 +8,18 @@ const toTime = (value: string | null): number | null => {
   return Number.isNaN(time) ? null : time;
 };
 
+/** An outing that has just begun is still the one people are looking for. */
+const JUST_BEGUN_MS = 3 * 60 * 60_000;
+
+/** The date is to come, or has only just passed. */
+export const isStillToCome = (value: string | null, now: Date): boolean => {
+  const time = toTime(value);
+  return time !== null && time >= now.getTime() - JUST_BEGUN_MS;
+};
+
 /**
  * Prochaine sortie à mettre en avant sur l'accueil :
- * la sortie active la plus proche à venir, sinon une sortie en cours,
+ * la sortie active la plus proche à venir (ou qui vient de commencer), sinon une sortie en cours,
  * sinon la sortie active datée la plus récemment passée,
  * sinon (rien d'autre) une sortie sans date — pour ne jamais masquer un brouillon.
  */
@@ -21,12 +27,8 @@ export const getNextOuting = (outings: OutingRow[], now: Date = new Date()): Out
   const active = outings.filter(isActiveOuting);
   if (active.length === 0) return null;
 
-  const nowTime = now.getTime();
   const upcoming = active
-    .filter((outing) => {
-      const time = toTime(outing.start_date);
-      return time !== null && time >= nowTime;
-    })
+    .filter((outing) => isStillToCome(outing.start_date, now))
     .sort((a, b) => (toTime(a.start_date) ?? 0) - (toTime(b.start_date) ?? 0));
   if (upcoming.length > 0) return upcoming[0];
 
@@ -52,13 +54,9 @@ export const getUpcomingOutings = (
   excludeId?: string | null,
   limit: number = UPCOMING_OUTINGS_LIMIT,
 ): OutingRow[] => {
-  const nowTime = now.getTime();
   const candidates = outings.filter((outing) => isActiveOuting(outing) && outing.id !== excludeId);
   const dated = candidates
-    .filter((outing) => {
-      const time = toTime(outing.start_date);
-      return time !== null && time >= nowTime;
-    })
+    .filter((outing) => isStillToCome(outing.start_date, now))
     .sort((a, b) => (toTime(a.start_date) ?? 0) - (toTime(b.start_date) ?? 0));
   const undated = candidates.filter((outing) => outing.start_date === null);
   return [...dated, ...undated].slice(0, limit);
@@ -76,12 +74,4 @@ export const formatUpcomingDate = (value: string | null): string => {
   });
   const time = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   return `${day} · ${time}`;
-};
-
-/** Prénom à afficher : premier mot du nom complet, sinon partie locale de l'email. */
-export const getFirstName = (fullName?: string | null, email?: string | null): string => {
-  const first = fullName?.trim().split(/\s+/)[0];
-  if (first) return first;
-  const local = email?.split('@')[0]?.trim();
-  return local || '';
 };

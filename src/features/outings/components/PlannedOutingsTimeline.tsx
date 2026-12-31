@@ -18,6 +18,8 @@ export interface PlannedOutingsTimelineProps {
   plannedOutings: PlannedOutingRow[];
   isLoading?: boolean;
   onSelectPlannedOuting?: (plannedOuting: PlannedOutingRow) => void;
+  /** The steps that can be opened, all of them by default. */
+  isSelectable?: (plannedOuting: PlannedOutingRow) => boolean;
   onAddPlannedOuting?: () => void;
   onAddFromMap?: () => void;
   canEdit?: boolean;
@@ -30,6 +32,7 @@ export const PlannedOutingsTimeline: React.FC<PlannedOutingsTimelineProps> = ({
   plannedOutings,
   isLoading = false,
   onSelectPlannedOuting,
+  isSelectable = () => true,
   onAddPlannedOuting,
   onAddFromMap,
   canEdit = true,
@@ -78,7 +81,9 @@ export const PlannedOutingsTimeline: React.FC<PlannedOutingsTimelineProps> = ({
               item={item}
               isFirst={index === 0}
               isLast={index === sortedOutings.length - 1}
-              onPress={canSelect ? () => onSelectPlannedOuting?.(item) : undefined}
+              onPress={
+                canSelect && isSelectable(item) ? () => onSelectPlannedOuting?.(item) : undefined
+              }
             />
           </React.Fragment>
         ))}

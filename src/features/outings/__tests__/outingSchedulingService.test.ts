@@ -1,4 +1,5 @@
 import { supabase } from '@/shared/lib/supabase';
+import { OutingStatus } from '@/shared/types';
 import { outingSchedulingService } from '../services/outingSchedulingService';
 
 jest.mock('@/shared/lib/supabase', () => ({
@@ -113,6 +114,33 @@ describe('outingSchedulingService', () => {
     });
   });
 
+  it('remindGuest names the outing and the guest, and reports a refusal', async () => {
+    mockRpc.mockResolvedValueOnce({ data: null, error: null });
+    await outingSchedulingService.remindGuest('outing-1', 'bob');
+    expect(mockRpc).toHaveBeenCalledWith('remind_outing_guest', {
+      p_outing_id: 'outing-1',
+      p_user_id: 'bob',
+    });
+    mockRpc.mockResolvedValueOnce({ data: null, error: { message: 'already reminded' } });
+    await expect(outingSchedulingService.remindGuest('outing-1', 'bob')).rejects.toThrow(
+      'already reminded',
+    );
+  });
+
+  it('voteSlots sends only the day and its hours, and reports a refusal', async () => {
+    const slots = [{ day: '2026-11-10', start: '19:00', end: '22:00' }];
+    mockRpc.mockResolvedValueOnce({ data: null, error: null });
+    await outingSchedulingService.voteSlots('outing-1', slots);
+    expect(mockRpc).toHaveBeenCalledWith('vote_outing_slots', {
+      p_outing_id: 'outing-1',
+      p_slots: slots,
+    });
+    mockRpc.mockResolvedValueOnce({ data: null, error: { message: 'already chosen' } });
+    await expect(outingSchedulingService.voteSlots('outing-1', slots)).rejects.toThrow(
+      'already chosen',
+    );
+  });
+
   it('setMySlots relaie les erreurs', async () => {
     mockRpc.mockResolvedValue({
       data: null,
@@ -150,7 +178,7 @@ describe('outingSchedulingService', () => {
   it('fetchMembers récupère les profils via get_profiles et place l’organisateur en premier', async () => {
     const order = jest.fn().mockResolvedValue({
       data: [
-        { user_id: 'bob', status: 'invited', invited_at: '1' },
+        { user_id: 'bob', status: 'invited', invited_at: '1', reminded_at: '3' },
         { user_id: 'alice', status: 'accepted', invited_at: '2' },
       ],
       error: null,
@@ -181,32 +209,66 @@ describe('outingSchedulingService', () => {
         avatarUrl: 'b.png',
         status: 'invited',
         isOrganizer: false,
+        remindedAt: '3',
       },
     ]);
   });
 
-  it('fetchMyInvitations retourne les sorties avec le nom de l’organisateur', async () => {
-    const outing = { id: 'outing-1', title: 'Glouglou', created_by: 'alice' };
-    const order = jest.fn().mockResolvedValue({
-      data: [
-        { invited_at: '2026-11-01', outings: outing },
+  describe('fetchMyInvitations', () => {
+    const invitedTo = (id: string, status: OutingStatus, days: string[] = []) => ({
+      invited_at: '2026-11-01',
+      outings: {
+        id,
+        title: 'Glouglou',
+        created_by: 'alice',
+        status,
+        outing_days: days.map((day) => ({ day })),
+      },
+    });
+
+    const mockInvitations = (data: unknown[]) => {
+      const order = jest.fn().mockResolvedValue({ data, error: null });
+      const eqStatus = jest.fn(() => ({ order }));
+      const eqUser = jest.fn(() => ({ eq: eqStatus }));
+      mockFrom.mockReturnValue({ select: jest.fn(() => ({ eq: eqUser })) });
+      mockRpc.mockResolvedValue({
+        data: [{ id: 'alice', full_name: 'Alice Dupont', avatar_url: 'alice.png', email: null }],
+        error: null,
+      });
+      return { eqUser, eqStatus };
+    };
+
+    it('gives the outing, who invites and the proposed days in order', async () => {
+      const { eqUser, eqStatus } = mockInvitations([
+        invitedTo('outing-1', 'draft', ['2026-11-08', '2026-11-07']),
         { invited_at: '2026-11-02', outings: null },
-      ],
-      error: null,
-    });
-    const eqStatus = jest.fn(() => ({ order }));
-    const eqUser = jest.fn(() => ({ eq: eqStatus }));
-    mockFrom.mockReturnValue({ select: jest.fn(() => ({ eq: eqUser })) });
-    mockRpc.mockResolvedValue({
-      data: [{ id: 'alice', full_name: 'Alice', avatar_url: null, email: null }],
-      error: null,
+      ]);
+
+      const invitations = await outingSchedulingService.fetchMyInvitations('bob');
+
+      expect(eqUser).toHaveBeenCalledWith('user_id', 'bob');
+      expect(eqStatus).toHaveBeenCalledWith('status', 'invited');
+      expect(invitations).toEqual([
+        {
+          outing: { id: 'outing-1', title: 'Glouglou', created_by: 'alice', status: 'draft' },
+          invitedBy: { id: 'alice', name: 'Alice Dupont', avatarUrl: 'alice.png' },
+          proposedDays: ['2026-11-07', '2026-11-08'],
+          invitedAt: '2026-11-01',
+        },
+      ]);
     });
 
-    const invitations = await outingSchedulingService.fetchMyInvitations('bob');
+    it('leaves out the outings that are over: they can no longer be answered', async () => {
+      mockInvitations([
+        invitedTo('over', 'done'),
+        invitedTo('off', 'cancelled'),
+        invitedTo('going-on', 'ongoing'),
+      ]);
 
-    expect(eqUser).toHaveBeenCalledWith('user_id', 'bob');
-    expect(eqStatus).toHaveBeenCalledWith('status', 'invited');
-    expect(invitations).toEqual([{ outing, organizerName: 'Alice', invitedAt: '2026-11-01' }]);
+      const invitations = await outingSchedulingService.fetchMyInvitations('bob');
+
+      expect(invitations.map(({ outing }) => outing.id)).toEqual(['going-on']);
+    });
   });
 
   it('fetchMyNonAttendingOutingIds retourne les sorties invitées ou refusées', async () => {
@@ -263,6 +325,24 @@ describe('outingSchedulingService', () => {
     expect(channel.on).toHaveBeenCalledWith(
       'postgres_changes',
       expect.objectContaining({ table: 'outing_availabilities', filter: 'outing_id=eq.outing-1' }),
+      onChange,
+    );
+    unsubscribe();
+    expect(supabase.removeChannel).toHaveBeenCalledWith(channel);
+  });
+
+  it('subscribeToMyInvitations n’écoute que les invitations de l’utilisateur et se désabonne', () => {
+    const channel = { on: jest.fn(), subscribe: jest.fn() };
+    channel.on.mockReturnValue(channel);
+    channel.subscribe.mockReturnValue(channel);
+    (supabase.channel as jest.Mock).mockReturnValue(channel);
+    const onChange = jest.fn();
+
+    const unsubscribe = outingSchedulingService.subscribeToMyInvitations('bob', onChange);
+
+    expect(channel.on).toHaveBeenCalledWith(
+      'postgres_changes',
+      expect.objectContaining({ table: 'outing_participants', filter: 'user_id=eq.bob' }),
       onChange,
     );
     unsubscribe();

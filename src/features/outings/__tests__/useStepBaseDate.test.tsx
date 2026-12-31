@@ -15,6 +15,9 @@ const makeOuting = (overrides: Partial<OutingRow>): OutingRow => ({
   created_by: 'alice',
   status: 'draft',
   cover_image: null,
+  guests_can_edit: true,
+  guests_can_choose_day: false,
+  guests_can_invite: false,
   outing_type: null,
   created_at: '2026-11-01T00:00:00Z',
   updated_at: '2026-11-01T00:00:00Z',
@@ -65,5 +68,15 @@ describe('useStepBaseDate', () => {
     expect(result.current).toBeNull();
     await act(async () => release(new Date('2026-11-20T18:00:00.000Z')));
     expect(result.current?.toISOString()).toBe('2026-11-20T18:00:00.000Z');
+  });
+
+  it('starts now for an outing in progress', () => {
+    const before = Date.now();
+    const live = makeOuting({ status: 'ongoing', start_date: '2020-01-01T18:00:00.000Z' });
+    const { result, rerender } = renderHook(() => useStepBaseDate(live));
+    const date = result.current;
+    expect(date?.getTime()).toBeGreaterThanOrEqual(before);
+    rerender({});
+    expect(result.current?.getTime()).toBe(date?.getTime());
   });
 });

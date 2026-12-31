@@ -97,25 +97,23 @@ export default function CarteScreen() {
     void handleAddToOuting(place);
   };
 
-  const handleActivityProposed = () => {
-    const outingId = targetOutingId;
-    setProposalPlace(null);
+  /** Closes the map opened from an outing, instead of opening that outing once more. */
+  const returnToOuting = () => {
+    if (!targetOutingId) return;
     setTargetOutingId(null);
+    router.dismissTo({ pathname: '/outing/[id]', params: { id: targetOutingId } });
+  };
+
+  const handleActivityProposed = () => {
+    setProposalPlace(null);
     toast.success('Activité proposée.');
-    if (outingId) router.navigate({ pathname: '/outing/[id]', params: { id: outingId } });
+    returnToOuting();
   };
 
   /** « Nouvelle sortie » : le lieu est enregistré, puis l'assistant s'ouvre autour de lui. */
   const handleCreateOutingWithPlace = async (place: PlaceItem) => {
     const placeId = await ensurePlaceExists(place, user?.id);
     router.push({ pathname: '/outing/create', params: { placeId, placeName: place.title } });
-  };
-
-  const handleAddSuccess = () => {
-    if (targetOutingId) {
-      setTargetOutingId(null);
-      router.navigate({ pathname: '/outing/[id]', params: { id: targetOutingId } });
-    }
   };
 
   const handleGetDirections = (place: PlaceItem) => {
@@ -147,7 +145,7 @@ export default function CarteScreen() {
           <TargetOutingBanner
             outingTitle={targetOuting.title}
             kind={targetKind}
-            onClear={() => setTargetOutingId(null)}
+            onClear={returnToOuting}
           />
         )}
       </View>
@@ -181,7 +179,7 @@ export default function CarteScreen() {
           setIsAddModalVisible(false);
           setModalPlace(null);
         }}
-        onSuccess={handleAddSuccess}
+        onSuccess={returnToOuting}
         onCreateNewOuting={handleCreateOutingWithPlace}
       />
 

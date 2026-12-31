@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import { Button, IconButton } from '@/shared/components';
@@ -64,6 +65,14 @@ describe('IconButton', () => {
     );
     fireEvent.press(getByLabelText('Fermer'));
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('can have a larger icon in the same area to touch', () => {
+    const { getByLabelText, UNSAFE_getByType } = render(
+      <IconButton icon="close" iconSize={28} accessibilityLabel="Fermer" />,
+    );
+    expect(UNSAFE_getByType(Ionicons).props.size).toBe(28);
+    expect(getByLabelText('Fermer')).toHaveStyle({ height: 44, width: 44 });
   });
 
   it('est bloqué quand désactivé', () => {

@@ -18,7 +18,10 @@ export interface User {
 }
 
 /** Types Supabase pour Outings dérivés directement du schéma PostgreSQL / Supabase */
-export type OutingRow = Database['public']['Tables']['outings']['Row'];
+type StoredOutingRow = Database['public']['Tables']['outings']['Row'];
+/** `lasts_until` is computed by the database, and only there when it was asked for. */
+export type OutingRow = Omit<StoredOutingRow, 'lasts_until'> &
+  Partial<Pick<StoredOutingRow, 'lasts_until'>>;
 export type OutingInsert = Database['public']['Tables']['outings']['Insert'];
 export type OutingUpdate = Database['public']['Tables']['outings']['Update'];
 
@@ -149,6 +152,10 @@ export interface Badge {
 export type ActivityVote = Enums<'activity_vote'>;
 export type OutingActivityRow = Database['public']['Tables']['outing_activities']['Row'];
 export type OutingActivityVoteRow = Database['public']['Tables']['outing_activity_votes']['Row'];
+
+/** Options of an outing's step, and the option each member chose */
+export type OutingStepOptionRow = Database['public']['Tables']['outing_step_options']['Row'];
+export type OutingStepVoteRow = Database['public']['Tables']['outing_step_votes']['Row'];
 
 /** User contributions on places (roadmap phase 2) */
 export type PlaceHoursStatus = Enums<'place_hours_status'>;

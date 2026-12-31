@@ -27,27 +27,10 @@ describe('outingPlanningService', () => {
     });
   });
 
-  it('setMyAvailability calls the RPC with the slot of the day', async () => {
-    rpc.mockResolvedValue({ data: null, error: null });
-    await outingPlanningService.setMyAvailability('o1', '2026-11-14', {
-      start: '20:00',
-      end: '23:00',
-    });
-    expect(rpc).toHaveBeenCalledWith('set_my_outing_availability', {
-      p_outing_id: 'o1',
-      p_day: '2026-11-14',
-      p_start: '20:00',
-      p_end: '23:00',
-    });
-  });
-
   it('throws the RPC error messages', async () => {
     rpc.mockResolvedValue({ data: null, error: { message: 'only the organizer' } });
     await expect(
       outingPlanningService.applyPlanning('o1', { reschedule: [], placements: [] }),
-    ).rejects.toThrow('only the organizer');
-    await expect(
-      outingPlanningService.setMyAvailability('o1', 'd', { start: '1', end: '2' }),
     ).rejects.toThrow('only the organizer');
   });
 

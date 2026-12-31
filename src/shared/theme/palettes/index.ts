@@ -27,3 +27,4 @@ export function isThemeName(value: unknown): value is ThemeName {
 }
 
 export { FIXED_COLORS, STATUS_COLORS } from './status';
+export { ILLUSTRATION_COLORS } from './illustration';

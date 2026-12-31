@@ -1,9 +1,8 @@
 export * from './services/outingService';
 export * from './store/useOutingsStore';
-export * from './components/OutingCard';
+export * from './components/card/OutingCard';
 export * from './components/OutingsCalendar';
 export * from './utils/calendarUtils';
-export * from './components/PlannedOutingCard';
 export * from './components/PlannedOutingEditForm';
 export * from './components/PlannedOutingsTimeline';
 
@@ -13,9 +12,10 @@ export * from './utils/availabilityUtils';
 export * from './services/outingSchedulingService';
 export * from './store/useOutingSchedulingStore';
 export * from './hooks/useOutingScheduling';
-export * from './components/scheduling/JoinOutingFlow';
 export * from './components/scheduling/PendingInvitationsSection';
+export * from './hooks/useReceivedInvitations';
 export * from './hooks/useVisibleOutings';
+export * from './hooks/useOutingSummaries';
 export * from './hooks/useStepBaseDate';
 export * from './services/stepBaseDate';
 export * from './hooks/useOutingMembers';
@@ -41,12 +41,24 @@ export type { ProposalPlace } from './components/activities/ProposeActivityForm'
 // Planning of the day (step 6)
 export * from './types/planning';
 export * from './utils/planningUtils';
+export * from './utils/scheduleUtils';
+export * from './utils/timeUtils';
 export * from './services/outingPlanningService';
 export * from './store/useOutingPlanningStore';
 export * from './hooks/useOutingPlanning';
 export * from './components/planning/OutingPlanning';
 
-// Outing hub: creation from a name, then « Quand ? » / « Qui ? » / « Quoi ? »
+// Questions of a step: options, choices, groups (the outing's thread)
+export * from './types/thread';
+export * from './utils/threadUtils';
+export * from './services/stepChoicesService';
+export * from './store/useStepChoicesStore';
+
+// Outing creation (who and when, wishes, invitation), then the outing hub
+export * from './types/creation';
+export * from './utils/momentUtils';
+export * from './utils/wishUtils';
+export * from './utils/repeatUtils';
 export * from './types/hub';
 export * from './utils/hubSummaryUtils';
 export * from './hooks/useCreateOuting';
@@ -54,3 +66,5 @@ export * from './hooks/useOutingHub';
 export * from './hooks/useInviteFriends';
 export * from './components/hub/CreateOutingScreen';
 export * from './components/hub/OutingHub';
+export * from './store/useOutingLiveStore';
+export * from './types/live';

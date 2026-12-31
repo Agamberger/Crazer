@@ -5,6 +5,7 @@ import {
   buildLeafletHtml,
   leafletMapColors,
   buildLeafletUpdateMessage,
+  isLeafletUserMove,
   LeafletMapState,
   LeafletReportedView,
   MapVisibleArea,
@@ -20,6 +21,8 @@ export interface LeafletWebFrameProps {
   state: LeafletMapState;
   onSelectPlaceId: (id: string) => void;
   onRegionChange?: (area: MapVisibleArea) => void;
+  /** The user moves the map (drag or zoom). */
+  onUserMove?: () => void;
   /** OpenStreetMap places read from the visible tiles. */
   onTilePlaces?: (places: PlaceItem[]) => void;
 }
@@ -36,6 +39,7 @@ export const LeafletWebFrame: React.FC<LeafletWebFrameProps> = ({
   state,
   onSelectPlaceId,
   onRegionChange,
+  onUserMove,
   onTilePlaces,
 }) => {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
@@ -45,6 +49,8 @@ export const LeafletWebFrame: React.FC<LeafletWebFrameProps> = ({
   onSelectRef.current = onSelectPlaceId;
   const onRegionRef = useRef(onRegionChange);
   onRegionRef.current = onRegionChange;
+  const onUserMoveRef = useRef(onUserMove);
+  onUserMoveRef.current = onUserMove;
   const onTilePlacesRef = useRef(onTilePlaces);
   onTilePlacesRef.current = onTilePlaces;
   const reportedViewRef = useRef<LeafletReportedView | null>(null);
@@ -76,6 +82,10 @@ export const LeafletWebFrame: React.FC<LeafletWebFrameProps> = ({
     const handleMessage = (event: MessageEvent) => {
       // On n'écoute que notre propre iframe.
       if (!frameRef.current || event.source !== frameRef.current.contentWindow) return;
+      if (isLeafletUserMove(event.data)) {
+        onUserMoveRef.current?.();
+        return;
+      }
       const id = parseLeafletSelection(event.data);
       if (id) {
         onSelectRef.current(id);

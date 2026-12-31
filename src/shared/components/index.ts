@@ -24,6 +24,7 @@ export * from './DateTimePicker';
 // Affichage
 export * from './Card';
 export * from './Avatar';
+export * from './AvatarBadge';
 export * from './Badge';
 export * from './Chip';
 export * from './Divider';

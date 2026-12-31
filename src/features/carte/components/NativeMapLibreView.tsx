@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 import { useLeavingItems } from '../hooks/useLeavingItems';
 import { MapRegion, PlaceItem } from '../types/carte';
 import { MARKER_FADE_MS, MARKER_MIN_ZOOM } from '../utils/leafletMap';
+import { isSameRegion } from '../utils/mapRegion';
 import { MapLibreCamera, MapLibreLayer, MapLibreMap } from '../utils/mapLibreModule';
 import {
   parseTilePoiFeature,
@@ -19,6 +20,7 @@ import { UserLocationMarker } from './UserLocationMarker';
 
 /** Delay after a camera move before reading the places of the rendered tiles (ms). */
 const TILE_POIS_QUERY_DELAY_MS = 400;
+const CAMERA_MOVE_MS = 1000;
 
 const placeKey = (place: PlaceItem): string => place.id;
 
@@ -28,10 +30,22 @@ interface TilePoisMapRef {
   queryRenderedFeatures: (options: { layers: string[] }) => Promise<unknown[]>;
 }
 
+/** The part of the native camera ref used to go back to a centre; missing without the module. */
+interface CameraRef {
+  flyTo?: (stop: { center: [number, number]; zoom: number; duration: number }) => void;
+}
+
+/** The part of the native event sent when the map starts to move. */
+interface RegionWillChangeEvent {
+  nativeEvent: { userInteraction: boolean };
+}
+
 export interface NativeMapLibreViewProps {
   /** Style URL, or style document (theme colors). */
   mapStyle: MapStyleSource;
   center: MapRegion;
+  /** The map goes to `center` each time it changes, even when `center` does not. */
+  centerVersion: number;
   userLocation: { latitude: number; longitude: number } | null;
   places: PlaceItem[];
   selectedPlaceId: string | null;
@@ -40,6 +54,10 @@ export interface NativeMapLibreViewProps {
   onTilePlaces?: (places: PlaceItem[]) => void;
   /** Zoom of the map after each camera move. */
   onZoomChange?: (zoom: number) => void;
+  /** The user moves the map, not the app. */
+  onUserMove?: () => void;
+  /** Pins stay visible when zoomed out (map of a few places). */
+  alwaysShowPins?: boolean;
 }
 
 /**
@@ -50,18 +68,35 @@ export interface NativeMapLibreViewProps {
 export const NativeMapLibreView: React.FC<NativeMapLibreViewProps> = ({
   mapStyle,
   center,
+  centerVersion,
   userLocation,
   places,
   selectedPlaceId,
   onSelectPlace,
   onTilePlaces,
   onZoomChange,
+  onUserMove,
+  alwaysShowPins = false,
 }) => {
   const mapRef = useRef<TilePoisMapRef | null>(null);
+  const cameraRef = useRef<CameraRef | null>(null);
+  const lastRequest = useRef({ center, centerVersion });
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const readIdRef = useRef(0);
   const [zoom, setZoom] = useState(center.zoomLevel);
   const shownPlaces = useLeavingItems(places, placeKey, MARKER_FADE_MS);
+
+  // The camera follows its props, which stay the same when the same centre is asked for again.
+  useEffect(() => {
+    const last = lastRequest.current;
+    lastRequest.current = { center, centerVersion };
+    if (last.centerVersion === centerVersion || !isSameRegion(last.center, center)) return;
+    cameraRef.current?.flyTo?.({
+      center: [center.longitude, center.latitude],
+      zoom: center.zoomLevel,
+      duration: CAMERA_MOVE_MS,
+    });
+  }, [center, centerVersion]);
 
   const readCamera = useCallback(async (): Promise<void> => {
     const map = mapRef.current;
@@ -110,17 +145,21 @@ export const NativeMapLibreView: React.FC<NativeMapLibreViewProps> = ({
       attributionEnabled={true}
       compass={true}
       compassEnabled={true}
+      onRegionWillChange={({ nativeEvent }: RegionWillChangeEvent) => {
+        if (nativeEvent.userInteraction) onUserMove?.();
+      }}
       onRegionDidChange={scheduleRead}
       onDidFinishLoadingMap={scheduleRead}
       testID="maplibre-map-view"
     >
       <MapLibreCamera
+        ref={cameraRef}
         center={[center.longitude, center.latitude]}
         centerCoordinate={[center.longitude, center.latitude]}
         zoom={center.zoomLevel}
         zoomLevel={center.zoomLevel}
         animationMode="flyTo"
-        animationDuration={1000}
+        animationDuration={CAMERA_MOVE_MS}
       />
 
       <MapLibreLayer
@@ -141,7 +180,7 @@ export const NativeMapLibreView: React.FC<NativeMapLibreViewProps> = ({
             key={place.id}
             place={place}
             isSelected={isSelected}
-            isVisible={!isLeaving && (isSelected || zoom >= MARKER_MIN_ZOOM)}
+            isVisible={!isLeaving && (isSelected || alwaysShowPins || zoom >= MARKER_MIN_ZOOM)}
             onSelect={onSelectPlace}
           />
         );

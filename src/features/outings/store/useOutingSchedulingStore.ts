@@ -4,12 +4,13 @@ import { OutingRow, ParticipantStatus } from '@/shared/types';
 import { outingSchedulingService } from '../services/outingSchedulingService';
 import {
   AvailabilitySlot,
+  DayChanges,
   DayKey,
   OutingDraft,
   OutingInvitation,
   OutingScheduling,
 } from '../types/scheduling';
-import { slotsToPayload } from '../utils/availabilityUtils';
+import { applyDayChanges, slotsToPayload } from '../utils/availabilityUtils';
 import { useOutingsStore } from './useOutingsStore';
 
 export type InvitationResponse = Exclude<ParticipantStatus, 'invited'>;
@@ -31,17 +32,30 @@ interface OutingSchedulingState {
   /** Creates the outing from the wizard draft. Throws on failure; returns the new outing id. */
   createOutingWithInvites: (draft: OutingDraft) => Promise<string>;
   /**
-   * Invites friends to an existing outing (organizer) and refreshes its members.
+   * Invites friends to an existing outing and refreshes its members.
    * Throws on failure; resolves with the number of newly invited friends.
    */
   inviteFriends: (
     outing: Pick<OutingRow, 'id' | 'created_by'>,
     inviteeIds: string[],
   ) => Promise<number>;
-  /** Replaces the candidate days (organizer) and refreshes the scheduling. Throws on failure. */
-  saveDays: (outing: Pick<OutingRow, 'id' | 'created_by'>, days: DayKey[]) => Promise<void>;
+  /** Asks a guest for their answer and refreshes the members. Throws on failure. */
+  remindGuest: (outing: Pick<OutingRow, 'id' | 'created_by'>, userId: string) => Promise<void>;
+  /**
+   * Changes the candidate days, keeping those proposed by others meanwhile, and
+   * refreshes the scheduling. Throws on failure; resolves with the days saved.
+   */
+  saveDays: (
+    outing: Pick<OutingRow, 'id' | 'created_by'>,
+    changes: DayChanges,
+  ) => Promise<DayKey[]>;
   /** Replaces the current attendee's slots and refreshes the scheduling. Throws on failure. */
   saveMySlots: (
+    outing: Pick<OutingRow, 'id' | 'created_by'>,
+    slots: AvailabilitySlot[],
+  ) => Promise<void>;
+  /** Like `saveMySlots`, and proposes the days that were not yet. Throws on failure. */
+  voteSlots: (
     outing: Pick<OutingRow, 'id' | 'created_by'>,
     slots: AvailabilitySlot[],
   ) => Promise<void>;
@@ -58,18 +72,22 @@ const withoutId = (ids: string[], id: string): string[] => ids.filter((v) => v !
 const errorMessage = (err: unknown, fallback: string): string =>
   err instanceof Error ? err.message : fallback;
 
-/** Runs a scheduling change, then reloads the outing's scheduling; keeps the error on failure. */
-const mutateScheduling = async (
+/**
+ * Runs a scheduling change, then reloads the outing's scheduling; keeps the error on failure.
+ * @returns the result of the change.
+ */
+const mutateScheduling = async <T>(
   outing: Pick<OutingRow, 'id' | 'created_by'>,
   fallback: string,
-  action: () => Promise<void>,
-): Promise<void> => {
+  action: () => Promise<T>,
+): Promise<T> => {
   const setLive = bindSetToSession(useOutingSchedulingStore.setState);
   setLive({ isSubmitting: true, error: null });
   try {
-    await action();
+    const result = await action();
     await useOutingSchedulingStore.getState().fetchScheduling(outing);
     setLive({ isSubmitting: false });
+    return result;
   } catch (err: unknown) {
     setLive({ error: errorMessage(err, fallback), isSubmitting: false });
     throw err;
@@ -170,14 +188,29 @@ export const useOutingSchedulingStore = create<OutingSchedulingState>((set, get)
     }
   },
 
-  saveDays: (outing, days) =>
-    mutateScheduling(outing, 'Erreur lors de l’enregistrement des jours', () =>
-      outingSchedulingService.setOutingDays(outing.id, [...days].sort()),
+  remindGuest: (outing, userId) =>
+    mutateScheduling(outing, 'Erreur lors de l’envoi du rappel', () =>
+      outingSchedulingService.remindGuest(outing.id, userId),
     ),
+
+  saveDays: (outing, changes) =>
+    mutateScheduling(outing, 'Erreur lors de l’enregistrement des jours', async () => {
+      const days = applyDayChanges(
+        await outingSchedulingService.fetchOutingDays(outing.id),
+        changes,
+      );
+      await outingSchedulingService.setOutingDays(outing.id, days);
+      return days;
+    }),
 
   saveMySlots: (outing, slots) =>
     mutateScheduling(outing, 'Erreur lors de l’enregistrement des dispos', () =>
       outingSchedulingService.setMySlots(outing.id, slots),
+    ),
+
+  voteSlots: (outing, slots) =>
+    mutateScheduling(outing, 'Erreur lors de l’enregistrement des votes', () =>
+      outingSchedulingService.voteSlots(outing.id, slots),
     ),
 
   respondToInvitation: async (outingId, response, slots) => {

@@ -1,39 +1,38 @@
-import React, { useEffect, useState } from 'react';
-import {
-  AppText,
-  Button,
-  Card,
-  isValidTimeRange,
-  TimeRange,
-  TimeRangeField,
-} from '@/shared/components';
+import React, { useState } from 'react';
+import { AppText, Button, Card, isValidTimeRange, TimeRange } from '@/shared/components';
 import { spacing } from '@/shared/theme';
 import { DEFAULT_TIME_RANGE } from '../../utils/availabilityUtils';
+import { formatSlots, mergeSlots } from '../../utils/slotUtils';
+import { DaySlotsField } from '../scheduling/DaySlotsField';
 
 export interface MyAvailabilityCardProps {
-  /** Current slot of the day, `null` when the user gave none. */
-  slot: TimeRange | null;
+  /** Current slots of the day, none when the user gave none. */
+  slots: ReadonlyArray<TimeRange>;
   isSaving: boolean;
-  onSave: (range: TimeRange) => void;
+  onSave: (slots: TimeRange[]) => void;
 }
+
+const draftOf = (slots: ReadonlyArray<TimeRange>): TimeRange[] =>
+  slots.length > 0 ? [...slots] : [DEFAULT_TIME_RANGE];
 
 const CARD_STYLE = { gap: spacing.sm } as const;
 
-/** Late arrival / early departure: the user adjusts their own slot of the day. */
+/** Late arrival / early departure: the user adjusts their own hours of the day. */
 export const MyAvailabilityCard: React.FC<MyAvailabilityCardProps> = ({
-  slot,
+  slots,
   isSaving,
   onSave,
 }) => {
-  const savedStart = slot?.start ?? DEFAULT_TIME_RANGE.start;
-  const savedEnd = slot?.end ?? DEFAULT_TIME_RANGE.end;
-  const [range, setRange] = useState<TimeRange>({ start: savedStart, end: savedEnd });
+  const savedHours = formatSlots(slots);
+  const [draftedFrom, setDraftedFrom] = useState(savedHours);
+  const [draft, setDraft] = useState<TimeRange[]>(() => draftOf(slots));
 
-  useEffect(() => {
-    setRange({ start: savedStart, end: savedEnd });
-  }, [savedStart, savedEnd]);
+  if (draftedFrom !== savedHours) {
+    setDraftedFrom(savedHours);
+    setDraft(draftOf(slots));
+  }
 
-  const isUnchanged = slot !== null && slot.start === range.start && slot.end === range.end;
+  const isUnchanged = formatSlots(mergeSlots(draft)) === savedHours;
 
   return (
     <Card style={CARD_STYLE} testID="planning-my-availability">
@@ -42,13 +41,13 @@ export const MyAvailabilityCard: React.FC<MyAvailabilityCardProps> = ({
         Tu arrives plus tard ou tu pars plus tôt ? Indique-le : le planning de tout le monde se met
         à jour.
       </AppText>
-      <TimeRangeField value={range} onChange={setRange} testID="planning-my-slot" />
+      <DaySlotsField slots={draft} onChange={setDraft} testID="planning-my-slot" />
       <Button
         title="Enregistrer mes horaires"
         variant="secondary"
         loading={isSaving}
-        disabled={isUnchanged || !isValidTimeRange(range)}
-        onPress={() => onSave(range)}
+        disabled={isUnchanged || !draft.every(isValidTimeRange)}
+        onPress={() => onSave(draft)}
         testID="btn-save-my-slot"
       />
     </Card>

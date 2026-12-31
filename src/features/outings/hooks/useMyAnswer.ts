@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { OutingRow, ParticipantStatus } from '@/shared/types';
+import { isActiveOuting } from '@/shared/utils/outingUtils';
 import { InvitationResponse, useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
 import { OutingScheduling } from '../types/scheduling';
 import { memberSlotsByDay, slotsToPayload } from '../utils/availabilityUtils';
@@ -8,6 +9,8 @@ import { PanelFeedback } from '../types/hub';
 export interface UseMyAnswerResult {
   /** The user's participation, `null` for the organizer or a non member. */
   myStatus: ParticipantStatus | null;
+  /** The outing is still to come, or going on: once over or cancelled, answers stay as they are. */
+  canAnswer: boolean;
   isSaving: boolean;
   feedback: PanelFeedback | null;
   /** Answers (or changes the answer to) the invitation, keeping the user's slots. */
@@ -15,20 +18,22 @@ export interface UseMyAnswerResult {
 }
 
 const SUCCESS_MESSAGES: Record<InvitationResponse, string> = {
-  accepted: 'Super, tu viens ! Donne tes dispos dans « Quand ? ».',
+  accepted: 'Super, tu viens ! Dis quels jours tu peux.',
   maybe: 'Noté : peut-être.',
   declined: 'Noté : tu ne viens pas.',
 };
 
+const FAILURE_MESSAGE = 'Impossible d’enregistrer ta réponse. Réessaie.';
+
 /**
- * The user's own answer to the outing, from the « Qui ? » panel.
+ * The user's own answer to the outing, from its « Qui ? » panel.
  * @param outing the outing.
  * @param scheduling its members and availabilities (`null` while loading).
  * @param userId the current user.
  * @param isOrganizer the organizer always comes and does not answer.
  */
 export const useMyAnswer = (
-  outing: Pick<OutingRow, 'id' | 'created_by'>,
+  outing: Pick<OutingRow, 'id' | 'created_by' | 'status'>,
   scheduling: OutingScheduling | null,
   userId: string | null,
   isOrganizer: boolean,
@@ -40,18 +45,19 @@ export const useMyAnswer = (
 
   const me = scheduling?.members.find((member) => member.userId === userId);
   const myStatus = isOrganizer || !me ? null : me.status;
+  const canAnswer = myStatus !== null && isActiveOuting(outing);
 
   const answer = async (response: InvitationResponse) => {
-    if (!scheduling || !userId || response === myStatus) return;
+    if (!scheduling || !userId || !canAnswer || response === myStatus) return;
     const mySlots = memberSlotsByDay(scheduling.availabilities, userId);
     try {
       await respondToInvitation(outing.id, response, slotsToPayload(Object.keys(mySlots), mySlots));
       await fetchScheduling(outing);
       setFeedback({ tone: 'success', message: SUCCESS_MESSAGES[response] });
     } catch {
-      setFeedback({ tone: 'error', message: 'Impossible d’enregistrer ta réponse. Réessaie.' });
+      setFeedback({ tone: 'error', message: FAILURE_MESSAGE });
     }
   };
 
-  return { myStatus, isSaving, feedback, answer };
+  return { myStatus, canAnswer, isSaving, feedback, answer };
 };
