@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import {
   buildDetailsQuery,
   categoryOfOsmTags,
@@ -114,6 +115,21 @@ describe('OSM card details', () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe(OVERPASS_API_URLS[0]);
     expect(String(init.body)).toMatch(/^data=/);
+  });
+
+  it('names the app on a phone: Overpass refuses the default name of Android', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { elements: [] }));
+    const nameSentOn = async (os: typeof Platform.OS) => {
+      const platform = jest.replaceProperty(Platform, 'OS', os);
+      fetchMock.mockClear();
+      await fetchOsmPlaceDetails(`osm-tile/name-${os}`, 'Le Comptoir', 48.86, 2.35);
+      platform.restore();
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      return new Headers(init.headers).get('User-Agent');
+    };
+
+    expect(await nameSentOn('android')).toBe('Crazer');
+    expect(await nameSentOn('web')).toBeNull();
   });
 
   it('looks the place up by name and position when its element id no longer exists', async () => {
