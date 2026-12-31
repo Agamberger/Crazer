@@ -3,6 +3,7 @@ import { OsmElementRef, OsmElementType } from '../../types/osm';
 import { AddressHit, PlaceSearchHit, SearchBias } from '../../types/placeSearch';
 import { osmElementKey, tilePlaceIdOfOsmElement } from '../../utils/osmElement';
 import { roundSearchBias } from '../../utils/searchBias';
+import { appIdentityHeaders } from '../appIdentity';
 import { categoryOfOsmTags } from '../osmPlacesService';
 import { parsePhotonAddresses } from './photonAddresses';
 import {
@@ -140,6 +141,7 @@ export function createPhotonProvider(baseUrl: string = DEFAULT_PHOTON_URL): Plac
     signal.addEventListener('abort', abortOnCaller);
     try {
       const response = await fetch(`${baseUrl.replace(/\/$/, '')}/api/?${params.toString()}`, {
+        headers: appIdentityHeaders(),
         signal: timeout.signal,
       });
       if (!response.ok) throw new PlaceSearchError(`Photon HTTP ${response.status}`);

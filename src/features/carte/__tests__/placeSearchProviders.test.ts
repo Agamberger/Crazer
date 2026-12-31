@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { tilePlaceIdOfOsmElement } from '../utils/osmElement';
 import { getPlaceSearchProvider } from '../services/placeSearch';
 import {
@@ -237,6 +238,33 @@ describe('Photon request and provider choice', () => {
     expect(url.searchParams.get('lon')).toBe('1.44');
     expect(url.search).not.toContain('604652');
     expect(url.search).not.toContain('444209');
+  });
+
+  describe('name of the app', () => {
+    const headersSentOn = async (os: typeof Platform.OS, kind: 'search' | 'searchAddresses') => {
+      jest.replaceProperty(Platform, 'OS', os);
+      const fetchMock = jest
+        .fn()
+        .mockResolvedValue({ ok: true, json: jest.fn().mockResolvedValue({ features: [] }) });
+      global.fetch = fetchMock;
+      await createPhotonProvider()[kind]('12 rue', BIAS, new AbortController().signal);
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      return new Headers(init.headers);
+    };
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it.each(['search', 'searchAddresses'] as const)(
+      'is sent by %s on a phone: Photon refuses the default one of Android',
+      async (kind) => {
+        expect((await headersSentOn('android', kind)).get('User-Agent')).toBe('Crazer');
+        expect((await headersSentOn('ios', kind)).get('User-Agent')).toBe('Crazer');
+      },
+    );
+
+    it('is left to the browser on the web, where a header of ours needs an extra request', async () => {
+      expect([...(await headersSentOn('web', 'searchAddresses')).keys()]).toEqual([]);
+    });
   });
 
   it('picks Photon by default, with the public or the configured instance, and for an unknown name', () => {
