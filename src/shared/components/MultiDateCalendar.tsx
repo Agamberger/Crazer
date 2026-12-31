@@ -10,6 +10,8 @@ export interface MultiDateCalendarProps {
   onChange: (values: string[]) => void;
   /** Days before this date cannot be selected (default: no limit). */
   minDate?: Date;
+  /** Lists the selected days as removable chips below the grid (default: true). */
+  showSelectedDays?: boolean;
   label?: string;
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -32,12 +34,13 @@ const formatChipLabel = (key: string): string => {
 
 /**
  * Month calendar where several days can be picked, across any month.
- * The selected days are listed as removable chips below the grid.
+ * The selected days are listed as removable chips below the grid, unless `showSelectedDays` is off.
  */
 export const MultiDateCalendar: React.FC<MultiDateCalendarProps> = ({
   values,
   onChange,
   minDate,
+  showSelectedDays = true,
   label,
   style,
   testID = 'multi-date-calendar',
@@ -87,7 +90,7 @@ export const MultiDateCalendar: React.FC<MultiDateCalendarProps> = ({
         isDayDisabled={(day) => minKey !== null && toDateKey(viewYear, viewMonth, day) < minKey}
         onSelectDay={(day) => toggle(toDateKey(viewYear, viewMonth, day))}
       />
-      {sorted.length > 0 ? (
+      {showSelectedDays && sorted.length > 0 ? (
         <View style={styles.chips} accessibilityLabel="Jours sélectionnés">
           {sorted.map((key) => (
             <Chip

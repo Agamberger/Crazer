@@ -44,7 +44,7 @@ Crazer/
 │   │   ├── finances/           # Gestion financière de groupe (Tricount)
 │   │   ├── journal/            # Journal d'aventure (souvenirs, photos, notes)
 │   │   ├── gamification/       # Badges, achievements & rewind annuel
-│   │   ├── notifications/      # Notifications push (jeton d'appareil, préférences, navigation au toucher)
+│   │   ├── notifications/      # Notifications : centre de l'app, push (jeton d'appareil, préférences, navigation au toucher)
 │   │   └── profil/             # Profil utilisateur, amis, centres d'intérêt
 │   ├── shared/                 # Éléments réutilisables transversaux
 │   │   ├── components/         # Kit UI réutilisable (voir src/shared/components/README.md)
@@ -94,6 +94,8 @@ Vous pouvez ensuite appuyer sur :
 - `i` pour lancer sur le simulateur **iOS**
 - `a` pour lancer sur l'émulateur **Android**
 - `w` pour lancer dans le navigateur **Web**
+
+L'app Android contient des modules natifs (carte, notifications) : elle se construit une première fois avec `npm run android` (plateforme Android 37 et `ANDROID_HOME` requis). Le dossier `android/` est versionné : après une montée de version d'Expo, l'aligner sur le modèle livré dans `node_modules/expo/template.tgz` (version de Gradle, `gradle.properties`, `MainApplication.kt`), sinon la construction échoue. La CI ne construit pas l'app Android ; seule la version de Gradle est vérifiée par un test.
 
 ### 4. Exécuter les tests unitaires et de composants
 ```bash

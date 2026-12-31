@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Image, StyleProp, Text, View, ViewStyle } from 'react-native';
-import { makeStyles, typography } from '@/shared/theme';
+import { ILLUSTRATION_COLORS, makeStyles, typography } from '@/shared/theme';
 
 export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
@@ -10,7 +10,10 @@ export interface AvatarProps {
   /** Fallback pour les initiales si `name` est vide (ex : email). */
   fallback?: string;
   imageUrl?: string | null;
-  size?: AvatarSize;
+  /** Taille du kit, ou diamètre en pixels. */
+  size?: AvatarSize | number;
+  /** Couleur propre à la personne, sous ses initiales (une couleur de `ILLUSTRATION_COLORS`). */
+  tint?: string;
   /** Affiche une pastille verte « en ligne ». */
   online?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -38,6 +41,7 @@ export const Avatar: React.FC<AvatarProps> = ({
   fallback,
   imageUrl,
   size = 'md',
+  tint,
   online = false,
   style,
   testID,
@@ -48,13 +52,13 @@ export const Avatar: React.FC<AvatarProps> = ({
   // automatiquement lorsqu'une nouvelle URL est fournie.
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const imageFailed = Boolean(imageUrl) && failedUrl === imageUrl;
-  const dimension = AVATAR_SIZES[size];
+  const dimension = typeof size === 'number' ? size : AVATAR_SIZES[size];
   const showImage = Boolean(imageUrl) && !imageFailed;
   const circle = { borderRadius: dimension / 2, height: dimension, width: dimension };
 
   return (
     <View
-      style={[styles.container, circle, style]}
+      style={[styles.container, circle, tint ? { backgroundColor: tint } : null, style]}
       accessibilityRole="image"
       accessibilityLabel={name ? `Avatar de ${name}` : 'Avatar'}
       testID={testID}
@@ -67,7 +71,13 @@ export const Avatar: React.FC<AvatarProps> = ({
           testID={testID ? `${testID}-image` : undefined}
         />
       ) : (
-        <Text style={[styles.initials, { fontSize: Math.max(10, dimension * 0.38) }]}>
+        <Text
+          style={[
+            styles.initials,
+            tint ? styles.initialsOnTint : null,
+            { fontSize: Math.max(10, dimension * 0.38) },
+          ]}
+        >
           {getInitials(name, fallback)}
         </Text>
       )}
@@ -96,6 +106,9 @@ const useStyles = makeStyles(({ colors }) => ({
   initials: {
     color: colors.onPrimary,
     ...typography.weight.bold,
+  },
+  initialsOnTint: {
+    color: ILLUSTRATION_COLORS.ink,
   },
   onlineDot: {
     backgroundColor: colors.success,

@@ -2,7 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { AppText } from '@/shared/components';
 import { makeStyles, spacing } from '@/shared/theme';
-import { formatDuration } from '../PlannedOutingCard';
+import { formatDuration } from '../../utils/timeUtils';
 import { PlanningGap } from '../../types/planning';
 
 export interface PlanningGapRowProps {

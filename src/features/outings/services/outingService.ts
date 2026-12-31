@@ -8,15 +8,19 @@ import {
   PlannedOutingUpdate,
 } from '@/shared/types';
 
+/** The columns of an outing, and until when it lasts (computed by the database). */
+const OUTING_COLUMNS = '*, lasts_until';
+
 export const outingService = {
   /**
-   * Fetches outings accessible by current user, most recent first. Outings without a date come first.
+   * Fetches outings accessible by current user, most recent first. Outings without a date come first, the last created on top.
    */
   fetchMyOutings: async (): Promise<OutingRow[]> => {
     const { data, error } = await supabase
       .from('outings')
-      .select('*')
-      .order('start_date', { ascending: false, nullsFirst: true });
+      .select(OUTING_COLUMNS)
+      .order('start_date', { ascending: false, nullsFirst: true })
+      .order('created_at', { ascending: false });
 
     if (error) {
       throw new Error(error.message);
@@ -29,7 +33,11 @@ export const outingService = {
    * Fetches a specific outing by its unique ID.
    */
   getOutingById: async (id: string): Promise<OutingRow> => {
-    const { data, error } = await supabase.from('outings').select('*').eq('id', id).single();
+    const { data, error } = await supabase
+      .from('outings')
+      .select(OUTING_COLUMNS)
+      .eq('id', id)
+      .single();
 
     if (error) {
       throw new Error(error.message);
@@ -42,7 +50,11 @@ export const outingService = {
    * Creates a new outing record in Supabase.
    */
   createOuting: async (payload: OutingInsert): Promise<OutingRow> => {
-    const { data, error } = await supabase.from('outings').insert(payload).select().single();
+    const { data, error } = await supabase
+      .from('outings')
+      .insert(payload)
+      .select(OUTING_COLUMNS)
+      .single();
 
     if (error) {
       throw new Error(error.message);
@@ -59,7 +71,7 @@ export const outingService = {
       .from('outings')
       .update(updates)
       .eq('id', id)
-      .select()
+      .select(OUTING_COLUMNS)
       .single();
 
     if (error) {
@@ -67,6 +79,21 @@ export const outingService = {
     }
 
     return data;
+  },
+
+  /**
+   * Chooses the day of an outing, which becomes `planned`, or takes it back (`null`): it is a
+   * `draft` again.
+   * @returns the outing, up to date.
+   * @throws Error when the caller may not choose the day, or the outing has begun.
+   */
+  setOutingDate: async (id: string, startDate: string | null): Promise<OutingRow> => {
+    const { error } = await supabase.rpc('set_outing_date', {
+      p_outing_id: id,
+      p_start_date: startDate ?? undefined,
+    });
+    if (error) throw new Error(error.message);
+    return outingService.getOutingById(id);
   },
 
   /**
@@ -150,12 +177,21 @@ export const outingService = {
 
   /**
    * Deletes a planned outing by ID.
+   * @throws Error when nothing was deleted: the policies leave out, without an error, a step the
+   * user may not delete.
    */
   deletePlannedOuting: async (id: string): Promise<void> => {
-    const { error } = await supabase.from('planned_outings').delete().eq('id', id);
+    const { data, error } = await supabase
+      .from('planned_outings')
+      .delete()
+      .eq('id', id)
+      .select('id');
 
     if (error) {
       throw new Error(error.message);
+    }
+    if (!data || data.length === 0) {
+      throw new Error('This step was not deleted.');
     }
   },
 };

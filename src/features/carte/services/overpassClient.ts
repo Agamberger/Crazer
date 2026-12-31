@@ -1,5 +1,6 @@
 import { OsmElementRef, OsmTags } from '../types/osm';
 import { toOsmElementRef } from '../utils/osmElement';
+import { appIdentityHeaders } from './appIdentity';
 
 /**
  * Public Overpass API instances (OpenStreetMap data, ODbL — credited on the map and the place
@@ -78,7 +79,10 @@ export async function requestOverpass(url: string, query: string): Promise<unkno
   try {
     response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: {
+        ...appIdentityHeaders(),
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
       body: `data=${encodeURIComponent(query)}`,
       signal: controller.signal,
     });

@@ -12,6 +12,8 @@ export interface IconButtonProps extends Omit<TouchableOpacityProps, 'accessibil
   accessibilityLabel: string;
   variant?: IconButtonVariant;
   size?: ComponentSize;
+  /** Size of the icon alone; the one of `size` by default. */
+  iconSize?: number;
   color?: string;
 }
 
@@ -33,6 +35,7 @@ export const IconButton: React.FC<IconButtonProps> = ({
   icon,
   variant = 'surface',
   size = 'md',
+  iconSize,
   color,
   disabled,
   style,
@@ -40,7 +43,7 @@ export const IconButton: React.FC<IconButtonProps> = ({
 }) => {
   const { colors } = useTheme();
 
-  const { box, icon: iconSize } = DIMENSIONS[size];
+  const { box, icon: defaultIconSize } = DIMENSIONS[size];
   const variantColor = variantColors(colors)[variant];
   const iconColor = color ?? variantColor.icon;
 
@@ -59,7 +62,7 @@ export const IconButton: React.FC<IconButtonProps> = ({
       hitSlop={8}
       {...props}
     >
-      <Ionicons name={icon} size={iconSize} color={iconColor} />
+      <Ionicons name={icon} size={iconSize ?? defaultIconSize} color={iconColor} />
     </TouchableOpacity>
   );
 };

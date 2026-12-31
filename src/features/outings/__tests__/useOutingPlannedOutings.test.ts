@@ -10,6 +10,12 @@ const mockSetSelectedPlannedOutingId = jest.fn();
 
 const makeStep = (id: string, outingId: string): PlannedOutingRow => ({
   activity_id: null,
+  choice_status: null,
+  decided_option_id: null,
+  question_title: null,
+  started_at: null,
+  finished_at: null,
+  ended_outing: false,
   id,
   outing_id: outingId,
   title: `Étape ${id}`,

@@ -106,7 +106,7 @@ VALUES
    CURRENT_DATE + 5, '12:00', '21:00'),
   ('c2222222-2222-2222-2222-222222222222', '11111111-1111-1111-1111-111111111111',
    CURRENT_DATE + 6, '18:00', '23:00')
-ON CONFLICT (outing_id, user_id, day) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 -- 7. TYPE DE SORTIE ET RÉPONSES GUIDÉES (étape 4)
 -- Apéro rooftop : sortie précise ; Alice a déjà répondu, Bob non.
@@ -176,7 +176,7 @@ VALUES
    CURRENT_DATE + 3, '14:00', '22:00'),
   ('c4444444-4444-4444-4444-444444444444', '33333333-3333-3333-3333-333333333333',
    CURRENT_DATE + 3, '20:00', '23:30')
-ON CONFLICT (outing_id, user_id, day) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 INSERT INTO public.outing_activities (id, outing_id, day, title, note, proposed_by, place_id, chosen)
 VALUES

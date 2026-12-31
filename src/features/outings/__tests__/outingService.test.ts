@@ -21,7 +21,7 @@ describe('outingService', () => {
   });
 
   describe('fetchMyOutings', () => {
-    it('fetches outings sorted by start_date DESC', async () => {
+    it('fetches outings by date, then by creation so that undated ones keep their order', async () => {
       const mockOutings: Partial<OutingRow>[] = [
         {
           id: 'out-1',
@@ -31,6 +31,9 @@ describe('outingService', () => {
           status: 'planned',
           description: 'Bowling entre amis',
           cover_image: null,
+          guests_can_edit: true,
+          guests_can_choose_day: false,
+          guests_can_invite: false,
           outing_type: null,
           created_at: '2026-08-24T20:00:00Z',
           updated_at: '2026-08-24T20:00:00Z',
@@ -38,7 +41,15 @@ describe('outingService', () => {
       ];
 
       const selectMock = jest.fn().mockReturnThis();
-      const orderMock = jest.fn().mockResolvedValue({ data: mockOutings, error: null });
+      const orderMock = jest
+        .fn()
+        .mockReturnThis()
+        .mockReturnValueOnce({
+          order: jest.fn((column: string, options: object) => {
+            orderMock(column, options);
+            return Promise.resolve({ data: mockOutings, error: null });
+          }),
+        });
 
       (supabase.from as jest.Mock).mockReturnValue({
         select: selectMock,
@@ -48,8 +59,11 @@ describe('outingService', () => {
       const result = await outingService.fetchMyOutings();
 
       expect(supabase.from).toHaveBeenCalledWith('outings');
-      expect(selectMock).toHaveBeenCalledWith('*');
-      expect(orderMock).toHaveBeenCalledWith('start_date', { ascending: false, nullsFirst: true });
+      expect(selectMock).toHaveBeenCalledWith('*, lasts_until');
+      expect(orderMock.mock.calls).toEqual([
+        ['start_date', { ascending: false, nullsFirst: true }],
+        ['created_at', { ascending: false }],
+      ]);
       expect(result).toEqual(mockOutings);
     });
 
@@ -57,7 +71,12 @@ describe('outingService', () => {
       const selectMock = jest.fn().mockReturnThis();
       const orderMock = jest
         .fn()
-        .mockResolvedValue({ data: null, error: { message: 'DB Connection Error' } });
+        .mockReturnThis()
+        .mockReturnValueOnce({
+          order: jest
+            .fn()
+            .mockResolvedValue({ data: null, error: { message: 'DB Connection Error' } }),
+        });
 
       (supabase.from as jest.Mock).mockReturnValue({
         select: selectMock,
@@ -78,6 +97,9 @@ describe('outingService', () => {
         created_by: 'user-123',
         status: 'planned',
         cover_image: null,
+        guests_can_edit: true,
+        guests_can_choose_day: false,
+        guests_can_invite: false,
         outing_type: null,
         created_at: '2026-08-24T20:00:00Z',
         updated_at: '2026-08-24T20:00:00Z',
@@ -96,7 +118,7 @@ describe('outingService', () => {
       const result = await outingService.getOutingById('out-123');
 
       expect(supabase.from).toHaveBeenCalledWith('outings');
-      expect(selectMock).toHaveBeenCalledWith('*');
+      expect(selectMock).toHaveBeenCalledWith('*, lasts_until');
       expect(eqMock).toHaveBeenCalledWith('id', 'out-123');
       expect(singleMock).toHaveBeenCalled();
       expect(result).toEqual(mockOuting);
@@ -136,6 +158,9 @@ describe('outingService', () => {
         description: newOuting.description || null,
         status: 'draft',
         cover_image: null,
+        guests_can_edit: true,
+        guests_can_choose_day: false,
+        guests_can_invite: false,
         outing_type: null,
         created_at: '2026-08-24T20:00:00Z',
         updated_at: '2026-08-24T20:00:00Z',
@@ -200,6 +225,9 @@ describe('outingService', () => {
         created_by: 'user-123',
         status: 'planned',
         cover_image: null,
+        guests_can_edit: true,
+        guests_can_choose_day: false,
+        guests_can_invite: false,
         outing_type: null,
         created_at: '2026-08-24T20:00:00Z',
         updated_at: '2026-08-24T21:00:00Z',
@@ -253,6 +281,12 @@ describe('outingService', () => {
       const mockPlanned: PlannedOutingRow[] = [
         {
           activity_id: null,
+          choice_status: null,
+          decided_option_id: null,
+          question_title: null,
+          started_at: null,
+          finished_at: null,
+          ended_outing: false,
           id: 'po-1',
           outing_id: 'out-1',
           title: 'Apéro au bar',
@@ -299,6 +333,12 @@ describe('outingService', () => {
 
       const created: PlannedOutingRow = {
         activity_id: null,
+        choice_status: null,
+        decided_option_id: null,
+        question_title: null,
+        started_at: null,
+        finished_at: null,
+        ended_outing: false,
         id: 'po-new',
         ...payload,
         description: null,
@@ -335,6 +375,12 @@ describe('outingService', () => {
 
       const updated: PlannedOutingRow = {
         activity_id: null,
+        choice_status: null,
+        decided_option_id: null,
+        question_title: null,
+        started_at: null,
+        finished_at: null,
+        ended_outing: false,
         id: 'po-1',
         outing_id: 'out-1',
         title: 'Étape modifiée',
@@ -371,11 +417,13 @@ describe('outingService', () => {
 
     it('deletePlannedOuting deletes a planned outing row', async () => {
       const deleteMock = jest.fn().mockReturnThis();
-      const eqMock = jest.fn().mockResolvedValue({ error: null });
+      const eqMock = jest.fn().mockReturnThis();
+      const selectMock = jest.fn().mockResolvedValue({ data: [{ id: 'po-1' }], error: null });
 
       (supabase.from as jest.Mock).mockReturnValue({
         delete: deleteMock,
         eq: eqMock,
+        select: selectMock,
       });
 
       await outingService.deletePlannedOuting('po-1');
@@ -383,6 +431,16 @@ describe('outingService', () => {
       expect(supabase.from).toHaveBeenCalledWith('planned_outings');
       expect(deleteMock).toHaveBeenCalled();
       expect(eqMock).toHaveBeenCalledWith('id', 'po-1');
+    });
+
+    it('deletePlannedOuting fails when the step was not deleted (no right to)', async () => {
+      (supabase.from as jest.Mock).mockReturnValue({
+        delete: jest.fn().mockReturnThis(),
+        eq: jest.fn().mockReturnThis(),
+        select: jest.fn().mockResolvedValue({ data: [], error: null }),
+      });
+
+      await expect(outingService.deletePlannedOuting('po-1')).rejects.toThrow(/not deleted/);
     });
   });
 });

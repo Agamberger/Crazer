@@ -3,14 +3,12 @@ import { activityVotesService } from '../services/activityVotesService';
 import { outingPlanningService } from '../services/outingPlanningService';
 import { outingService } from '../services/outingService';
 import { useOutingPlanningStore } from '../store/useOutingPlanningStore';
-import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
 import { useOutingsStore } from '../store/useOutingsStore';
 
 jest.mock('@/shared/lib/supabase', () => ({ supabase: {} }));
 jest.mock('../services/outingPlanningService', () => ({
   outingPlanningService: {
     applyPlanning: jest.fn(),
-    setMyAvailability: jest.fn(),
     subscribeToPlanning: jest.fn(),
   },
 }));
@@ -33,6 +31,9 @@ const OUTING: OutingRow = {
   created_by: 'alice',
   status: 'planned',
   cover_image: null,
+  guests_can_edit: true,
+  guests_can_choose_day: false,
+  guests_can_invite: false,
   outing_type: 'one_day',
   created_at: 't',
   updated_at: 't',
@@ -42,6 +43,12 @@ const STEP: PlannedOutingRow = {
   id: 's1',
   outing_id: 'o1',
   activity_id: null,
+  choice_status: null,
+  decided_option_id: null,
+  question_title: null,
+  started_at: null,
+  finished_at: null,
+  ended_outing: false,
   place_id: null,
   title: 'Karting',
   description: null,
@@ -121,31 +128,6 @@ describe('useOutingPlanningStore', () => {
       'already placed',
     );
     expect(useOutingPlanningStore.getState().error).toBe('already placed');
-    expect(useOutingPlanningStore.getState().isSaving).toBe(false);
-  });
-
-  it('setMyAvailability saves the slot and refreshes the scheduling', async () => {
-    planning.setMyAvailability.mockResolvedValue();
-    const fetchScheduling = jest
-      .spyOn(useOutingSchedulingStore.getState(), 'fetchScheduling')
-      .mockResolvedValue(null);
-
-    await useOutingPlanningStore
-      .getState()
-      .setMyAvailability('o1', '2026-11-14', { start: '20:00', end: '23:00' });
-
-    expect(planning.setMyAvailability).toHaveBeenCalledWith('o1', '2026-11-14', {
-      start: '20:00',
-      end: '23:00',
-    });
-    expect(fetchScheduling).toHaveBeenCalledWith(OUTING);
-  });
-
-  it('setMyAvailability rethrows failures', async () => {
-    planning.setMyAvailability.mockRejectedValue(new Error('not a candidate day'));
-    await expect(
-      useOutingPlanningStore.getState().setMyAvailability('o1', 'x', { start: '1', end: '2' }),
-    ).rejects.toThrow('not a candidate day');
     expect(useOutingPlanningStore.getState().isSaving).toBe(false);
   });
 });

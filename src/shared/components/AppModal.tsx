@@ -1,18 +1,10 @@
 import React from 'react';
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleProp,
-  StyleSheet,
-  View,
-  ViewStyle,
-} from 'react-native';
+import { Modal, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, radii, spacing } from '@/shared/theme';
 import { useIsKeyboardVisible } from '@/shared/hooks/useIsKeyboardVisible';
 import { AppModalHeader } from './AppModalHeader';
+import { KeyboardAvoider } from './KeyboardAvoider';
 import { SlideOverModal } from './SlideOverModal';
 import { IconName } from './types';
 
@@ -96,24 +88,18 @@ export const AppModal: React.FC<AppModalProps> = ({
         statusBarTranslucent
         testID={testID}
       >
-        <KeyboardAvoidingView
-          style={styles.fullScreenKeyboardAvoiding}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <View
-            style={[
-              styles.fullScreen,
-              {
-                paddingBottom: isKeyboardVisible ? spacing.md : Math.max(insets.bottom, spacing.md),
-                paddingTop: insets.top,
-              },
-            ]}
+        <View style={styles.fullScreen}>
+          <KeyboardAvoider
+            style={{
+              paddingBottom: isKeyboardVisible ? spacing.md : Math.max(insets.bottom, spacing.md),
+              paddingTop: insets.top,
+            }}
           >
             {header}
             <View style={[styles.fullScreenBody, contentStyle]}>{children}</View>
             {footerNode}
-          </View>
-        </KeyboardAvoidingView>
+          </KeyboardAvoider>
+        </View>
       </Modal>
     );
   }
@@ -127,32 +113,33 @@ export const AppModal: React.FC<AppModalProps> = ({
       statusBarTranslucent
       testID={testID}
     >
-      <KeyboardAvoidingView
-        style={[styles.overlay, isSheet ? styles.overlaySheet : styles.overlayCenter]}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={dismissOnBackdrop ? onClose : undefined}
-          accessible={dismissOnBackdrop}
-          accessibilityRole="button"
-          accessibilityLabel="Fermer la fenêtre"
-          testID={`${testID}-backdrop`}
-        />
-        <View
-          style={[
-            styles.content,
-            isSheet ? [styles.sheet, { paddingBottom: insets.bottom + spacing.lg }] : styles.dialog,
-            contentStyle,
-          ]}
-          accessibilityViewIsModal
-        >
-          {isSheet ? <View style={styles.handle} /> : null}
-          {header}
-          {children}
-          {footerNode}
-        </View>
-      </KeyboardAvoidingView>
+      <View style={styles.overlay}>
+        <KeyboardAvoider style={isSheet ? styles.overlaySheet : styles.overlayCenter}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={dismissOnBackdrop ? onClose : undefined}
+            accessible={dismissOnBackdrop}
+            accessibilityRole="button"
+            accessibilityLabel="Fermer la fenêtre"
+            testID={`${testID}-backdrop`}
+          />
+          <View
+            style={[
+              styles.content,
+              isSheet
+                ? [styles.sheet, { paddingBottom: insets.bottom + spacing.lg }]
+                : styles.dialog,
+              contentStyle,
+            ]}
+            accessibilityViewIsModal
+          >
+            {isSheet ? <View style={styles.handle} /> : null}
+            {header}
+            {children}
+            {footerNode}
+          </View>
+        </KeyboardAvoider>
+      </View>
     </Modal>
   );
 };
@@ -181,10 +168,6 @@ const useStyles = makeStyles(({ colors }) => ({
     paddingHorizontal: spacing.md,
   },
   fullScreenBody: {
-    flex: 1,
-  },
-  fullScreenKeyboardAvoiding: {
-    backgroundColor: colors.background,
     flex: 1,
   },
   handle: {

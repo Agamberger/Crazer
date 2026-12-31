@@ -73,6 +73,13 @@ export const NotificationSettingsView: React.FC<NotificationSettingsViewProps> =
         onValueChange={(value) => onTogglePreference('outingInvites', value)}
         testID={`${testID}-outing-invites`}
       />
+      <Toggle
+        label="Changements dans les sorties"
+        description="Réponses, jour choisi, programme modifié."
+        value={preferences.outingUpdates}
+        onValueChange={(value) => onTogglePreference('outingUpdates', value)}
+        testID={`${testID}-outing-updates`}
+      />
       {message ? (
         <InlineAlert
           tone={error ? 'error' : 'warning'}

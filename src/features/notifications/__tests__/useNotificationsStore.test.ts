@@ -173,11 +173,16 @@ describe('useNotificationsStore', () => {
 
   describe('preferences', () => {
     it('loads them', async () => {
-      service.fetchPreferences.mockResolvedValue({ friends: false, outingInvites: true });
+      service.fetchPreferences.mockResolvedValue({
+        friends: false,
+        outingInvites: true,
+        outingUpdates: true,
+      });
       await act(() => useNotificationsStore.getState().loadPreferences('user-1'));
       expect(useNotificationsStore.getState().preferences).toEqual({
         friends: false,
         outingInvites: true,
+        outingUpdates: true,
       });
     });
 
@@ -186,6 +191,7 @@ describe('useNotificationsStore', () => {
       expect(service.savePreferences).toHaveBeenCalledWith('user-1', {
         friends: false,
         outingInvites: true,
+        outingUpdates: true,
       });
       expect(useNotificationsStore.getState().preferences.friends).toBe(false);
     });
@@ -225,7 +231,7 @@ describe('useNotificationsStore', () => {
     it('forgets the token and preferences of the previous account', () => {
       useNotificationsStore.setState({
         token: TOKEN,
-        preferences: { friends: false, outingInvites: false },
+        preferences: { friends: false, outingInvites: false, outingUpdates: true },
       });
       resetUserScopedStores();
       expect(useNotificationsStore.getState().token).toBeNull();
