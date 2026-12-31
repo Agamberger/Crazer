@@ -217,6 +217,7 @@ const BAR_PLACE = {
   googlePlaceId: null,
   latitude: null,
   longitude: null,
+  isPublic: true,
 };
 
 const goLive = () => {

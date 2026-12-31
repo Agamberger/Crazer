@@ -5,7 +5,7 @@ import { spacing } from '@/shared/theme';
 import { useMergedPlaceView } from '../hooks/useMergedPlaceView';
 import { GooglePlacesError } from '../services/googlePlaces';
 import { useMapStore } from '../store/useMapStore';
-import { OutingTargetKind, PlaceItem } from '../types/carte';
+import { PlaceItem } from '../types/carte';
 import { osmElementOfTilePlaceId } from '../utils/osmElement';
 import { GoogleAttribution } from './GoogleAttribution';
 import { OsmAttribution } from './OsmAttribution';
@@ -13,16 +13,11 @@ import { OsmPlaceFacts } from './OsmPlaceFacts';
 import { PlaceCommunityHours } from './PlaceCommunityHours';
 import { PlaceCommunityPhotos } from './PlaceCommunityPhotos';
 import { PlaceContactChips } from './PlaceContactChips';
-import { PlaceDetailActions } from './PlaceDetailActions';
 import { PlaceDetailHeader } from './PlaceDetailHeader';
 
 export interface PlaceDetailsBodyProps {
   /** The Crazer / OSM place: it identifies the place, Google data is only displayed. */
   place: PlaceItem;
-  onAddToOuting: (place: PlaceItem) => void;
-  onGetDirections: (place: PlaceItem) => void;
-  isTargetMode: boolean;
-  targetKind?: OutingTargetKind;
 }
 
 /**
@@ -30,13 +25,7 @@ export interface PlaceDetailsBodyProps {
  * and contact, and live Google data when Google knows the place, with the credit of every
  * source shown. Google data is displayed only (never stored, never used to save the place).
  */
-export const PlaceDetailsBody: React.FC<PlaceDetailsBodyProps> = ({
-  place,
-  onAddToOuting,
-  onGetDirections,
-  isTargetMode,
-  targetKind,
-}) => {
+export const PlaceDetailsBody: React.FC<PlaceDetailsBodyProps> = ({ place }) => {
   const { view, google } = useMergedPlaceView(place);
   const isSaved = useMapStore((state) => state.savedWaypoints.some((item) => item.id === place.id));
   const toggleSavedWaypoint = useMapStore((state) => state.toggleSavedWaypoint);
@@ -96,22 +85,11 @@ export const PlaceDetailsBody: React.FC<PlaceDetailsBodyProps> = ({
         ) : null}
         {isOsmPlace ? <OsmAttribution /> : null}
       </View>
-      <View style={styles.actions}>
-        <PlaceDetailActions
-          isTargetMode={isTargetMode}
-          targetKind={targetKind}
-          onGetDirections={() => onGetDirections(place)}
-          onAddToOuting={() => onAddToOuting(place)}
-        />
-      </View>
     </>
   );
 };
 
 const styles = StyleSheet.create({
-  actions: {
-    marginTop: spacing.md,
-  },
   credits: {
     gap: spacing.xs,
   },

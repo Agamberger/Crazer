@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { PlaceCategoryFilter } from '@/features/carte/types/carte';
-import { AppModal, Button, Chip, InlineAlert, ListItem, SearchBar } from '@/shared/components';
+import { AppModal, Button, Chip, InlineAlert, SearchBar } from '@/shared/components';
 import { makeStyles, spacing } from '@/shared/theme';
 import { SubmitIdea, useIdeaSubmission } from '../../hooks/useIdeaSubmission';
 import { usePlaceIdeas } from '../../hooks/usePlaceIdeas';
@@ -11,6 +11,7 @@ import { MAX_WISH_LENGTH, WISH_SUGGESTIONS } from '../../utils/wishUtils';
 import { AddressSheet } from '../address/AddressSheet';
 import { SavedAddresses } from '../address/SavedAddresses';
 import { PlacePicker } from './PlacePicker';
+import { PlaceResults } from './PlaceResults';
 
 export interface IdeaSheetProps {
   title: string;
@@ -120,15 +121,11 @@ export const IdeaSheet: React.FC<IdeaSheetProps> = ({
           onPick={({ id, name }) => void submit(name, { kind: 'saved', placeId: id })}
           onRemove={(id) => void saved.remove(id)}
         />
-        {places.map((place) => (
-          <ListItem
-            key={place.id}
-            title={place.title}
-            subtitle={place.address}
-            onPress={() => void submit(place.title, { kind: 'map', place })}
-            testID={`idea-place-${place.id}`}
-          />
-        ))}
+        <PlaceResults
+          places={places}
+          disabled={isSaving}
+          onPropose={(place) => void submit(place.title, { kind: 'map', place })}
+        />
       </ScrollView>
       {isMapOpen ? (
         <PlacePicker

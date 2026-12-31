@@ -28,6 +28,8 @@ export interface OutingPlace {
   googlePlaceId: string | null;
   latitude: number | null;
   longitude: number | null;
+  /** Off for an address somebody shared with the group (« Chez Tom »). */
+  isPublic: boolean;
 }
 
 /** Everything loaded for the questions of an outing's steps. */

@@ -58,6 +58,7 @@ const place = (id: string, latitude: number | null, longitude: number | null): O
   googlePlaceId: null,
   latitude,
   longitude,
+  isPublic: true,
 });
 
 const choice = (userId: string, optionId: string, isGroup = false) => ({

@@ -59,6 +59,7 @@ const DATA = {
       googlePlaceId: null,
       latitude: 48,
       longitude: 2,
+      isPublic: true,
     },
   ],
 };
@@ -81,6 +82,7 @@ beforeEach(() => {
                 google_place_id: null,
                 latitude: 48,
                 longitude: 2,
+                is_public: true,
               },
             ]
           : null,
@@ -92,6 +94,15 @@ beforeEach(() => {
 describe('stepChoicesService', () => {
   it('loads the options, choices and places of an outing', async () => {
     await expect(stepChoicesService.fetchStepChoices('o1')).resolves.toEqual(DATA);
+  });
+
+  it('a place is private unless the database says it is public', async () => {
+    rpc.mockResolvedValue({
+      data: [{ id: 'p1', name: 'Chez Bob', is_public: false }],
+      error: null,
+    });
+    const { places } = await stepChoicesService.fetchStepChoices('o1');
+    expect(places).toEqual([expect.objectContaining({ id: 'p1', isPublic: false })]);
   });
 
   it('proposes an option with a trimmed title', async () => {

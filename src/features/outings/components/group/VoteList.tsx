@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { spacing } from '@/shared/theme';
 import { useSettledRanking } from '../../hooks/useSettledRanking';
 import { useStackedLayout } from '../../hooks/useStackedLayout';
+import { directionsUrl } from '../../utils/liveUtils';
+import { PlaceSheet } from '../thread/PlaceSheet';
 import { SlidingLine } from './SlidingLine';
 import { VOTE_ROW_HEIGHT, VoteRow, VoteRowData } from './VoteRow';
 
@@ -18,7 +20,10 @@ export interface VoteListProps {
   disabled: boolean;
 }
 
-/** The choices of the group, one per line, from the most wanted to the least. */
+/**
+ * The choices of the group, one per line, from the most wanted to the least. « ⓘ » opens the sheet
+ * of a place, where it can be chosen too.
+ */
 export const VoteList: React.FC<VoteListProps> = ({
   rows,
   isSplit = false,
@@ -36,6 +41,9 @@ export const VoteList: React.FC<VoteListProps> = ({
     })),
     spacing.sm,
   );
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = rows.find(({ id }) => id === openId);
+  const { place, actionTitle } = open?.sheet ?? {};
   return (
     <View style={[styles.list, { height: layout.height }]}>
       {ranking.map(({ id, rank, isLeading }) => {
@@ -55,10 +63,23 @@ export const VoteList: React.FC<VoteListProps> = ({
               isColored={isLeading || (isSplit && row.voters.length > 0)}
               isReadOnly={isReadOnly}
               disabled={disabled}
+              onOpenSheet={() => setOpenId(id)}
             />
           </SlidingLine>
         ) : null;
       })}
+      {open && place ? (
+        <PlaceSheet
+          place={place}
+          directions={directionsUrl(place)}
+          action={
+            actionTitle && !isReadOnly
+              ? { title: actionTitle, disabled, onPress: open.onPress }
+              : undefined
+          }
+          onClose={() => setOpenId(null)}
+        />
+      ) : null}
     </View>
   );
 };

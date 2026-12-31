@@ -13,6 +13,7 @@ import {
   wishVoters,
 } from '../../utils/groupTicketUtils';
 import { wishIllustration } from '../../utils/illustrationUtils';
+import { choiceActionTitle, choiceSheetOf } from '../../utils/placeSheetUtils';
 import { OutingMap } from '../thread/OutingMap';
 import { PickSwitch } from './PickSwitch';
 import { VoteList } from './VoteList';
@@ -54,6 +55,7 @@ export const GroupWishes: React.FC<GroupWishesProps> = ({
     const { activity, myVote } = wish;
     const rank = decision.wishIds.indexOf(activity.id) + 1;
     const detail = activity.note ?? activity.place?.address ?? undefined;
+    const isChecked = isPicking ? rank > 0 : myVote === 'accepted';
     return {
       id: activity.id,
       title: activity.title,
@@ -62,9 +64,13 @@ export const GroupWishes: React.FC<GroupWishesProps> = ({
       illustration: wishIllustration(activity.title, activity.place !== null),
       voters: wishVoters(wish, members),
       total,
-      isChecked: isPicking ? rank > 0 : myVote === 'accepted',
+      isChecked,
       mark: isPicking ? String(rank) : undefined,
       onPress: () => (isPicking ? decision.toggleWish(activity.id) : onToggle(activity.id)),
+      sheet: choiceSheetOf(
+        places.find(({ id }) => id === activity.place?.id),
+        choiceActionTitle(isPicking, isChecked),
+      ),
       testID: `wish-${activity.id}`,
     };
   });

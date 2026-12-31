@@ -63,6 +63,17 @@ export interface PlaceItem {
   osmTileId?: string;
   /** OpenStreetMap details of an OSM place (read from the tiles or saved), once looked up. */
   osmDetails?: OsmPlaceDetails;
+  /** An address shared with the group of an outing: never looked up outside Crazer. */
+  isPrivate?: boolean;
+}
+
+/** A public place saved in `places`, before its details are loaded. */
+export interface SavedPlaceRef {
+  id: string;
+  /** Google place ID: the only thing saved for a Google place. */
+  googlePlaceId: string | null;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 /**

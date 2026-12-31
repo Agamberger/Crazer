@@ -13,9 +13,12 @@ import {
 import { OutingMember } from '../../types/scheduling';
 import { Illustration } from '../../utils/illustrationUtils';
 import { Move } from '../../utils/rankingUtils';
+import { ChoiceSheet } from '../../utils/placeSheetUtils';
 import { joinNames } from '../../utils/threadUtils';
+import { PlaceInfoButton } from '../thread/PlaceInfoButton';
 import { LeaderBadge } from './LeaderBadge';
 import { VoteMark } from './VoteMark';
+import { VoteRank } from './VoteRank';
 import { VoterFaces } from './VoterFaces';
 
 const MAX_FACES = 3;
@@ -46,6 +49,10 @@ export interface VoteRowData {
   /** Shown instead of the check. */
   mark?: string;
   onPress: () => void;
+  /** The drawing is the same on every line, and already at the top of the page. */
+  isIconHidden?: boolean;
+  /** The choice is a place that has a sheet. */
+  sheet?: ChoiceSheet;
   testID: string;
 }
 
@@ -61,6 +68,7 @@ export interface VoteRowProps {
   /** Nothing to tick: the choice is only read. */
   isReadOnly: boolean;
   disabled: boolean;
+  onOpenSheet: () => void;
 }
 
 /** A choice of the group over the full width, with its rank; the first one is larger and crowned. */
@@ -72,83 +80,105 @@ export const VoteRow: React.FC<VoteRowProps> = ({
   isColored,
   isReadOnly,
   disabled,
+  onOpenSheet,
 }) => {
   const styles = useStyles();
   const { colors } = useTheme();
   const { voters, total, isChecked, illustration } = row;
   const { ink } = ILLUSTRATION_COLORS;
   const onColor = isColored && styles.onColor;
-  const moveColor = move === 'up' ? colors.primaryText : colors.textSecondary;
   const names = joinNames(voters.map(({ displayName }) => displayName)) || 'personne';
+  const hasLittleRoomForName = isLeading && row.sheet !== undefined;
   const spokenRank = isLeading ? 'En tête, ' : rank ? `Numéro ${rank}, ` : '';
 
   return (
-    <TouchableOpacity
-      style={[styles.ring, isChecked && styles.ringChecked]}
-      onPress={row.onPress}
-      disabled={disabled || isReadOnly}
-      activeOpacity={opacity.pressed}
-      accessibilityRole={isReadOnly ? 'text' : 'checkbox'}
-      accessibilityLabel={`${row.spokenTitle}. ${spokenRank}${voters.length} sur ${total} : ${names}`}
-      accessibilityState={isReadOnly ? undefined : { checked: isChecked, disabled }}
-      testID={row.testID}
-    >
-      <View
-        style={[
-          styles.row,
-          isLeading && styles.rowLeading,
-          isColored && { backgroundColor: illustration.color },
-        ]}
-      >
-        {rank ? (
-          <View style={styles.rank}>
-            <AppText variant="h2" style={[isLeading ? styles.first : styles.number, onColor]}>
-              {rank}
+    <View style={[styles.ring, isChecked && styles.ringChecked]}>
+      <View style={[styles.row, isColored && { backgroundColor: illustration.color }]}>
+        <TouchableOpacity
+          style={[styles.choice, isLeading && styles.choiceLeading, row.sheet && styles.beside]}
+          onPress={row.onPress}
+          disabled={disabled || isReadOnly}
+          activeOpacity={opacity.pressed}
+          accessibilityRole={isReadOnly ? 'text' : 'checkbox'}
+          accessibilityLabel={`${row.spokenTitle}. ${spokenRank}${voters.length} sur ${total} : ${names}`}
+          accessibilityState={isReadOnly ? undefined : { checked: isChecked, disabled }}
+          testID={row.testID}
+        >
+          {rank ? (
+            <VoteRank
+              rank={rank}
+              move={move}
+              isLeading={isLeading}
+              isColored={isColored}
+              testID={row.testID}
+            />
+          ) : null}
+          {row.isIconHidden || hasLittleRoomForName ? null : (
+            <Ionicons
+              name={illustration.icon}
+              size={26}
+              color={isColored ? ink : readableTint(illustration.color, colors.surface)}
+            />
+          )}
+          <View style={styles.text}>
+            <AppText
+              weight="bold"
+              numberOfLines={2}
+              style={[
+                isLeading ? styles.titleLeading : styles.title,
+                hasLittleRoomForName && styles.titleTight,
+                onColor,
+              ]}
+            >
+              {row.title}
             </AppText>
-            {move ? (
-              <Ionicons
-                name={move === 'up' ? 'caret-up' : 'caret-down'}
-                size={12}
-                color={isColored ? ink : moveColor}
-                testID={`${row.testID}-${move}`}
-              />
+            {row.detail ? (
+              <AppText numberOfLines={1} style={[styles.detail, onColor]}>
+                {row.detail}
+              </AppText>
             ) : null}
           </View>
-        ) : null}
-        <Ionicons
-          name={illustration.icon}
-          size={26}
-          color={isColored ? ink : readableTint(illustration.color, colors.surface)}
-        />
-        <View style={styles.text}>
-          <AppText
-            weight="bold"
-            numberOfLines={2}
-            style={[isLeading ? styles.titleLeading : styles.title, onColor]}
-          >
-            {row.title}
-          </AppText>
-          {row.detail ? (
-            <AppText numberOfLines={1} style={[styles.detail, onColor]}>
-              {row.detail}
-            </AppText>
-          ) : null}
-        </View>
-        {voters.length > 0 ? <VoterFaces voters={voters} max={MAX_FACES} /> : null}
-        {isReadOnly ? null : (
-          <VoteMark
-            isChecked={isChecked}
-            label={row.mark}
-            lineColor={isColored ? illustration.color : null}
+          {voters.length > 0 ? <VoterFaces voters={voters} max={MAX_FACES} /> : null}
+          {isReadOnly ? null : (
+            <VoteMark
+              isChecked={isChecked}
+              label={row.mark}
+              lineColor={isColored ? illustration.color : null}
+            />
+          )}
+        </TouchableOpacity>
+        {row.sheet ? (
+          <PlaceInfoButton
+            name={row.title}
+            color={isColored ? ink : undefined}
+            onPress={onOpenSheet}
+            style={styles.info}
+            testID={`${row.testID}-info`}
           />
-        )}
+        ) : null}
       </View>
       {isLeading ? <LeaderBadge icon="crown" style={styles.crown} /> : null}
-    </TouchableOpacity>
+    </View>
   );
 };
 
 const useStyles = makeStyles(({ colors }) => ({
+  /** Leaves the end of the line to the button. */
+  beside: {
+    paddingRight: 0,
+  },
+  choice: {
+    alignItems: 'center',
+    flex: 1,
+    flexDirection: 'row',
+    gap: spacing.sm + 2,
+    minHeight: TILE_HEIGHT.other,
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: 6,
+  },
+  choiceLeading: {
+    minHeight: TILE_HEIGHT.leading,
+  },
   crown: {
     left: 14,
     top: -10,
@@ -158,20 +188,11 @@ const useStyles = makeStyles(({ colors }) => ({
     fontSize: 13,
     lineHeight: 17,
   },
-  first: {
-    fontSize: 44,
-    lineHeight: 48,
-  },
-  number: {
-    fontSize: 28,
-    lineHeight: 32,
+  info: {
+    marginRight: spacing.xs,
   },
   onColor: {
     color: ILLUSTRATION_COLORS.ink,
-  },
-  rank: {
-    alignItems: 'center',
-    minWidth: 30,
   },
   ring: {
     borderColor: colors.transparent,
@@ -187,13 +208,6 @@ const useStyles = makeStyles(({ colors }) => ({
     backgroundColor: colors.surface,
     borderRadius: 20,
     flexDirection: 'row',
-    gap: spacing.sm + 2,
-    minHeight: TILE_HEIGHT.other,
-    paddingHorizontal: spacing.sm + 4,
-    paddingVertical: 6,
-  },
-  rowLeading: {
-    minHeight: TILE_HEIGHT.leading,
   },
   text: {
     flex: 1,
@@ -204,5 +218,9 @@ const useStyles = makeStyles(({ colors }) => ({
   titleLeading: {
     fontSize: 21,
     lineHeight: 25,
+  },
+  titleTight: {
+    fontSize: 18,
+    lineHeight: 22,
   },
 }));

@@ -1,13 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Keyboard, ScrollView, View } from 'react-native';
 import { CategoryFilterChips } from '@/features/carte/components/CategoryFilterChips';
 import { MapViewComponent } from '@/features/carte/components/MapViewComponent';
-import { PlaceCategoryFilter } from '@/features/carte/types/carte';
+import { PlaceCategoryFilter, PlaceItem } from '@/features/carte/types/carte';
 import { AppModal, AppText, Button, InlineAlert, ListItem, SearchBar } from '@/shared/components';
 import { makeStyles, radii, spacing } from '@/shared/theme';
 import { SubmitIdea, useIdeaSubmission } from '../../hooks/useIdeaSubmission';
 import { usePlacePicker } from '../../hooks/usePlacePicker';
 import { OutingPlace } from '../../types/thread';
+import { PlaceSheet } from './PlaceSheet';
 
 const MIN_QUERY_LENGTH = 2;
 
@@ -41,7 +42,10 @@ export const PlacePicker: React.FC<PlacePickerProps> = ({
   const picker = usePlacePicker(around, proposed, category);
   const { selected, query, found, isSearching } = picker;
   const { isSaving, hasFailed, submit } = useIdeaSubmission(onSubmit, onDone);
-  const isProposed = proposed.some(({ id }) => id === selected?.id);
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const known = proposed.find(({ id }) => id === selected?.id);
+  const pickTitle = known ? 'Je choisis ce lieu' : 'Proposer ce lieu';
+  const pick = (place: PlaceItem) => void submit(place.title, { kind: 'map', place });
   const isLookingUp = query.trim().length >= MIN_QUERY_LENGTH;
 
   return (
@@ -102,13 +106,24 @@ export const PlacePicker: React.FC<PlacePickerProps> = ({
                 {selected.address}
               </AppText>
             ) : null}
-            <Button
-              title={isProposed ? 'Je choisis ce lieu' : 'Proposer ce lieu'}
-              loading={isSaving}
-              onPress={() => void submit(selected.title, { kind: 'map', place: selected })}
-              style={styles.button}
-              testID="btn-pick-place"
-            />
+            <View style={styles.buttons}>
+              {selected.isPrivate ? null : (
+                <Button
+                  title="Voir la fiche"
+                  variant="outline"
+                  onPress={() => setIsSheetOpen(true)}
+                  style={styles.button}
+                  testID="btn-picker-info"
+                />
+              )}
+              <Button
+                title={pickTitle}
+                loading={isSaving}
+                onPress={() => pick(selected)}
+                style={styles.button}
+                testID="btn-pick-place"
+              />
+            </View>
           </View>
         ) : (
           <AppText color="secondary" style={styles.hint}>
@@ -116,12 +131,25 @@ export const PlacePicker: React.FC<PlacePickerProps> = ({
           </AppText>
         )}
       </View>
+      {selected && isSheetOpen ? (
+        <PlaceSheet
+          place={known ?? selected}
+          action={{ title: pickTitle, disabled: isSaving, onPress: () => pick(selected) }}
+          onClose={() => setIsSheetOpen(false)}
+        />
+      ) : null}
     </AppModal>
   );
 };
 
 const useStyles = makeStyles(() => ({
   button: {
+    flexGrow: 1,
+    flexShrink: 1,
+  },
+  buttons: {
+    flexDirection: 'row',
+    gap: spacing.sm,
     marginTop: spacing.sm,
   },
   /** Scrolls up to the edges of the page. */

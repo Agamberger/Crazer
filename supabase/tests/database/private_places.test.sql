@@ -9,7 +9,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
 
-SELECT plan(17);
+SELECT plan(19);
 
 CREATE FUNCTION pg_temp.login(p_user UUID) RETURNS VOID LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claims',
@@ -53,6 +53,10 @@ SELECT is(
   (SELECT address FROM public.outing_map_places('c4444444-4444-4444-4444-444444444444')
    WHERE id = 'ad000000-0000-0000-0000-000000000001'),
   '1 rue du Test, 75001 Paris', 'read : it is on the map of the outing');
+SELECT is(
+  (SELECT is_public FROM public.outing_map_places('c4444444-4444-4444-4444-444444444444')
+   WHERE id = 'ad000000-0000-0000-0000-000000000001'),
+  false, 'read : the map says it is private');
 UPDATE public.places SET address = 'ailleurs' WHERE id = 'ad000000-0000-0000-0000-000000000001';
 DELETE FROM public.places WHERE id = 'ad000000-0000-0000-0000-000000000001';
 SELECT is(pg_temp.address(), '1 rue du Test, 75001 Paris',
@@ -69,6 +73,9 @@ SELECT set_config('request.jwt.claims', '{"role":"anon"}', true), set_config('ro
 SELECT is(pg_temp.address(), NULL, 'read : nor does anyone signed out');
 SELECT cmp_ok((SELECT count(*)::int FROM public.places), '>', 0,
   'read : the public places are still open to everyone');
+SELECT throws_ok(
+  $$ SELECT * FROM public.outing_map_places('c4444444-4444-4444-4444-444444444444') $$,
+  '42501', NULL, 'read : the map of an outing is closed to anyone signed out');
 SELECT throws_ok(
   $$ SELECT public.is_place_shared_with_me('ad000000-0000-0000-0000-000000000001') $$,
   '42501', NULL, 'read : the check itself is closed to anyone signed out');

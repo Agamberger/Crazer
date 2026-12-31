@@ -9,6 +9,7 @@ import { OptionView, ThreadStep } from '../../types/thread';
 import { attendingMembers } from '../../utils/availabilityUtils';
 import { wishIllustration } from '../../utils/illustrationUtils';
 import { stepTheme } from '../../utils/liveTicketUtils';
+import { choiceActionTitle, choiceSheetOf } from '../../utils/placeSheetUtils';
 import { VoteList } from '../group/VoteList';
 import { VoteRowData } from '../group/VoteRow';
 import { StepDecision } from './StepDecision';
@@ -77,6 +78,8 @@ export const StepOptions: React.FC<StepOptionsProps> = ({
   const rows = views.map((view, index): VoteRowData => {
     const { option, place, voters, isMine } = view;
     const detail = isSplit ? `Groupe ${index + 1}` : (place?.address ?? undefined);
+    const isChecked = isPicking ? pick.option?.id === option.id : isMine;
+    const splitAction = isMine ? null : 'Rejoindre';
     return {
       id: option.id,
       title: option.title,
@@ -85,8 +88,10 @@ export const StepOptions: React.FC<StepOptionsProps> = ({
       illustration: wishIllustration(stepTheme(item), true),
       voters,
       total,
-      isChecked: isPicking ? pick.option?.id === option.id : isMine,
+      isChecked,
+      isIconHidden: true,
       onPress: () => press(view),
+      sheet: choiceSheetOf(place, isSplit ? splitAction : choiceActionTitle(isPicking, isChecked)),
       testID: `option-${option.id}`,
     };
   });

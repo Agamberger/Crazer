@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { MapViewComponentProps } from '@/features/carte/components/MapViewComponent';
+import { PlaceInfoSheetProps } from '@/features/carte/components/PlaceInfoSheet';
 import { locateUser } from '@/features/carte/services/locationService';
 import { ensurePlaceExists, fetchNearbyPlaces } from '@/features/carte/services/placeService';
 import { useMapStore } from '@/features/carte/store/useMapStore';
@@ -22,6 +23,13 @@ jest.mock('@/features/carte/services/locationService', () => ({ locateUser: jest
 let mockFound: PlaceItem[] = [];
 jest.mock('../hooks/usePlaceIdeas', () => ({
   usePlaceIdeas: () => ({ places: mockFound, isSearching: false }),
+}));
+let mockShown: PlaceInfoSheetProps['place'] | null = null;
+jest.mock('@/features/carte/components/PlaceInfoSheet', () => ({
+  PlaceInfoSheet: ({ place, actions }: PlaceInfoSheetProps) => {
+    mockShown = place;
+    return actions;
+  },
 }));
 let mockMap: MapViewComponentProps = {};
 jest.mock('@/features/carte/components/MapViewComponent', () => ({
@@ -49,6 +57,7 @@ const RAMEN: OutingPlace = {
   googlePlaceId: null,
   latitude: 45.76,
   longitude: 4.84,
+  isPublic: true,
 };
 
 const onSubmit = jest.fn();
@@ -145,6 +154,46 @@ describe('PlacePicker', () => {
     expect(drawn()).toEqual(['p1', 'osm-tile/1']);
     fireEvent.press(getByLabelText('Filtrer par catégorie Tous'));
     expect(drawn()).toEqual(['p1', 'osm-tile/1', 'osm-tile/2']);
+  });
+
+  it('shows the sheet of a place before it is proposed', async () => {
+    const { getByTestId } = renderPicker([]);
+    const pizza = item('osm-tile/9', 'Pizza Mia');
+    act(() => mockMap.onTilePlaces?.([pizza]));
+    act(() => mockMap.onSelectPlace?.(pizza));
+    fireEvent.press(getByTestId('btn-picker-info'));
+    expect(mockShown).toEqual(pizza);
+    expect(onSubmit).not.toHaveBeenCalled();
+    await act(async () => fireEvent.press(getByTestId('btn-place-action')));
+    expect(onSubmit).toHaveBeenCalledWith('Pizza Mia', 'saved-osm-tile/9');
+  });
+
+  it('reads again a place already proposed, of which the outing knows little', () => {
+    const { getByTestId } = renderPicker([RAMEN]);
+    act(() => mockMap.onSelectPlace?.(item('p1', 'Ramen Ya')));
+    fireEvent.press(getByTestId('btn-picker-info'));
+    expect(mockShown).toEqual(RAMEN);
+  });
+
+  it('never has a sheet for a private address, even once it is withdrawn', () => {
+    const home: OutingPlace = { ...RAMEN, name: 'Chez Bob', isPublic: false };
+    const picker = (proposed: OutingPlace[]) => (
+      <PlacePicker
+        title="On va où ?"
+        around={proposed}
+        proposed={proposed}
+        onClose={onClose}
+        onSubmit={onSubmit}
+        onDone={onDone}
+      />
+    );
+    const { getByTestId, queryByTestId, rerender } = render(picker([home]));
+    act(() => mockMap.onSelectPlace?.(item('p1', 'Chez Bob')));
+    expect(getByTestId('picker-selected')).toHaveTextContent(/Chez Bob/);
+    expect(queryByTestId('btn-picker-info')).toBeNull();
+    rerender(picker([]));
+    expect(getByTestId('picker-selected')).toHaveTextContent(/Chez Bob/);
+    expect(queryByTestId('btn-picker-info')).toBeNull();
   });
 
   it('offers to choose a place already proposed', () => {

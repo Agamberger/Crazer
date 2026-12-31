@@ -1,7 +1,6 @@
 import React from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppText, Button } from '@/shared/components';
-import { toast } from '@/shared/store/useToastStore';
 import { spacing } from '@/shared/theme';
 import { UseOutingLiveResult } from '../../hooks/useOutingLive';
 import { UseOutingThreadResult } from '../../hooks/useOutingThread';
@@ -12,6 +11,7 @@ import { destinationOf, directionsUrl, stepPhase } from '../../utils/liveUtils';
 import { PlaceLine } from '../thread/PlaceLine';
 import { ThreadSheet } from '../thread/ThreadSheets';
 import { DecidedPlace } from './DecidedPlace';
+import { PlaceActions } from './PlaceActions';
 import { StepOptions } from './StepOptions';
 
 const DELAY_MIN = 30;
@@ -27,12 +27,6 @@ export interface LiveStepProps {
   canEdit: boolean;
   onOpenSheet: (sheet: ThreadSheet) => void;
 }
-
-const openDirections = (url: string) => {
-  Linking.openURL(url).catch(() =>
-    toast.error('Impossible d’ouvrir l’itinéraire.', { title: 'Erreur' }),
-  );
-};
 
 /** The step on screen: where it is or where it could be, and what can be changed. */
 export const LiveStep: React.FC<LiveStepProps> = ({
@@ -50,7 +44,7 @@ export const LiveStep: React.FC<LiveStepProps> = ({
   const isDisabled = thread.isSaving || live.isSaving;
   const canEditStep = canEdit || (role === 'guest' && step.created_by === userId);
   const place = destinationOf(item, userId);
-  const url = phase === 'done' ? null : place && directionsUrl(place);
+  const directions = phase === 'done' ? null : place && directionsUrl(place);
 
   const isDecided = item.kind === 'fixed' && item.isDecided;
   const canChange =
@@ -74,18 +68,9 @@ export const LiveStep: React.FC<LiveStepProps> = ({
       ) : place ? (
         <PlaceLine title={step.title} place={place} />
       ) : null}
-      {url || canChange ? (
+      {place || canChange ? (
         <View style={styles.actions}>
-          {url ? (
-            <Button
-              title="Itinéraire"
-              leftIcon="navigate"
-              variant="outline"
-              onPress={() => openDirections(url)}
-              style={styles.action}
-              testID="btn-directions"
-            />
-          ) : null}
+          <PlaceActions place={place} directions={directions} style={styles.action} />
           {canChange
             ? isDecided
               ? action('Rouvrir le choix', () => void thread.reopenStep(step.id), 'reopen')
@@ -151,6 +136,7 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.sm,
   },
   container: {

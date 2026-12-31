@@ -114,7 +114,7 @@ Les données de test sont découpées de manière modulaire dans le dossier `sup
   - `choose_step_option(p_option_id, p_chosen)`: attendees, while the step is not decided; it adds to the other choices of the member, and once split it changes their group.
   - All of them refuse a step that is over: finished, cancelled or skipped (`lock_outing_step`).
   - `decide_outing_step(p_step_id, p_option_id)`: those who can edit the outing; `NULL` splits the group: each member goes to the most wanted of their choices (the first proposed when level), which must make two groups at least. `reopen_outing_step(p_step_id)`: back to the question, with all the choices.
-- `outing_map_places(p_outing_id)` (`SECURITY INVOKER`): places of the steps, options and wishes with their coordinates (cancelled and skipped steps left out).
+- `outing_map_places(p_outing_id)` (`SECURITY INVOKER`): places of the steps, options and wishes with their coordinates (cancelled and skipped steps left out). `is_public` is false for a private address: the app never looks it up outside Crazer.
 - Realtime: both tables and `outings` (date and name shown live on the outing page).
 
 ### Outing in progress (`outing_live`)

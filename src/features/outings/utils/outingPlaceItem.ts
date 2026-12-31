@@ -20,6 +20,7 @@ export const toPlaceItem = (place: LocatedPlace): PlaceItem => ({
   address: place.address ?? '',
   rating: 0,
   reviewsCount: 0,
+  isPrivate: !place.isPublic,
 });
 
 const THEME_CATEGORIES: Record<string, PlaceCategoryFilter> = {

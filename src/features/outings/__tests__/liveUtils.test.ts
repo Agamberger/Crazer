@@ -41,6 +41,7 @@ const place = (overrides: Partial<OutingPlace> = {}): OutingPlace => ({
   googlePlaceId: null,
   latitude: null,
   longitude: null,
+  isPublic: true,
   ...overrides,
 });
 

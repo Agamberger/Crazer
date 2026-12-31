@@ -1938,6 +1938,7 @@ export type Database = {
           category: Database["public"]["Enums"]["place_category"]
           google_place_id: string
           id: string
+          is_public: boolean
           latitude: number
           longitude: number
           name: string
