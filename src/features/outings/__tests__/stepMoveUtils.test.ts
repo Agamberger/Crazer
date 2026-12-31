@@ -1,4 +1,4 @@
-import { PlannedOutingRow } from '@/shared/types';
+import { OutingRow, PlannedOutingRow } from '@/shared/types';
 import { canMoveStep, hourChoices, keepsOutingDay, moveStepTo } from '../utils/stepMoveUtils';
 
 const at = (hour: number, minute = 0, day = 2): Date => new Date(2027, 0, day, hour, minute);
@@ -108,22 +108,28 @@ describe('hourChoices', () => {
 });
 
 describe('keepsOutingDay', () => {
-  const start = at(18).toISOString();
-  const first = step('first', at(18));
-  const second = step('second', at(22));
-  const keepsDay = (id: string, date: Date) =>
-    keepsOutingDay({ start_date: start }, [first, second], id, date);
+  /** The day of an outing is the one of Paris, wherever the phone is: as in the database. */
+  const inParis = (day: number, time: string): Date => new Date(`2027-01-0${day}T${time}:00+01:00`);
+  const start = inParis(2, '18:00').toISOString();
+  const first = step('first', inParis(2, '18:00'));
+  const second = step('second', inParis(2, '22:00'));
+  const keepsDay = (id: string, date: Date, status: OutingRow['status'] = 'planned') =>
+    keepsOutingDay({ start_date: start, status }, [first, second], id, date);
 
   it('the first step stays on the day of the outing', () => {
-    expect(keepsDay('first', at(0))).toBe(true);
-    expect(keepsDay('first', at(23, 45))).toBe(true);
-    expect(keepsDay('first', at(23, 45, 1))).toBe(false);
-    expect(keepsDay('first', at(0, 0, 3))).toBe(false);
+    expect(keepsDay('first', inParis(2, '00:00'))).toBe(true);
+    expect(keepsDay('first', inParis(2, '23:45'))).toBe(true);
+    expect(keepsDay('first', inParis(1, '23:45'))).toBe(false);
+    expect(keepsDay('first', inParis(3, '00:00'))).toBe(false);
   });
 
   it('the next ones may go on after midnight, but do not start the day before', () => {
-    expect(keepsDay('second', at(1, 0, 3))).toBe(true);
-    expect(keepsDay('second', at(23, 0, 1))).toBe(false);
+    expect(keepsDay('second', inParis(3, '01:00'))).toBe(true);
+    expect(keepsDay('second', inParis(1, '23:00'))).toBe(false);
+  });
+
+  it('an outing in progress is not held to its day', () => {
+    expect(keepsDay('first', inParis(3, '01:30'), 'ongoing')).toBe(true);
   });
 });
 

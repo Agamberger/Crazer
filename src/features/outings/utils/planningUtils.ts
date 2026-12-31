@@ -1,7 +1,8 @@
 import { TimeRange } from '@/shared/components';
-import { PlannedOutingRow } from '@/shared/types';
+import { OutingRow, PlannedOutingRow } from '@/shared/types';
 import { isKeptStep } from '@/shared/utils/outingUtils';
 import { OutingActivity } from '../types/activities';
+import { OutingRights } from '../types/outingRights';
 import {
   AttendanceKind,
   DayPlanning,
@@ -46,6 +47,21 @@ export const defaultPlanningDay = (
   if (startDay && days.includes(startDay)) return startDay;
   return days[0] ?? null;
 };
+
+/**
+ * Whether the user can arrange this day. Planning a day before the one of the outing brings it
+ * forward: that is choosing the day, unless the outing has begun. The database checks the same rule.
+ */
+export const canPlanDay = (
+  outing: Pick<OutingRow, 'start_date' | 'status'>,
+  { canEdit, canChooseDay }: OutingRights,
+  day: DayKey,
+): boolean =>
+  canEdit &&
+  (canChooseDay ||
+    outing.status === 'ongoing' ||
+    !outing.start_date ||
+    day >= toDayKey(new Date(outing.start_date)));
 
 /** Time (`HH:mm`) of a date that falls on this day, `null` otherwise. */
 const timeOnDay = (day: DayKey, startDate: string | null): string | null => {

@@ -552,7 +552,27 @@ describe('Souvenir ticket', () => {
     setSteps([BAR]);
     const { getByTestId } = await renderPage();
     expect(getByTestId('btn-repeat-outing')).toHaveTextContent('On remet ça ?');
-    fireEvent.press(getByTestId('btn-repeat-outing'));
+    await act(async () => fireEvent.press(getByTestId('btn-repeat-outing')));
+    expect(onRepeat).toHaveBeenCalledWith({
+      friendIds: ['bob'],
+      wishes: [{ title: BAR.title, placeId: BAR.place_id }],
+    });
+  });
+
+  it('never repeats an outing without its places: it loads them first, or says that it cannot', async () => {
+    goLive();
+    choices.fetchStepChoices.mockRejectedValue(new Error('offline'));
+    setOuting({ status: 'done' });
+    setSteps([BAR]);
+    const { getByTestId } = await renderPage();
+    await act(async () => fireEvent.press(getByTestId('btn-repeat-outing')));
+    expect(onRepeat).not.toHaveBeenCalled();
+    expect(useToastStore.getState().queue[0]).toMatchObject({
+      message: 'Impossible de reprendre les lieux. Vérifie ta connexion, puis réessaie.',
+    });
+
+    choices.fetchStepChoices.mockResolvedValue({ options: [], choices: [], places: [BAR_PLACE] });
+    await act(async () => fireEvent.press(getByTestId('btn-repeat-outing')));
     expect(onRepeat).toHaveBeenCalledWith({
       friendIds: ['bob'],
       wishes: [{ title: BAR.title, placeId: BAR.place_id }],
@@ -735,7 +755,7 @@ describe('Ticket of the steps: hours', () => {
   it('a guest who does not choose the day keeps the outing on it', async () => {
     mockUserId = 'bob';
     const page = await openHours('bar');
-    expect(page.getByTestId('hour-23:30')).toBeTruthy();
+    expect(page.getByTestId('hour-20:00')).toBeTruthy();
     expect(page.queryByTestId('hour-02:00')).toBeNull();
   });
 

@@ -261,6 +261,41 @@ describe('OutingPlanning', () => {
     expect(await findByTestId('btn-planning-suggest')).toBeTruthy();
   });
 
+  describe('a day before the one of the outing', () => {
+    const openDayBefore = async () => {
+      const page = renderPlanning();
+      fireEvent.press(await page.findByTestId('planning-day-2026-11-13'));
+      await page.findByTestId('planning-empty');
+      return page;
+    };
+
+    beforeEach(() => scheduling.fetchOutingDays.mockResolvedValue(['2026-11-13', DAY]));
+
+    it('member: is only read, since they do not choose the day', async () => {
+      mockUserId = 'charlie';
+      const { getByTestId, queryByTestId } = await openDayBefore();
+      expect(queryByTestId('btn-planning-suggest')).toBeNull();
+      expect(queryByTestId('planning-place-a-resto')).toBeNull();
+      fireEvent.press(getByTestId(`planning-day-${DAY}`));
+      expect(getByTestId('btn-planning-suggest')).toBeTruthy();
+    });
+
+    it('is planned by the organizer, by who chooses the day, and during the outing', async () => {
+      const asOrganizer = await openDayBefore();
+      expect(asOrganizer.getByTestId('btn-planning-suggest')).toBeTruthy();
+      asOrganizer.unmount();
+
+      mockUserId = 'charlie';
+      useOutingsStore.setState({ outings: [{ ...OUTING, guests_can_choose_day: true }] });
+      const asTrustedGuest = await openDayBefore();
+      expect(asTrustedGuest.getByTestId('btn-planning-suggest')).toBeTruthy();
+      asTrustedGuest.unmount();
+
+      useOutingsStore.setState({ outings: [{ ...OUTING, status: 'ongoing' }] });
+      expect((await openDayBefore()).getByTestId('btn-planning-suggest')).toBeTruthy();
+    });
+  });
+
   it('member: no planning action when it is closed, and can give a late arrival', async () => {
     mockUserId = 'charlie';
     useOutingsStore.setState({ outings: [{ ...OUTING, guests_can_edit: false }] });

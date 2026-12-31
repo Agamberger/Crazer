@@ -42,6 +42,14 @@ export const SouvenirTicket: React.FC<SouvenirTicketProps> = ({
   const steps = keptSteps(thread.steps);
   const people = attendingMembers(thread.members);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isRepeating, setIsRepeating] = useState(false);
+
+  const repeat = async () => {
+    setIsRepeating(true);
+    const loaded = await thread.loadSteps();
+    setIsRepeating(false);
+    if (loaded) onRepeat(repeatedOuting(people, keptSteps(loaded), userId));
+  };
 
   return (
     <Screen
@@ -69,7 +77,8 @@ export const SouvenirTicket: React.FC<SouvenirTicketProps> = ({
           style={styles.frame}
           stub={{
             title: 'On remet ça ?',
-            onPress: () => onRepeat(repeatedOuting(people, steps, userId)),
+            onPress: () => void repeat(),
+            loading: isRepeating,
             testID: 'btn-repeat-outing',
           }}
           secondaryActions={

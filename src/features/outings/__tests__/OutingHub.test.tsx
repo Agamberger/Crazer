@@ -146,6 +146,36 @@ describe('OutingHub: loading failure', () => {
     expect(await findByTestId('vote-calendar')).toBeTruthy();
     expect(getByTestId('hub-title')).toHaveTextContent('Glouglou');
   });
+
+  it('brings the whole outing back when it is loaded again, not only its members', async () => {
+    const fetchPlannedOutings = jest.fn();
+    const refreshOuting = jest.fn();
+    useOutingsStore.setState({ fetchPlannedOutings, refreshOuting });
+    service.fetchMembers.mockRejectedValueOnce(new Error('offline'));
+    const { findByText, findByTestId } = renderHub();
+    const retry = await findByText('Réessayer');
+    const reloaded = [fetchPlannedOutings, refreshOuting, fetchActivities, fetchAnswers];
+    reloaded.forEach((load) => load.mockClear());
+
+    fireEvent.press(retry);
+    expect(await findByTestId('vote-calendar')).toBeTruthy();
+    reloaded.forEach((load) => expect(load).toHaveBeenCalledWith('o1'));
+  });
+
+  it('waits for the steps when it is loaded again, instead of showing a ticket without them', async () => {
+    let giveSteps: (steps: []) => void = jest.fn();
+    const fetchPlannedOutings = jest.fn().mockResolvedValueOnce([]);
+    useOutingsStore.setState({ fetchPlannedOutings });
+    service.fetchMembers.mockRejectedValueOnce(new Error('offline'));
+    const { findByText, findByTestId, queryByTestId } = renderHub();
+    const retry = await findByText('Réessayer');
+
+    fetchPlannedOutings.mockReturnValueOnce(new Promise((resolve) => (giveSteps = resolve)));
+    await act(async () => fireEvent.press(retry));
+    expect(queryByTestId('hub-title')).toBeNull();
+    await act(async () => giveSteps([]));
+    expect(await findByTestId('hub-title')).toBeTruthy();
+  });
 });
 
 describe('OutingHub', () => {

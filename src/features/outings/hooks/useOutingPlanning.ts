@@ -13,6 +13,7 @@ import { attendingMembers, memberSlotsByDay, slotsToPayload } from '../utils/ava
 import { outingRights } from '../utils/outingRightsUtils';
 import {
   buildDayPlanning,
+  canPlanDay,
   defaultPlanningDay,
   DEFAULT_TRAVEL_MIN,
   planningDays,
@@ -34,7 +35,7 @@ export interface UseOutingPlanningResult {
   members: OutingMember[];
   travelMin: number;
   setTravelMin: (minutes: number) => void;
-  /** The hours, the order and the durations can be changed by the user. */
+  /** The hours, the order and the durations of the selected day can be changed by the user. */
   canEdit: boolean;
   /** Attendees (organizer, accepted, « peut-être ») can change their own slots of a candidate day. */
   canSetMyAvailability: boolean;
@@ -111,7 +112,10 @@ export const useOutingPlanning = (outingId: string | undefined): UseOutingPlanni
     );
   }, [selectedDay, scheduling, steps, activities, startDate]);
 
-  const { canEdit } = outingRights(outing, members, userId);
+  const canEdit =
+    !!outing &&
+    !!selectedDay &&
+    canPlanDay(outing, outingRights(outing, members, userId), selectedDay);
   const canSetMyAvailability =
     !!userId &&
     !!selectedDay &&

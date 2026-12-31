@@ -8,6 +8,7 @@ import { useStepChoicesStore } from '../store/useStepChoicesStore';
 import { ActivityResult } from '../types/activities';
 import { OutingMember, OutingScheduling } from '../types/scheduling';
 import { OutingPlace, ThreadStep } from '../types/thread';
+import { attempt } from '../utils/attempt';
 import { buildThreadSteps, NO_STEP_CHOICES } from '../utils/threadUtils';
 import { isSameWish } from '../utils/wishUtils';
 import { useActivityVotes } from './useActivityVotes';
@@ -39,18 +40,9 @@ export interface UseOutingThreadResult {
   /** The options could not be loaded (`reload` tries again). */
   hasFailed: boolean;
   reload: () => void;
+  /** The steps once their places are known; `null` when these cannot be loaded (reported). */
+  loadSteps: () => Promise<ThreadStep[] | null>;
 }
-
-/** Runs an action, reporting its failure (thrown, or resolved as `false`) with a toast. */
-const attempt = async (action: () => Promise<unknown>, failure: string): Promise<boolean> => {
-  try {
-    if ((await action()) !== false) return true;
-  } catch {
-    // Reported below.
-  }
-  toast.error(failure, { title: 'Erreur' });
-  return false;
-};
 
 /**
  * The thread of an outing: its wishes, then its steps with their options, kept live, and
@@ -131,6 +123,17 @@ export const useOutingThread = (
     return null;
   };
 
+  const loadSteps = async () => {
+    const isUpToDate = () => choices().failedByOutingId[outing.id] === false;
+    if (!isUpToDate()) await choices().fetchStepChoices(outing.id);
+    const loaded = choices().choicesByOutingId[outing.id];
+    if (isUpToDate() && loaded) return buildThreadSteps(placement.steps, loaded, members, userId);
+    toast.error('Impossible de reprendre les lieux. Vérifie ta connexion, puis réessaie.', {
+      title: 'Erreur',
+    });
+    return null;
+  };
+
   const addWish = async (title: string, placeId: string | null) => {
     if (!userId) return false;
     const known = findWish(title, placeId);
@@ -167,6 +170,7 @@ export const useOutingThread = (
     toggleWish: (activityId) => votes.toggleVote(activityId, 'accepted'),
     hasFailed,
     reload: () => void choices().fetchStepChoices(outing.id),
+    loadSteps,
     addWish: (title, placeId) => once(() => addWish(title, placeId)),
     addSteps: (activityIds) => once(() => addSteps(activityIds)),
     addNext: (title, placeId) => once(() => addNext(title, placeId)),

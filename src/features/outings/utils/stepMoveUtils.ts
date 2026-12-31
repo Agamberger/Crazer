@@ -1,6 +1,5 @@
 import { OutingRow, PlannedOutingRow } from '@/shared/types';
 import { StepSchedule } from '../types/planning';
-import { toDayKey } from './availabilityUtils';
 import { stepPhase } from './liveUtils';
 import { stepDuration } from './planningUtils';
 import { sortProgrammeSteps } from './programmeUtils';
@@ -97,20 +96,27 @@ export const moveStepTo = (
   return { schedules, startDate: isEarlier || isLater ? scheduledFor.toISOString() : null };
 };
 
+const OUTING_TIME_ZONE = 'Europe/Paris';
+
+/** The day an outing takes place, wherever the phone is: the one of the database (`outing_day`). */
+const outingDay = (date: string): string =>
+  new Date(date).toLocaleDateString('fr-FR', { timeZone: OUTING_TIME_ZONE });
+
 /**
  * The outing stays on its day when a step gets this hour: all that is open to somebody who changes
- * the hours without choosing the day. The database checks the same rule.
+ * the hours without choosing the day, until the outing begins. The database checks the same rule.
  */
 export const keepsOutingDay = (
-  outing: Pick<OutingRow, 'start_date'>,
+  outing: Pick<OutingRow, 'start_date' | 'status'>,
   steps: ReadonlyArray<PlannedOutingRow>,
   stepId: string,
   scheduledFor: Date,
 ): boolean => {
   const startDate = moveStepTo(outing, steps, stepId, scheduledFor)?.startDate;
   return (
+    outing.status === 'ongoing' ||
     !startDate ||
     !outing.start_date ||
-    toDayKey(new Date(startDate)) === toDayKey(new Date(outing.start_date))
+    outingDay(startDate) === outingDay(outing.start_date)
   );
 };
