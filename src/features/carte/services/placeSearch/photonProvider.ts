@@ -2,7 +2,8 @@ import { UNKNOWN_PLACE_ADDRESS } from '../../types/carte';
 import { OsmElementRef, OsmElementType } from '../../types/osm';
 import { AddressHit, PlaceSearchHit, SearchBias } from '../../types/placeSearch';
 import { osmElementKey, tilePlaceIdOfOsmElement } from '../../utils/osmElement';
-import { roundSearchBias } from '../../utils/searchBias';
+import { nearbyBoundingBox, nearbyRadiusDegrees, roundSearchBias } from '../../utils/searchBias';
+import { rankNearbyAndWorldwide } from '../../utils/searchHitRanking';
 import { appIdentityHeaders } from '../appIdentity';
 import { categoryOfOsmTags } from '../osmPlacesService';
 import { parsePhotonAddresses } from './photonAddresses';
@@ -113,28 +114,19 @@ export function parsePhotonResponse(body: unknown): PlaceSearchHit[] {
 /**
  * Search provider backed by Photon (OpenStreetMap geocoder for search-as-you-type).
  *
- * The map centre is sent rounded to 2 decimals (about 1 km): Photon is a third-party service.
+ * Two requests are sent together: one inside a box around the map centre (2 widths of the map,
+ * 33 to 220 km), one unrestricted. Hits named exactly what was typed come first, then the
+ * nearby hits, then the far ones (see `rankNearbyAndWorldwide`). When one request fails the
+ * other still answers; only when both fail is `PlaceSearchError` thrown. Where a box cannot be
+ * drawn (date line, poles) only the unrestricted request is sent. The map centre is sent
+ * rounded to 2 decimals (about 1 km): Photon is a third-party service.
  *
  * @param baseUrl - Photon instance, the public one by default
  * @returns the provider
  */
 export function createPhotonProvider(baseUrl: string = DEFAULT_PHOTON_URL): PlaceSearchProvider {
-  /** Body of the answer to a search, among some kinds of results only when `layers` says so. */
-  const request = async (
-    query: string,
-    bias: SearchBias,
-    signal: AbortSignal,
-    layers: ReadonlyArray<string> = [],
-  ): Promise<unknown> => {
-    const coarseBias = roundSearchBias(bias);
-    const params = new URLSearchParams({
-      q: query,
-      lat: String(coarseBias.latitude),
-      lon: String(coarseBias.longitude),
-      lang: 'fr',
-      limit: String(PHOTON_RESULT_LIMIT),
-    });
-    layers.forEach((layer) => params.append('layer', layer));
+  /** Body of the answer to a search request. */
+  const request = async (params: URLSearchParams, signal: AbortSignal): Promise<unknown> => {
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(), PHOTON_TIMEOUT_MS);
     const abortOnCaller = () => timeout.abort();
@@ -156,11 +148,52 @@ export function createPhotonProvider(baseUrl: string = DEFAULT_PHOTON_URL): Plac
     }
   };
 
+  const paramsOf = (query: string, bias: SearchBias): URLSearchParams => {
+    const coarseBias = roundSearchBias(bias);
+    return new URLSearchParams({
+      q: query,
+      lat: String(coarseBias.latitude),
+      lon: String(coarseBias.longitude),
+      lang: 'fr',
+      limit: String(PHOTON_RESULT_LIMIT),
+    });
+  };
+
+  const requestHits = async (
+    params: URLSearchParams,
+    signal: AbortSignal,
+  ): Promise<PlaceSearchHit[]> => parsePhotonResponse(await request(params, signal));
+
+  const searchAround = async (
+    query: string,
+    bias: SearchBias,
+    signal: AbortSignal,
+  ): Promise<PlaceSearchHit[]> => {
+    const worldwideParams = paramsOf(query, bias);
+    const box = nearbyBoundingBox(roundSearchBias(bias), nearbyRadiusDegrees(bias.zoomLevel));
+    if (!box) {
+      return rankNearbyAndWorldwide(query, [], await requestHits(worldwideParams, signal));
+    }
+    const nearbyParams = new URLSearchParams(worldwideParams);
+    nearbyParams.set('bbox', box);
+    const nearbyRequest = requestHits(nearbyParams, signal);
+    const worldwideRequest = requestHits(worldwideParams, signal);
+    const [nearby, worldwide] = await Promise.allSettled([nearbyRequest, worldwideRequest]);
+    if (nearby.status === 'rejected' && worldwide.status === 'rejected') throw worldwide.reason;
+    return rankNearbyAndWorldwide(
+      query,
+      nearby.status === 'fulfilled' ? nearby.value : [],
+      worldwide.status === 'fulfilled' ? worldwide.value : [],
+    );
+  };
+
   return {
     id: 'photon',
-    search: async (query, bias, signal): Promise<PlaceSearchHit[]> =>
-      parsePhotonResponse(await request(query, bias, signal)),
-    searchAddresses: async (query, bias, signal): Promise<AddressHit[]> =>
-      parsePhotonAddresses(await request(query, bias, signal, ADDRESS_LAYERS), query),
+    search: searchAround,
+    searchAddresses: async (query, bias, signal): Promise<AddressHit[]> => {
+      const params = paramsOf(query, bias);
+      ADDRESS_LAYERS.forEach((layer) => params.append('layer', layer));
+      return parsePhotonAddresses(await request(params, signal), query);
+    },
   };
 }

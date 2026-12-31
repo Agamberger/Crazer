@@ -222,7 +222,7 @@ describe('MapHeaderSearch', () => {
     await waitFor(() => expect(providerSearch).toHaveBeenCalledTimes(2));
     expect(providerSearch).toHaveBeenLastCalledWith(
       'vieilledent',
-      { latitude: 43.6, longitude: 1.44 },
+      { latitude: 43.6, longitude: 1.44, zoomLevel: 12 },
       expect.any(AbortSignal),
     );
   });
@@ -239,7 +239,7 @@ describe('MapHeaderSearch', () => {
 
     expect(providerSearch).toHaveBeenLastCalledWith(
       'vieilledent',
-      { latitude: 43.6, longitude: 1.44 },
+      { latitude: 43.6, longitude: 1.44, zoomLevel: 12 },
       expect.any(AbortSignal),
     );
     expect(mockSearchPlaces).toHaveBeenLastCalledWith(
@@ -266,7 +266,7 @@ describe('MapHeaderSearch', () => {
     await waitFor(() => expect(providerSearch).toHaveBeenCalledTimes(2));
     expect(providerSearch).toHaveBeenLastCalledWith(
       'vieilledent',
-      { latitude: 43.62, longitude: 1.44 },
+      { latitude: 43.62, longitude: 1.44, zoomLevel: 12 },
       expect.any(AbortSignal),
     );
   });
