@@ -1,15 +1,6 @@
-import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { TouchableOpacity, View } from 'react-native';
-import { AppText } from '@/shared/components';
-import {
-  ILLUSTRATION_COLORS,
-  makeStyles,
-  opacity,
-  readableTint,
-  spacing,
-  useTheme,
-} from '@/shared/theme';
+import { ILLUSTRATION_COLORS, makeStyles, opacity, spacing } from '@/shared/theme';
 import { OutingMember } from '../../types/scheduling';
 import { Illustration } from '../../utils/illustrationUtils';
 import { Move } from '../../utils/rankingUtils';
@@ -17,8 +8,8 @@ import { ChoiceSheet } from '../../utils/placeSheetUtils';
 import { joinNames } from '../../utils/threadUtils';
 import { PlaceInfoButton } from '../thread/PlaceInfoButton';
 import { LeaderBadge } from './LeaderBadge';
+import { VoteLabel } from './VoteLabel';
 import { VoteMark } from './VoteMark';
-import { VoteRank } from './VoteRank';
 import { VoterFaces } from './VoterFaces';
 
 const MAX_FACES = 3;
@@ -71,7 +62,10 @@ export interface VoteRowProps {
   onOpenSheet: () => void;
 }
 
-/** A choice of the group over the full width, with its rank; the first one is larger and crowned. */
+/**
+ * A choice of the group over the full width, with its rank; the first one is larger and crowned.
+ * « ⓘ » follows the name of a place: a tap on either side of it chooses the place.
+ */
 export const VoteRow: React.FC<VoteRowProps> = ({
   row,
   rank,
@@ -83,78 +77,68 @@ export const VoteRow: React.FC<VoteRowProps> = ({
   onOpenSheet,
 }) => {
   const styles = useStyles();
-  const { colors } = useTheme();
   const { voters, total, isChecked, illustration } = row;
-  const { ink } = ILLUSTRATION_COLORS;
-  const onColor = isColored && styles.onColor;
   const names = joinNames(voters.map(({ displayName }) => displayName)) || 'personne';
-  const hasLittleRoomForName = isLeading && row.sheet !== undefined;
   const spokenRank = isLeading ? 'En tête, ' : rank ? `Numéro ${rank}, ` : '';
+  const height = isLeading ? styles.leading : styles.other;
+  const press = {
+    onPress: row.onPress,
+    disabled: disabled || isReadOnly,
+    activeOpacity: opacity.pressed,
+  };
+  const votes = (
+    <>
+      {voters.length > 0 ? <VoterFaces voters={voters} max={MAX_FACES} /> : null}
+      {isReadOnly ? null : (
+        <VoteMark
+          isChecked={isChecked}
+          label={row.mark}
+          lineColor={isColored ? illustration.color : null}
+        />
+      )}
+    </>
+  );
 
   return (
     <View style={[styles.ring, isChecked && styles.ringChecked]}>
       <View style={[styles.row, isColored && { backgroundColor: illustration.color }]}>
         <TouchableOpacity
-          style={[styles.choice, isLeading && styles.choiceLeading, row.sheet && styles.beside]}
-          onPress={row.onPress}
-          disabled={disabled || isReadOnly}
-          activeOpacity={opacity.pressed}
+          {...press}
+          style={[styles.side, height, row.sheet ? styles.name : styles.whole]}
           accessibilityRole={isReadOnly ? 'text' : 'checkbox'}
           accessibilityLabel={`${row.spokenTitle}. ${spokenRank}${voters.length} sur ${total} : ${names}`}
           accessibilityState={isReadOnly ? undefined : { checked: isChecked, disabled }}
           testID={row.testID}
         >
-          {rank ? (
-            <VoteRank
-              rank={rank}
-              move={move}
-              isLeading={isLeading}
-              isColored={isColored}
-              testID={row.testID}
-            />
-          ) : null}
-          {row.isIconHidden || hasLittleRoomForName ? null : (
-            <Ionicons
-              name={illustration.icon}
-              size={26}
-              color={isColored ? ink : readableTint(illustration.color, colors.surface)}
-            />
-          )}
-          <View style={styles.text}>
-            <AppText
-              weight="bold"
-              numberOfLines={2}
-              style={[
-                isLeading ? styles.titleLeading : styles.title,
-                hasLittleRoomForName && styles.titleTight,
-                onColor,
-              ]}
-            >
-              {row.title}
-            </AppText>
-            {row.detail ? (
-              <AppText numberOfLines={1} style={[styles.detail, onColor]}>
-                {row.detail}
-              </AppText>
-            ) : null}
-          </View>
-          {voters.length > 0 ? <VoterFaces voters={voters} max={MAX_FACES} /> : null}
-          {isReadOnly ? null : (
-            <VoteMark
-              isChecked={isChecked}
-              label={row.mark}
-              lineColor={isColored ? illustration.color : null}
-            />
-          )}
+          <VoteLabel
+            row={row}
+            rank={rank}
+            move={move}
+            isLeading={isLeading}
+            isColored={isColored}
+          />
+          {row.sheet ? null : votes}
         </TouchableOpacity>
         {row.sheet ? (
-          <PlaceInfoButton
-            name={row.title}
-            color={isColored ? ink : undefined}
-            onPress={onOpenSheet}
-            style={styles.info}
-            testID={`${row.testID}-info`}
-          />
+          <>
+            <PlaceInfoButton
+              name={row.title}
+              color={isColored ? ILLUSTRATION_COLORS.ink : undefined}
+              onPress={onOpenSheet}
+              testID={`${row.testID}-info`}
+            />
+            <TouchableOpacity
+              {...press}
+              style={[styles.side, height, styles.votes]}
+              accessible={false}
+              focusable={false}
+              aria-hidden
+              importantForAccessibility="no-hide-descendants"
+              testID={`${row.testID}-votes`}
+            >
+              {votes}
+            </TouchableOpacity>
+          </>
         ) : null}
       </View>
       {isLeading ? <LeaderBadge icon="crown" style={styles.crown} /> : null}
@@ -163,36 +147,20 @@ export const VoteRow: React.FC<VoteRowProps> = ({
 };
 
 const useStyles = makeStyles(({ colors }) => ({
-  /** Leaves the end of the line to the button. */
-  beside: {
-    paddingRight: 0,
-  },
-  choice: {
-    alignItems: 'center',
-    flex: 1,
-    flexDirection: 'row',
-    gap: spacing.sm + 2,
-    minHeight: TILE_HEIGHT.other,
-    paddingHorizontal: spacing.sm + 4,
-    paddingVertical: 6,
-  },
-  choiceLeading: {
-    minHeight: TILE_HEIGHT.leading,
-  },
   crown: {
     left: 14,
     top: -10,
     transform: [{ rotate: '-12deg' }],
   },
-  detail: {
-    fontSize: 13,
-    lineHeight: 17,
+  leading: {
+    minHeight: TILE_HEIGHT.leading,
   },
-  info: {
-    marginRight: spacing.xs,
+  name: {
+    flexShrink: 1,
+    paddingRight: 0,
   },
-  onColor: {
-    color: ILLUSTRATION_COLORS.ink,
+  other: {
+    minHeight: TILE_HEIGHT.other,
   },
   ring: {
     borderColor: colors.transparent,
@@ -209,18 +177,19 @@ const useStyles = makeStyles(({ colors }) => ({
     borderRadius: 20,
     flexDirection: 'row',
   },
-  text: {
+  side: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.sm + 2,
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: 6,
+  },
+  votes: {
+    flexGrow: 1,
+    justifyContent: 'flex-end',
+    paddingLeft: 0,
+  },
+  whole: {
     flex: 1,
-  },
-  title: {
-    lineHeight: 21,
-  },
-  titleLeading: {
-    fontSize: 21,
-    lineHeight: 25,
-  },
-  titleTight: {
-    fontSize: 18,
-    lineHeight: 22,
   },
 }));

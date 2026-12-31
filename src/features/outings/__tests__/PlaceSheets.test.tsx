@@ -86,6 +86,15 @@ describe('The sheet of a place to vote for', () => {
     expect(queryByTestId('sheet-body')).toBeNull();
   });
 
+  it('is next to the name, and a tap on either side of it votes', async () => {
+    const data = row();
+    const { getAllByRole, getByTestId } = renderList(data);
+    await press(getByTestId('option-zinc'));
+    await press(getByTestId('option-zinc-votes', { includeHiddenElements: true }));
+    expect(data.onPress).toHaveBeenCalledTimes(2);
+    expect(getAllByRole('checkbox')).toHaveLength(1);
+  });
+
   it('shows the place at once, then its other details', async () => {
     let addDetails: (place: PlaceItem) => void = () => undefined;
     info.complete.mockReturnValue(new Promise((resolve) => (addDetails = resolve)));

@@ -21,7 +21,7 @@ Les icônes sont des noms [Ionicons](https://icons.expo.fyi/) (type `IconName`, 
 | :----------- | :---------------------------- | :----------------------------------------------------------------------------------------------------------------------------- |
 | `AppText`    | Texte thémé                   | `variant` (`h1` `h2` `h3` `body` `bodySmall` `caption` `label`), `color`, `weight`, `align`                                    |
 | `Button`     | Bouton principal              | `title`, `variant` (`primary` `secondary` `outline` `ghost` `danger`), `size`, `loading`, `leftIcon`, `rightIcon`, `fullWidth` |
-| `IconButton` | Bouton icône (coins arrondis) | `icon`, `accessibilityLabel` (**obligatoire**), `variant` (`filled` `surface` `ghost`), `size`                                 |
+| `IconButton` | Bouton icône (coins arrondis) | `icon`, `accessibilityLabel` (**obligatoire**), `variant` (`filled` `surface` `ghost`), `size`, `iconSize`                     |
 
 ```tsx
 <AppText variant="h2">Mes sorties</AppText>
