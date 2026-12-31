@@ -108,6 +108,39 @@ describe('MapViewComponent — fallback web', () => {
     expect(String(frameWindow.postMessage.mock.calls.at(-1)?.[0])).toContain('Chez Toulouse');
   });
 
+  test('ne renvoie pas à la carte un état identique : un nouveau tableau aux mêmes lieux ne coûte rien', () => {
+    const { rerender, frameWindow } = mountWithFrame(jest.fn());
+    const sentBefore = frameWindow.postMessage.mock.calls.length;
+
+    rerender(<MapViewComponent places={[{ ...place }]} onSelectPlace={jest.fn()} />);
+    rerender(<MapViewComponent places={[{ ...place }]} onSelectPlace={jest.fn()} />);
+
+    expect(frameWindow.postMessage).toHaveBeenCalledTimes(sentBefore);
+  });
+
+  test('renvoie l’état à la carte dès qu’un lieu change vraiment', () => {
+    const { rerender, frameWindow } = mountWithFrame(jest.fn());
+    const sentBefore = frameWindow.postMessage.mock.calls.length;
+
+    rerender(
+      <MapViewComponent places={[{ ...place, title: 'Pizza Papa' }]} onSelectPlace={jest.fn()} />,
+    );
+
+    expect(frameWindow.postMessage).toHaveBeenCalledTimes(sentBefore + 1);
+    expect(String(frameWindow.postMessage.mock.calls.at(-1)?.[0])).toContain('Pizza Papa');
+  });
+
+  test('n’envoie à la carte que ce qu’elle dessine : pas d’adresse, de note ni d’avis', () => {
+    const { frameWindow } = mountWithFrame(jest.fn());
+
+    const message = String(frameWindow.postMessage.mock.calls.at(-1)?.[0]);
+
+    expect(message).toContain('Pizza Mama');
+    expect(message).not.toContain('12 Rue de Rivoli');
+    expect(message).not.toContain('reviewsCount');
+    expect(message).not.toContain('rating');
+  });
+
   test('garde la vue de l’utilisateur quand la carte est redessinée (thème changé)', () => {
     const { UNSAFE_root, frameWindow, send } = mountWithFrame(jest.fn());
     const srcDoc = () =>

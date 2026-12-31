@@ -593,8 +593,8 @@ describe('usePlaces', () => {
       result.current.showTilePlaces([]);
     });
 
-    const shown = mockSetPlaces.mock.calls[mockSetPlaces.mock.calls.length - 1][0] as PlaceItem[];
-    expect(shown.map((place) => place.id)).toEqual(['osm-tile/1']);
+    // Le lieu sélectionné reste seul à l'écran : rien à republier, et pas de second pin.
+    expect(mockSetPlaces).not.toHaveBeenCalled();
     mockStoreState.places = [];
     mockStoreState.selectedPlaceId = null;
   });
@@ -618,10 +618,124 @@ describe('usePlaces', () => {
       await result.current.loadNearby(48.854, 2.332);
     });
 
-    const shown = mockSetPlaces.mock.calls[mockSetPlaces.mock.calls.length - 1][0] as PlaceItem[];
-    expect(shown.map((place) => place.id)).toEqual(['osm-tile/1']);
+    // Le lieu sélectionné reste seul à l'écran : rien à republier, et pas de second pin.
+    expect(mockSetPlaces).not.toHaveBeenCalled();
     mockStoreState.places = [];
     mockStoreState.selectedPlaceId = null;
+  });
+
+  describe('mises à jour sans changement', () => {
+    const area = (latitude: number, longitude: number, radiusM: number) => ({
+      latitude,
+      longitude,
+      zoomLevel: 15,
+      radiusM,
+    });
+    const tile = (id: string, title: string): PlaceItem => ({
+      id,
+      title,
+      category: 'resto',
+      latitude: 48.86,
+      longitude: 2.34,
+      address: 'Adresse non renseignée',
+      rating: 0,
+      reviewsCount: 0,
+    });
+    const loadArea = async (
+      result: { current: ReturnType<typeof usePlaces> },
+      visible: ReturnType<typeof area>,
+    ) => {
+      act(() => result.current.loadVisibleArea(visible));
+      await act(async () => {
+        jest.advanceTimersByTime(400);
+      });
+    };
+
+    afterEach(() => {
+      mockState.places = [];
+    });
+
+    test('showTilePlaces — ne touche pas à la carte quand les lieux sont les mêmes', () => {
+      const { result } = renderHook(() => usePlaces());
+      act(() => result.current.showTilePlaces([tile('osm-tile/1', 'Chez Paul')]));
+      mockState.places = mockSetPlaces.mock.calls.at(-1)?.[0] as PlaceItem[];
+      mockSetPlaces.mockClear();
+
+      act(() => result.current.showTilePlaces([tile('osm-tile/1', 'Chez Paul')]));
+
+      expect(mockSetPlaces).not.toHaveBeenCalled();
+    });
+
+    test('showTilePlaces — garde les objets des lieux inchangés quand un autre arrive', () => {
+      const { result } = renderHook(() => usePlaces());
+      act(() => result.current.showTilePlaces([tile('osm-tile/1', 'Chez Paul')]));
+      const shown = mockSetPlaces.mock.calls.at(-1)?.[0] as PlaceItem[];
+      mockState.places = shown;
+
+      act(() =>
+        result.current.showTilePlaces([tile('osm-tile/1', 'Chez Paul'), tile('osm-tile/2', 'Bar')]),
+      );
+
+      const next = mockSetPlaces.mock.calls.at(-1)?.[0] as PlaceItem[];
+      expect(next.map((place) => place.id)).toEqual(['osm-tile/1', 'osm-tile/2']);
+      expect(next[0]).toBe(shown[0]);
+    });
+
+    test('loadVisibleArea — ne recharge pas une zone contenue dans celle déjà chargée', async () => {
+      const { result } = renderHook(() => usePlaces());
+      await loadArea(result, area(48.86, 2.34, 3_000));
+
+      await loadArea(result, area(48.865, 2.345, 500));
+
+      expect(mockFetchNearby).toHaveBeenCalledTimes(1);
+    });
+
+    test('loadVisibleArea — recharge dès que la zone sort de celle déjà chargée', async () => {
+      const { result } = renderHook(() => usePlaces());
+      await loadArea(result, area(48.86, 2.34, 3_000));
+
+      await loadArea(result, area(48.86, 2.4, 3_000));
+      await loadArea(result, area(48.86, 2.4, 8_000));
+
+      expect(mockFetchNearby).toHaveBeenCalledTimes(3);
+    });
+
+    test('loadVisibleArea — recharge si la zone chargée était pleine : des lieux manquent', async () => {
+      mockFetchNearby.mockResolvedValue(
+        Array.from({ length: 100 }, (_, index) => ({ ...mockPlaceResult, id: `p${index}` })),
+      );
+      const { result } = renderHook(() => usePlaces());
+      await loadArea(result, area(48.86, 2.34, 3_000));
+
+      await loadArea(result, area(48.865, 2.345, 500));
+
+      expect(mockFetchNearby).toHaveBeenCalledTimes(2);
+    });
+
+    test('loadVisibleArea — recharge une zone déjà chargée quand ses lieux datent', async () => {
+      const { result } = renderHook(() => usePlaces());
+      await loadArea(result, area(48.86, 2.34, 3_000));
+
+      act(() => {
+        jest.advanceTimersByTime(61_000);
+      });
+      await loadArea(result, area(48.865, 2.345, 500));
+
+      expect(mockFetchNearby).toHaveBeenCalledTimes(2);
+    });
+
+    test('loadVisibleArea — recharge après une autre recherche, qui a remplacé les lieux', async () => {
+      const { result } = renderHook(() => usePlaces());
+      await loadArea(result, area(48.86, 2.34, 3_000));
+      await act(async () => {
+        await result.current.loadNearby(48.86, 2.34);
+      });
+      mockFetchNearby.mockClear();
+
+      await loadArea(result, area(48.865, 2.345, 500));
+
+      expect(mockFetchNearby).toHaveBeenCalledTimes(1);
+    });
   });
 
   test('loadVisibleArea — borne le rayon demandé', async () => {

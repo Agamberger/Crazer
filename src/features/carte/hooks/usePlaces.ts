@@ -15,7 +15,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { captureUserSession } from '@/shared/store/sessionReset';
 import { locateUser } from '../services/locationService';
 import { fetchNearbyPlaces, searchPlaces } from '../services/placeService';
-import { findSamePlace, mergeOsmPlaces } from '../utils/placeMerge';
+import { distanceM, findSamePlace, mergeOsmPlaces } from '../utils/placeMerge';
+import { reusePlaces } from '../utils/reusePlaces';
 import { TILE_PLACE_ID_PREFIX } from '../utils/tilePois';
 import { PlaceItem, placeToPlaceItem } from '../types/carte';
 import { useMapStore } from '../store/useMapStore';
@@ -32,6 +33,20 @@ import { PlaceCategory, PlaceSearchResult, SearchPlacesParams } from '@/shared/t
 const SEARCH_DEBOUNCE_MS = 300;
 // Position de repli si la géolocalisation échoue ou est refusée (France centre)
 const FALLBACK_LOCATION = { latitude: 46.603354, longitude: 1.888334 };
+// Une zone chargée complète (moins de AREA_MAX_RESULTS lieux) n'est pas rechargée avant ce délai (ms)
+const AREA_REFRESH_MS = 60_000;
+
+/** Zone dont les lieux de la base sont chargés, et si ce chargement les contient tous. */
+interface LoadedArea {
+  latitude: number;
+  longitude: number;
+  radiusM: number;
+  isComplete: boolean;
+  loadedAt: number;
+  /** False once the user signed out: the places were loaded for another account. */
+  isSameSession: () => boolean;
+}
+
 export interface UsePlacesReturn {
   /** Places chargées (format PlaceItem pour les composants UI) */
   isLoading: boolean;
@@ -123,6 +138,7 @@ export function usePlaces(): UsePlacesReturn {
   const lastSavedRef = useRef<PlaceItem[]>([]);
   const isLastSavedSessionRef = useRef(captureUserSession());
   const tilePlacesRef = useRef<PlaceItem[]>([]);
+  const loadedAreaRef = useRef<LoadedArea | null>(null);
 
   const setPlaces = useMapStore((state) => state.setPlaces);
   const setCenterRegion = useMapStore((state) => state.setCenterRegion);
@@ -159,6 +175,19 @@ export function usePlaces(): UsePlacesReturn {
     }
   }, [setCenterRegion, setUserLocation]);
 
+  /**
+   * Shows the places on the map, unless they are exactly the ones already shown; the ones
+   * unchanged keep their object, so the pins already drawn are not drawn again.
+   */
+  const publishPlaces = useCallback(
+    (next: PlaceItem[]): void => {
+      const current = useMapStore.getState().places;
+      const places = reusePlaces(current, next);
+      if (places !== current) setPlaces(places);
+    },
+    [setPlaces],
+  );
+
   // ─── Chargement des places à proximité ──────────────────────────────────────
 
   /**
@@ -167,19 +196,27 @@ export function usePlaces(): UsePlacesReturn {
    */
   /** Exécute un chargement de lieux ; seul le plus récent met à jour la carte. */
   const runPlacesRequest = useCallback(
-    async (request: () => Promise<PlaceSearchResult[]>, fallbackError: string): Promise<void> => {
+    async (
+      request: () => Promise<PlaceSearchResult[]>,
+      fallbackError: string,
+      onLoaded?: (results: PlaceSearchResult[], isSameSession: () => boolean) => void,
+    ): Promise<void> => {
       const requestId = ++requestIdRef.current;
+      // Any new request is about to replace the places: the area loaded before no longer holds.
+      loadedAreaRef.current = null;
       // Une réponse arrivée après une déconnexion ne doit pas remplir la carte remise à zéro.
       const isCurrentSession = captureUserSession();
       const isCurrent = () => requestId === requestIdRef.current && isCurrentSession();
       setIsLoading(true);
       setError(null);
       try {
-        const saved = (await request()).map(placeToPlaceItem);
+        const results = await request();
+        const saved = results.map(placeToPlaceItem);
         if (!isCurrent()) return;
+        onLoaded?.(results, isCurrentSession);
         lastSavedRef.current = saved;
         isLastSavedSessionRef.current = isCurrentSession;
-        setPlaces(keepSelectedPlace(mergeOsmPlaces(saved, tilePlacesRef.current)));
+        publishPlaces(keepSelectedPlace(mergeOsmPlaces(saved, tilePlacesRef.current)));
       } catch (err) {
         if (requestId !== requestIdRef.current) return;
         setError(err instanceof Error ? err.message : fallbackError);
@@ -187,7 +224,7 @@ export function usePlaces(): UsePlacesReturn {
         if (requestId === requestIdRef.current) setIsLoading(false);
       }
     },
-    [setPlaces],
+    [publishPlaces],
   );
 
   const loadNearby = useCallback(
@@ -215,7 +252,16 @@ export function usePlaces(): UsePlacesReturn {
     (area: MapVisibleArea): void => {
       if (areaDebounceRef.current) {
         clearTimeout(areaDebounceRef.current);
+        areaDebounceRef.current = null;
       }
+      const loaded = loadedAreaRef.current;
+      const isAlreadyLoaded =
+        loaded !== null &&
+        loaded.isComplete &&
+        loaded.isSameSession() &&
+        Date.now() - loaded.loadedAt < AREA_REFRESH_MS &&
+        distanceM(loaded, area) + area.radiusM <= loaded.radiusM;
+      if (isAlreadyLoaded) return;
       const radius = areaRadius(area);
       areaDebounceRef.current = setTimeout(() => {
         areaDebounceRef.current = null;
@@ -223,6 +269,16 @@ export function usePlaces(): UsePlacesReturn {
           () =>
             fetchNearbyPlaces(area.latitude, area.longitude, radius, undefined, AREA_MAX_RESULTS),
           'Erreur de chargement des lieux',
+          (results, isSameSession) => {
+            loadedAreaRef.current = {
+              latitude: area.latitude,
+              longitude: area.longitude,
+              radiusM: radius,
+              isComplete: results.length < AREA_MAX_RESULTS,
+              loadedAt: Date.now(),
+              isSameSession,
+            };
+          },
         );
       }, AREA_DEBOUNCE_MS);
     },
@@ -242,9 +298,9 @@ export function usePlaces(): UsePlacesReturn {
     (places: PlaceItem[]): void => {
       tilePlacesRef.current = places;
       if (!isLastSavedSessionRef.current()) lastSavedRef.current = [];
-      setPlaces(keepSelectedPlace(mergeOsmPlaces(lastSavedRef.current, places)));
+      publishPlaces(keepSelectedPlace(mergeOsmPlaces(lastSavedRef.current, places)));
     },
-    [setPlaces],
+    [publishPlaces],
   );
 
   // ─── Recherche full-text avec debounce ──────────────────────────────────────

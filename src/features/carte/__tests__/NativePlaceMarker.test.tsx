@@ -78,4 +78,10 @@ describe('NativePlaceMarker', () => {
     expect(onSelect).not.toHaveBeenCalled();
     timing.mockRestore();
   });
+
+  it('is memoized: a reload bringing the same place must not redraw the pin', () => {
+    const REACT_MEMO_TYPE = Symbol.for('react.memo');
+
+    expect((NativePlaceMarker as unknown as { $$typeof: symbol }).$$typeof).toBe(REACT_MEMO_TYPE);
+  });
 });
