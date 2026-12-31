@@ -5,9 +5,9 @@ import { spacing } from '@/shared/theme';
 import { UseOutingThreadResult } from '../../hooks/useOutingThread';
 import { UsePlacePickResult } from '../../hooks/usePlacePick';
 import { StepOption, ThreadStep } from '../../types/thread';
-import { keepPlaceLabel, placeToKeep } from '../../utils/liveTicketUtils';
+import { keepPlaceLabel } from '../../utils/liveTicketUtils';
 import { canSplitUp } from '../../utils/threadUtils';
-import { KeepButton, PickToggle } from '../group/PickSwitch';
+import { KeepButton, PickSwitch } from '../group/PickSwitch';
 
 export interface StepDecisionProps {
   item: Extract<ThreadStep, { kind: 'poll' }>;
@@ -16,51 +16,50 @@ export interface StepDecisionProps {
   disabled: boolean;
 }
 
-/** What the organizer decides under the places: keep the leading one, another one, or split up. */
+/**
+ * What the organizer decides under the places: the final choice, picked in the list, or going
+ * separate ways. A place alone in the list is kept at once.
+ */
 export const StepDecision: React.FC<StepDecisionProps> = ({ item, thread, pick, disabled }) => {
   const { step, options } = item;
   const isPicking = pick.stepId === step.id;
-  const kept = isPicking ? pick.option : placeToKeep(options);
+  const onlyPlace = options.length === 1 && !isPicking ? options[0].option : null;
 
-  const keep = async ({ id }: StepOption) => {
-    if (await thread.decideStep(step.id, id)) pick.stop();
+  const keep = async (place: StepOption | null) => {
+    if (place && (await thread.decideStep(step.id, place.id))) pick.stop();
   };
 
   return (
     <View style={styles.container} testID={`step-decision-${step.id}`}>
-      {isPicking || kept ? (
+      {onlyPlace ? (
         <KeepButton
-          title={keepPlaceLabel(kept)}
-          canKeep={kept !== null}
+          title={keepPlaceLabel(onlyPlace)}
+          canKeep
           disabled={disabled}
-          onPress={() => {
-            if (kept) void keep(kept);
-          }}
+          onPress={() => void keep(onlyPlace)}
         />
-      ) : null}
-      {isPicking || options.length > 1 ? (
-        <View style={styles.others}>
-          <PickToggle
-            isPicking={isPicking}
-            title={kept ? 'Garder un autre' : 'Choisir pour tous'}
-            size="sm"
-            isSaving={disabled}
-            onStart={() => pick.start(item)}
-            onStop={pick.stop}
-            style={styles.other}
-          />
-          {canSplitUp(options) && !isPicking ? (
-            <Button
-              title="Se séparer"
-              variant="outline"
-              size="sm"
-              disabled={disabled}
-              onPress={() => void thread.decideStep(step.id, null)}
-              style={styles.other}
-              testID="btn-step-split"
-            />
-          ) : null}
-        </View>
+      ) : (
+        <PickSwitch
+          isPicking={isPicking}
+          title="Sélectionner le choix final"
+          startVariant="primary"
+          keepTitle={keepPlaceLabel(pick.option)}
+          canKeep={pick.option !== null}
+          isSaving={disabled}
+          onKeep={() => void keep(pick.option)}
+          onStart={() => pick.start(item)}
+          onStop={pick.stop}
+        />
+      )}
+      {canSplitUp(options) && !isPicking ? (
+        <Button
+          title="Se séparer"
+          variant="outline"
+          fullWidth
+          disabled={disabled}
+          onPress={() => void thread.decideStep(step.id, null)}
+          testID="btn-step-split"
+        />
       ) : null}
     </View>
   );
@@ -70,12 +69,5 @@ const styles = StyleSheet.create({
   container: {
     gap: spacing.sm,
     marginTop: spacing.sm,
-  },
-  other: {
-    flex: 1,
-  },
-  others: {
-    flexDirection: 'row',
-    gap: spacing.sm,
   },
 });

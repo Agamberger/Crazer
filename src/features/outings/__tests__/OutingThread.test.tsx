@@ -460,7 +460,7 @@ describe('Ticket of the steps: options of a step', () => {
       ],
     });
     const { getByTestId, queryByTestId } = await renderStep();
-    expect(getByTestId('btn-group-keep')).toHaveTextContent('Garder Pizza');
+    expect(getByTestId('btn-group-pick')).toBeTruthy();
     expect(queryByTestId('btn-step-split')).toBeNull();
   });
 
@@ -503,15 +503,20 @@ describe('Ticket of the steps: options of a step', () => {
     expect(choices.chooseOption).not.toHaveBeenCalled();
   });
 
-  it('the organizer keeps the leading place in one tap, or picks another one', async () => {
+  it('the final choice starts from the leading place, and is kept once confirmed', async () => {
     choices.fetchStepChoices.mockResolvedValue({
       ...POLL,
       choices: POLL.choices.map((choice) => ({ ...choice, optionId: 'ramen' })),
     });
-    const { getByTestId, queryByTestId } = await renderStep();
-    expect(getByTestId('btn-group-keep')).toHaveTextContent('Garder Ramen');
-    expect(getByTestId('btn-group-pick')).toHaveTextContent('Garder un autre');
+    const { getByRole, getByTestId, queryByTestId } = await renderStep();
+    expect(queryByTestId('btn-group-keep')).toBeNull();
     expect(queryByTestId('btn-step-split')).toBeNull();
+    expect(getByTestId('btn-group-pick')).toHaveTextContent('Sélectionner le choix final');
+    fireEvent.press(getByTestId('btn-group-pick'));
+    expect(getByRole('header', { name: 'Le choix final' })).toBeTruthy();
+    expect(getByTestId('option-ramen')).toBeChecked();
+    expect(getByTestId('btn-group-keep')).toHaveTextContent('Garder Ramen');
+    expect(choices.decideStep).not.toHaveBeenCalled();
     await act(async () => fireEvent.press(getByTestId('btn-group-keep')));
     expect(choices.decideStep).toHaveBeenCalledWith('s1', 'ramen');
   });
@@ -529,11 +534,13 @@ describe('Ticket of the steps: options of a step', () => {
     expect(choices.decideStep).toHaveBeenCalledWith('s1', 'ramen');
   });
 
-  it('level votes name no place to keep: the organizer chooses or splits the group', async () => {
-    const { getByTestId, queryByTestId } = await renderStep();
-    expect(queryByTestId('btn-group-keep')).toBeNull();
-    expect(getByTestId('btn-group-pick')).toHaveTextContent('Choisir pour tous');
+  it('level votes tick no place: the organizer chooses or splits the group', async () => {
+    const { getByTestId } = await renderStep();
     expect(getByTestId('btn-step-split')).toBeTruthy();
+    fireEvent.press(getByTestId('btn-group-pick'));
+    expect(getByTestId('option-ramen')).not.toBeChecked();
+    expect(getByTestId('option-pizza')).not.toBeChecked();
+    expect(getByTestId('btn-group-keep')).toBeDisabled();
   });
 
   it('a guest keeps a place for everybody', async () => {

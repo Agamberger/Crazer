@@ -16,7 +16,7 @@ import { StepDecision } from './StepDecision';
 
 export interface StepOptionsProps {
   item: Extract<ThreadStep, { kind: 'poll' | 'split' }>;
-  /** Above the options; by default, the question of the step. */
+  /** Above the options while the group votes; by default, the question of the step. */
   title?: string;
   thread: UseOutingThreadResult;
   pick: UsePlacePickResult;
@@ -101,7 +101,7 @@ export const StepOptions: React.FC<StepOptionsProps> = ({
   return (
     <View style={styles.container} testID={`step-options-${step.id}`}>
       <AppText variant="h3" accessibilityRole="header">
-        {title ?? defaultTitle(item, isReadOnly)}
+        {isPicking ? 'Le choix final' : (title ?? defaultTitle(item, isReadOnly))}
       </AppText>
       {hint ? <AppText color="secondary">{hint}</AppText> : null}
       {rows.length > 0 ? (

@@ -1,5 +1,4 @@
 import React from 'react';
-import { StyleProp, ViewStyle } from 'react-native';
 import { Button, ButtonProps } from '@/shared/components';
 
 export interface KeepButtonProps {
@@ -34,9 +33,9 @@ export interface PickToggleProps {
   isPicking: boolean;
   /** Label that leads to the choice. */
   title: string;
-  size?: ButtonProps['size'];
+  /** Look of the button that leads to the choice. */
+  startVariant?: ButtonProps['variant'];
   isSaving?: boolean;
-  style?: StyleProp<ViewStyle>;
   onStart: () => void;
   onStop: () => void;
 }
@@ -45,17 +44,14 @@ export interface PickToggleProps {
 export const PickToggle: React.FC<PickToggleProps> = ({
   isPicking,
   title,
-  size,
+  startVariant = 'outline',
   isSaving = false,
-  style,
   onStart,
   onStop,
 }) => (
   <Button
     title={isPicking ? 'Revenir aux votes' : title}
-    variant="outline"
-    size={size}
-    style={style}
+    variant={isPicking ? 'outline' : startVariant}
     fullWidth
     disabled={isSaving}
     onPress={isPicking ? onStop : onStart}
