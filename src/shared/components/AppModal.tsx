@@ -2,6 +2,7 @@ import React from 'react';
 import { Modal, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, radii, spacing } from '@/shared/theme';
+import { useIsKeyboardVisible } from '@/shared/hooks/useIsKeyboardVisible';
 import { AppModalHeader } from './AppModalHeader';
 import { KeyboardAvoider } from './KeyboardAvoider';
 import { SlideOverModal } from './SlideOverModal';
@@ -50,6 +51,7 @@ export const AppModal: React.FC<AppModalProps> = ({
   const styles = useStyles();
 
   const insets = useSafeAreaInsets();
+  const isKeyboardVisible = useIsKeyboardVisible();
   const isSheet = variant === 'sheet';
   const isSlideOver = variant === 'slideOver';
   const isFullScreen = variant === 'fullScreen' || isSlideOver;
@@ -88,7 +90,10 @@ export const AppModal: React.FC<AppModalProps> = ({
       >
         <View style={styles.fullScreen}>
           <KeyboardAvoider
-            style={{ paddingBottom: Math.max(insets.bottom, spacing.md), paddingTop: insets.top }}
+            style={{
+              paddingBottom: isKeyboardVisible ? spacing.md : Math.max(insets.bottom, spacing.md),
+              paddingTop: insets.top,
+            }}
           >
             {header}
             <View style={[styles.fullScreenBody, contentStyle]}>{children}</View>

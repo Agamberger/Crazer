@@ -2,6 +2,7 @@ import React from 'react';
 import { Animated, Modal } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, spacing } from '@/shared/theme';
+import { useIsKeyboardVisible } from '@/shared/hooks/useIsKeyboardVisible';
 import { useSlideOverAnimation } from '@/shared/hooks/useSlideOverAnimation';
 import { KeyboardAvoider } from './KeyboardAvoider';
 
@@ -16,6 +17,8 @@ export interface SlideOverModalProps {
 /**
  * Full-page modal that slides in from the right and slides back out to the right when it closes
  * (the content stays rendered until the exit animation ends). Used by `AppModal` (`slideOver`).
+ * The safe area padding goes through `KeyboardAvoider`, which puts it on an inner view. While the
+ * keyboard is open the inset is no longer needed: the keyboard sits against the screen edge.
  */
 export const SlideOverModal: React.FC<SlideOverModalProps> = ({
   visible,
@@ -26,6 +29,7 @@ export const SlideOverModal: React.FC<SlideOverModalProps> = ({
   const styles = useStyles();
 
   const insets = useSafeAreaInsets();
+  const isKeyboardVisible = useIsKeyboardVisible();
   const { isMounted, translateX } = useSlideOverAnimation(visible);
 
   return (
@@ -45,7 +49,10 @@ export const SlideOverModal: React.FC<SlideOverModalProps> = ({
         <KeyboardAvoider
           style={[
             styles.content,
-            { paddingBottom: Math.max(insets.bottom, spacing.md), paddingTop: insets.top },
+            {
+              paddingBottom: isKeyboardVisible ? spacing.md : Math.max(insets.bottom, spacing.md),
+              paddingTop: insets.top,
+            },
           ]}
         >
           {children}

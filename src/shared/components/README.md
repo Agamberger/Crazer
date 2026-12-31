@@ -151,6 +151,8 @@ toast.error("Impossible d'enregistrer l'étape.", { title: 'Erreur', duration: 5
 
 > N'utilisez plus `Alert.alert` : `ConfirmDialog` pour une confirmation, `toast` pour un retour.
 > Les toasts identiques déjà en file ne sont pas dupliqués.
+> ⚠️ Dans les variantes `fullScreen` et `slideOver`, la marge sous le `footer` suit le clavier (`useIsKeyboardVisible`, `@/shared/hooks`) : clavier fermé, la safe area du bas (barre d'accueil de l'iPhone) ; clavier ouvert, seulement `spacing.md`, car la hauteur du clavier remonte déjà le `footer` et garder la safe area l'éloignerait du clavier. Test : `AppModalSafeArea.test.tsx`.
+
 > ⚠️ Un toast s'affiche **sous** une `AppModal`/`Modal` ouverte (limite de React Native) : dans une modale, affichez l'erreur avec `InlineAlert`. Un toast de succès juste avant la fermeture de la modale reste visible.
 
 ---
