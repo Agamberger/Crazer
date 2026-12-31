@@ -52,6 +52,7 @@ const fetchPlaces = async (outingId: string): Promise<OutingPlace[]> => {
     latitude: row.latitude ?? null,
     longitude: row.longitude ?? null,
     isPublic: row.is_public === true,
+    isMine: row.is_mine === true,
   }));
 };
 

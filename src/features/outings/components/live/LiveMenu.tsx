@@ -9,7 +9,7 @@ import { LiveMenuActions } from './LiveMenuActions';
 
 export interface LiveMenuProps {
   outing: OutingRow;
-  hub: Pick<UseOutingHubResult, 'isOrganizer' | 'rename'>;
+  hub: Pick<UseOutingHubResult, 'isOrganizer' | 'rename' | 'rights'>;
   live: UseOutingLiveResult;
   next: ThreadStep | undefined;
   onOpenSection: (section: HubSection) => void;
@@ -41,6 +41,7 @@ export const LiveMenu: React.FC<LiveMenuProps> = ({
     <LiveMenuActions
       live={live}
       next={next}
+      canEdit={hub.rights.canEdit}
       onOpenWho={() => onOpenSection('who')}
       onOpenWhen={() => onOpenSection('when')}
       onDone={onClose}

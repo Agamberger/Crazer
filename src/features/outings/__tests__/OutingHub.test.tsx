@@ -132,6 +132,22 @@ beforeEach(() => {
   service.fetchMembers.mockResolvedValue([member('alice', 'accepted'), member('bob', 'invited')]);
 });
 
+describe('OutingHub: loading failure', () => {
+  it('never says that an outing is called off because its members could not be loaded', async () => {
+    useOutingsStore.setState({ outings: [{ ...OUTING, status: 'planned' }] });
+    service.fetchMembers.mockRejectedValueOnce(new Error('offline'));
+    const { findByText, getByText, getByTestId, queryByText, findByTestId } = renderHub();
+
+    expect(await findByText('Impossible de charger la sortie')).toBeTruthy();
+    expect(queryByText('Sortie annulée')).toBeNull();
+    expect(queryByText('offline')).toBeNull();
+
+    fireEvent.press(getByText('Réessayer'));
+    expect(await findByTestId('vote-calendar')).toBeTruthy();
+    expect(getByTestId('hub-title')).toHaveTextContent('Glouglou');
+  });
+});
+
 describe('OutingHub', () => {
   it('shows who comes, the days and the wishes on one ticket', async () => {
     const { getByTestId, findByTestId, getByText } = renderHub();

@@ -105,23 +105,21 @@ export const LiveStep: React.FC<LiveStepProps> = ({
         </>
       ) : null}
 
-      {phase === 'upcoming' && role !== 'invitee' && pick.stepId !== step.id ? (
+      {phase === 'upcoming' && role !== 'invitee' && canEditStep && pick.stepId !== step.id ? (
         <View style={styles.actions}>
-          {live.isLive
+          {live.isLive && canEdit
             ? action(`+${DELAY_MIN} min`, () => void live.delayStep(step.id, DELAY_MIN), 'delay')
             : null}
-          {canEditStep ? (
-            <Button
-              title="Retirer l’étape"
-              leftIcon="trash-outline"
-              variant="ghost"
-              size="sm"
-              disabled={isDisabled}
-              onPress={() => onOpenSheet({ kind: 'remove-step', stepId: step.id })}
-              style={styles.action}
-              testID="btn-step-remove"
-            />
-          ) : null}
+          <Button
+            title="Retirer l’étape"
+            leftIcon="trash-outline"
+            variant="ghost"
+            size="sm"
+            disabled={isDisabled}
+            onPress={() => onOpenSheet({ kind: 'remove-step', stepId: step.id })}
+            style={styles.action}
+            testID="btn-step-remove"
+          />
         </View>
       ) : null}
     </View>

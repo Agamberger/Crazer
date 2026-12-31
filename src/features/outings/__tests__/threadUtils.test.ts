@@ -59,6 +59,7 @@ const place = (id: string, latitude: number | null, longitude: number | null): O
   latitude,
   longitude,
   isPublic: true,
+  isMine: false,
 });
 
 const choice = (userId: string, optionId: string, isGroup = false) => ({

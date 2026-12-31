@@ -1,5 +1,6 @@
 import { OutingRow, PlannedOutingRow } from '@/shared/types';
 import { StepSchedule } from '../types/planning';
+import { toDayKey } from './availabilityUtils';
 import { stepPhase } from './liveUtils';
 import { stepDuration } from './planningUtils';
 import { sortProgrammeSteps } from './programmeUtils';
@@ -94,4 +95,22 @@ export const moveStepTo = (
   const isEarlier = start !== null && target < start;
   const isLater = start !== null && target > start && isStartedBy(outing, moved, others);
   return { schedules, startDate: isEarlier || isLater ? scheduledFor.toISOString() : null };
+};
+
+/**
+ * The outing stays on its day when a step gets this hour: all that is open to somebody who changes
+ * the hours without choosing the day. The database checks the same rule.
+ */
+export const keepsOutingDay = (
+  outing: Pick<OutingRow, 'start_date'>,
+  steps: ReadonlyArray<PlannedOutingRow>,
+  stepId: string,
+  scheduledFor: Date,
+): boolean => {
+  const startDate = moveStepTo(outing, steps, stepId, scheduledFor)?.startDate;
+  return (
+    !startDate ||
+    !outing.start_date ||
+    toDayKey(new Date(startDate)) === toDayKey(new Date(outing.start_date))
+  );
 };

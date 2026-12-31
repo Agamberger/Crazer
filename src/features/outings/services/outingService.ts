@@ -177,12 +177,21 @@ export const outingService = {
 
   /**
    * Deletes a planned outing by ID.
+   * @throws Error when nothing was deleted: the policies leave out, without an error, a step the
+   * user may not delete.
    */
   deletePlannedOuting: async (id: string): Promise<void> => {
-    const { error } = await supabase.from('planned_outings').delete().eq('id', id);
+    const { data, error } = await supabase
+      .from('planned_outings')
+      .delete()
+      .eq('id', id)
+      .select('id');
 
     if (error) {
       throw new Error(error.message);
+    }
+    if (!data || data.length === 0) {
+      throw new Error('This step was not deleted.');
     }
   },
 };

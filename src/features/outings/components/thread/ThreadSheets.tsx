@@ -23,6 +23,7 @@ export interface ThreadSheetsProps {
   now: Date;
   sheet: ThreadSheet | null;
   thread: UseOutingThreadResult;
+  canChooseDay: boolean;
   onClose: () => void;
 }
 
@@ -32,6 +33,7 @@ export const ThreadSheets: React.FC<ThreadSheetsProps> = ({
   now,
   sheet,
   thread,
+  canChooseDay,
   onClose,
 }) => {
   const sheetStep =
@@ -73,6 +75,7 @@ export const ThreadSheets: React.FC<ThreadSheetsProps> = ({
           steps={thread.steps.map(({ step }) => step)}
           step={sheetStep.step}
           now={now}
+          canChooseDay={canChooseDay}
           onClose={onClose}
         />
       ) : null}

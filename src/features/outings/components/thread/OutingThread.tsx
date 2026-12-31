@@ -42,7 +42,8 @@ export const OutingThread: React.FC<OutingThreadProps> = ({ outing, hub, onOpenS
 
       <OutingMap places={thread.places} />
 
-      {isOver ? <EndCard steps={steps} /> : <CancelledCard startDate={outing.start_date} />}
+      {isOver ? <EndCard steps={steps} /> : null}
+      {outing.status === 'cancelled' ? <CancelledCard startDate={outing.start_date} /> : null}
 
       <ThreadSteps thread={thread} isOver={isOver} startDate={outing.start_date} />
 

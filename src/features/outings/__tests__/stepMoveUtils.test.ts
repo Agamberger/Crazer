@@ -1,5 +1,5 @@
 import { PlannedOutingRow } from '@/shared/types';
-import { canMoveStep, hourChoices, moveStepTo } from '../utils/stepMoveUtils';
+import { canMoveStep, hourChoices, keepsOutingDay, moveStepTo } from '../utils/stepMoveUtils';
 
 const at = (hour: number, minute = 0, day = 2): Date => new Date(2027, 0, day, hour, minute);
 
@@ -104,6 +104,26 @@ describe('hourChoices', () => {
 
   it('offers nothing in the past', () => {
     expect(hourChoices(at(18), at(18, 20))[0]).toEqual(at(18, 30));
+  });
+});
+
+describe('keepsOutingDay', () => {
+  const start = at(18).toISOString();
+  const first = step('first', at(18));
+  const second = step('second', at(22));
+  const keepsDay = (id: string, date: Date) =>
+    keepsOutingDay({ start_date: start }, [first, second], id, date);
+
+  it('the first step stays on the day of the outing', () => {
+    expect(keepsDay('first', at(0))).toBe(true);
+    expect(keepsDay('first', at(23, 45))).toBe(true);
+    expect(keepsDay('first', at(23, 45, 1))).toBe(false);
+    expect(keepsDay('first', at(0, 0, 3))).toBe(false);
+  });
+
+  it('the next ones may go on after midnight, but do not start the day before', () => {
+    expect(keepsDay('second', at(1, 0, 3))).toBe(true);
+    expect(keepsDay('second', at(23, 0, 1))).toBe(false);
   });
 });
 

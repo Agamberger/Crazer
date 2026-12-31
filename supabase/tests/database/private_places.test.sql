@@ -9,7 +9,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
 
-SELECT plan(19);
+SELECT plan(32);
 
 CREATE FUNCTION pg_temp.login(p_user UUID) RETURNS VOID LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claims',
@@ -18,6 +18,13 @@ CREATE FUNCTION pg_temp.login(p_user UUID) RETURNS VOID LANGUAGE sql AS $$
 $$;
 CREATE FUNCTION pg_temp.address() RETURNS TEXT LANGUAGE sql AS $$
   SELECT address FROM public.places WHERE id = 'ad000000-0000-0000-0000-000000000001';
+$$;
+-- What Bob, the owner of the address, answers to the outing c4444….
+CREATE FUNCTION pg_temp.answer(p_status public.participant_status) RETURNS VOID
+LANGUAGE sql SECURITY DEFINER AS $$
+  UPDATE public.outing_participants SET status = p_status
+  WHERE outing_id = 'c4444444-4444-4444-4444-444444444444'
+    AND user_id = '22222222-2222-2222-2222-222222222222';
 $$;
 
 -- ============================================================
@@ -57,10 +64,29 @@ SELECT is(
   (SELECT is_public FROM public.outing_map_places('c4444444-4444-4444-4444-444444444444')
    WHERE id = 'ad000000-0000-0000-0000-000000000001'),
   false, 'read : the map says it is private');
+SELECT is(
+  (SELECT is_mine FROM public.outing_map_places('c4444444-4444-4444-4444-444444444444')
+   WHERE id = 'ad000000-0000-0000-0000-000000000001'),
+  false, 'read : and that it belongs to somebody else');
 UPDATE public.places SET address = 'ailleurs' WHERE id = 'ad000000-0000-0000-0000-000000000001';
 DELETE FROM public.places WHERE id = 'ad000000-0000-0000-0000-000000000001';
 SELECT is(pg_temp.address(), '1 rue du Test, 75001 Paris',
   'write : the group neither changes nor deletes it');
+
+SELECT pg_temp.login('22222222-2222-2222-2222-222222222222'); -- Bob
+SELECT is(
+  (SELECT is_mine FROM public.outing_map_places('c4444444-4444-4444-4444-444444444444')
+   WHERE id = 'ad000000-0000-0000-0000-000000000001'),
+  true, 'read : its owner knows it is theirs');
+
+SELECT pg_temp.answer('declined');
+SELECT pg_temp.login('11111111-1111-1111-1111-111111111111'); -- Alice
+SELECT is(pg_temp.address(), NULL, 'read : not once its owner does not come');
+SELECT pg_temp.answer('invited');
+SELECT is(pg_temp.address(), NULL, 'read : nor while they have not answered');
+SELECT pg_temp.answer('maybe');
+SELECT is(pg_temp.address(), '1 rue du Test, 75001 Paris', 'read : but when they may come');
+SELECT pg_temp.answer('accepted');
 
 RESET role;
 UPDATE public.outing_participants SET status = 'declined'
@@ -97,7 +123,60 @@ SELECT pg_temp.login('33333333-3333-3333-3333-333333333333'); -- Charlie
 SELECT is(pg_temp.address(), NULL, 'read : a group without its owner does not read it');
 
 -- ============================================================
--- 4. Deleted
+-- 4. Only its owner brings it to a group, even one they belong to
+-- ============================================================
+RESET role;
+INSERT INTO public.outings (id, title, created_by, status)
+VALUES ('ad000000-0000-0000-0000-00000000000a', 'On remet ça',
+        '11111111-1111-1111-1111-111111111111', 'draft');
+INSERT INTO public.outing_participants (outing_id, user_id, status) VALUES
+  ('ad000000-0000-0000-0000-00000000000a', '22222222-2222-2222-2222-222222222222', 'accepted'),
+  ('ad000000-0000-0000-0000-00000000000a', '33333333-3333-3333-3333-333333333333', 'accepted');
+INSERT INTO public.planned_outings (id, outing_id, title, scheduled_for, created_by)
+VALUES ('ad000000-0000-0000-0000-00000000000b', 'ad000000-0000-0000-0000-00000000000a', 'Soirée',
+        '2099-06-01T18:00:00Z', '22222222-2222-2222-2222-222222222222');
+
+SELECT pg_temp.login('11111111-1111-1111-1111-111111111111'); -- Alice
+SELECT throws_ok(
+  $$ INSERT INTO public.outing_activities (outing_id, title, place_id, proposed_by)
+     VALUES ('ad000000-0000-0000-0000-00000000000a', 'Chez Bob',
+             'ad000000-0000-0000-0000-000000000001', auth.uid()) $$,
+  '42501', NULL, 'bring : nobody else makes it a wish');
+SELECT throws_ok(
+  $$ SELECT public.propose_step_option('ad000000-0000-0000-0000-00000000000b', 'Chez Bob',
+       'ad000000-0000-0000-0000-000000000001') $$,
+  '42501', NULL, 'bring : nor proposes it for a step');
+SELECT throws_ok(
+  $$ UPDATE public.planned_outings SET place_id = 'ad000000-0000-0000-0000-000000000001'
+     WHERE id = 'ad000000-0000-0000-0000-00000000000b' $$,
+  '42501', NULL, 'bring : nor puts it on a step of its owner');
+
+SELECT pg_temp.login('22222222-2222-2222-2222-222222222222'); -- Bob
+SELECT lives_ok(
+  $$ INSERT INTO public.outing_activities (id, outing_id, title, place_id, proposed_by)
+     VALUES ('ad000000-0000-0000-0000-00000000000c', 'ad000000-0000-0000-0000-00000000000a',
+             'Chez Bob', 'ad000000-0000-0000-0000-000000000001', auth.uid()) $$,
+  'bring : its owner does');
+SELECT pg_temp.login('11111111-1111-1111-1111-111111111111'); -- Alice
+SELECT lives_ok(
+  $$ SELECT public.place_outing_activity('ad000000-0000-0000-0000-00000000000c',
+       '2099-06-01T20:00:00Z', 60) $$,
+  'bring : then anybody puts it in the programme');
+SELECT is(
+  (SELECT place_id FROM public.planned_outings
+   WHERE activity_id = 'ad000000-0000-0000-0000-00000000000c'),
+  'ad000000-0000-0000-0000-000000000001'::UUID, 'bring : with its address');
+SELECT lives_ok(
+  $$ SELECT public.propose_step_option((SELECT id FROM public.planned_outings
+       WHERE activity_id = 'ad000000-0000-0000-0000-00000000000c'), 'Ramen Ya') $$,
+  'bring : and proposes something else, which keeps it as a choice');
+SELECT is(pg_temp.address(), '1 rue du Test, 75001 Paris', 'bring : the group reads it');
+RESET role;
+SELECT set_config('request.jwt.claims', '', true);
+DELETE FROM public.outings WHERE id = 'ad000000-0000-0000-0000-00000000000a';
+
+-- ============================================================
+-- 5. Deleted
 -- ============================================================
 SELECT pg_temp.login('22222222-2222-2222-2222-222222222222'); -- Bob
 SELECT lives_ok(

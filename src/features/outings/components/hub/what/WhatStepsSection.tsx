@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { AppModal, Button } from '@/shared/components';
-import { PlannedOutingUpdate } from '@/shared/types';
+import { PlannedOutingRow, PlannedOutingUpdate } from '@/shared/types';
 import { useOutingPlannedOutings } from '../../../hooks/useOutingPlannedOutings';
 import { useOutingsStore } from '../../../store/useOutingsStore';
 import { PlannedOutingEditForm } from '../../PlannedOutingEditForm';
@@ -10,6 +10,9 @@ import { ProgrammeDropSlot } from './ProgrammeDragParts';
 export interface WhatStepsSectionProps {
   outingId: string;
   outingTitle: string;
+  userId: string | null;
+  /** The programme can be changed by the user: else, only the steps they added. */
+  canEdit: boolean;
   /** Closes the panel, then runs a navigation (map, planning screen). */
   onLeave: (navigate: () => void) => void;
   onOpenPlanning: () => void;
@@ -23,6 +26,8 @@ export interface WhatStepsSectionProps {
 export const WhatStepsSection: React.FC<WhatStepsSectionProps> = ({
   outingId,
   outingTitle,
+  userId,
+  canEdit,
   onLeave,
   onOpenPlanning,
 }) => {
@@ -31,13 +36,21 @@ export const WhatStepsSection: React.FC<WhatStepsSectionProps> = ({
   const updatePlannedOuting = useOutingsStore((state) => state.updatePlannedOuting);
   const deletePlannedOuting = useOutingsStore((state) => state.deletePlannedOuting);
   const isSavingStep = useOutingsStore((state) => state.isLoadingPlannedOutings);
-  const storeError = useOutingsStore((state) => state.error);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  const openStep = (stepId: string | null) => {
+    setFailure(null);
+    setEditedStepId(stepId);
+  };
+  const closeEdition = () => openStep(null);
+  const canEditStep = (step: PlannedOutingRow) => canEdit || step.created_by === userId;
 
   const timeline = useOutingPlannedOutings(outingId, {
-    onSelectPlannedOuting: (step) => setEditedStepId(step.id),
+    onSelectPlannedOuting: (step) => openStep(step.id),
   });
-  const editedStep = timeline.plannedOutings.find((step) => step.id === editedStepId);
-  const closeEdition = () => setEditedStepId(null);
+  const editedStep = timeline.plannedOutings.find(
+    (step) => step.id === editedStepId && canEditStep(step),
+  );
 
   const saveStep = async (updates: PlannedOutingUpdate) => {
     if (!editedStep) return;
@@ -45,12 +58,19 @@ export const WhatStepsSection: React.FC<WhatStepsSectionProps> = ({
       closeEdition();
       return;
     }
-    const updated = await updatePlannedOuting(editedStep.id, updates);
-    if (updated) closeEdition();
+    setFailure(null);
+    if (await updatePlannedOuting(editedStep.id, updates)) closeEdition();
+    else {
+      setFailure(
+        'Impossible d’enregistrer cette étape. Vérifie qu’elle ne commence pas avant la sortie.',
+      );
+    }
   };
 
   const deleteStep = async (id: string) => {
+    setFailure(null);
     if (await deletePlannedOuting(id)) closeEdition();
+    else setFailure('Impossible de supprimer cette étape.');
   };
 
   return (
@@ -61,6 +81,7 @@ export const WhatStepsSection: React.FC<WhatStepsSectionProps> = ({
         onAddPlannedOuting={() => void timeline.addPlannedOuting()}
         onAddFromMap={() => onLeave(timeline.addFromMap)}
         onSelectPlannedOuting={timeline.selectPlannedOuting}
+        isSelectable={canEditStep}
         renderDropSlot={(index) => <ProgrammeDropSlot index={index} />}
       />
       <Button
@@ -85,7 +106,7 @@ export const WhatStepsSection: React.FC<WhatStepsSectionProps> = ({
             onDelete={deleteStep}
             onCancel={closeEdition}
             isLoading={isSavingStep}
-            error={storeError}
+            error={failure}
           />
         ) : null}
       </AppModal>

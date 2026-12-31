@@ -22,6 +22,8 @@ export interface WhatPanelProps {
   outing: OutingRow;
   userId: string | null;
   isOrganizer: boolean;
+  /** The programme can be changed by the user: else, only the steps they added. */
+  canEdit: boolean;
   onOpenPlanning: () => void;
 }
 
@@ -36,6 +38,7 @@ export const WhatPanel: React.FC<WhatPanelProps> = ({
   outing,
   userId,
   isOrganizer,
+  canEdit,
   onOpenPlanning,
 }) => {
   const router = useRouter();
@@ -108,6 +111,8 @@ export const WhatPanel: React.FC<WhatPanelProps> = ({
           <WhatStepsSection
             outingId={outing.id}
             outingTitle={outing.title}
+            userId={userId}
+            canEdit={canEdit}
             onLeave={leave}
             onOpenPlanning={onOpenPlanning}
           />

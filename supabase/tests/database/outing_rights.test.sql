@@ -6,7 +6,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
 
-SELECT plan(44);
+SELECT plan(54);
 
 CREATE FUNCTION pg_temp.login(p_user UUID) RETURNS VOID LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claims',
@@ -18,6 +18,12 @@ CREATE FUNCTION pg_temp.move(p_hour TEXT) RETURNS TEXT LANGUAGE sql AS $$
     'aaaaaaaa-0000-4000-8000-00000000eeee',
     json_build_array(json_build_object('id', 'bbbbbbbb-0000-4000-8000-00000000eee1',
       'scheduled_for', '2099-06-01T' || p_hour || ':00Z')));
+$$;
+CREATE FUNCTION pg_temp.move_to(p_date TEXT) RETURNS TEXT LANGUAGE sql AS $$
+  SELECT format('SELECT public.reschedule_outing_steps(%L, %L::jsonb)',
+    'aaaaaaaa-0000-4000-8000-00000000eeee',
+    json_build_array(json_build_object('id', 'bbbbbbbb-0000-4000-8000-00000000eee1',
+      'scheduled_for', p_date)));
 $$;
 CREATE FUNCTION pg_temp.keep_place() RETURNS TEXT LANGUAGE sql AS $$
   SELECT 'SELECT public.decide_outing_step(''bbbbbbbb-0000-4000-8000-00000000eee2'',
@@ -66,6 +72,9 @@ VALUES ('cccccccc-0000-4000-8000-00000000eee1', 'bbbbbbbb-0000-4000-8000-0000000
         'aaaaaaaa-0000-4000-8000-00000000eeee', 'Pizzeria', '11111111-1111-1111-1111-111111111111');
 UPDATE public.planned_outings SET choice_status = 'open'
 WHERE id = 'bbbbbbbb-0000-4000-8000-00000000eee2';
+INSERT INTO public.outing_activities (id, outing_id, title, proposed_by)
+VALUES ('dddddddd-0000-4000-8000-00000000eee1', 'aaaaaaaa-0000-4000-8000-00000000eeee', 'Karting',
+        '22222222-2222-2222-2222-222222222222');
 DELETE FROM public.notifications;
 DELETE FROM public.notification_preferences;
 
@@ -89,7 +98,17 @@ SELECT is((SELECT scheduled_for FROM public.planned_outings
   'which moves with the meeting');
 SELECT throws_ok(pg_temp.postpone('2099-06-02T18:00:00Z'), '22023', NULL,
   'but not to another day');
+SELECT throws_ok(pg_temp.postpone('2099-06-02T02:00:00Z'), '42501', NULL,
+  'even a few hours later, after midnight');
 SELECT lives_ok(pg_temp.move('17:30'), 'and back');
+SELECT throws_ok(pg_temp.move_to('2099-05-31T20:00:00Z'), '42501', NULL,
+  'a guest does not bring the outing forward to another day with the hour of a step');
+SELECT throws_ok(
+  $$ SELECT public.place_outing_activity('dddddddd-0000-4000-8000-00000000eee1',
+       '2099-05-31T20:00:00Z', 60) $$,
+  '42501', NULL, 'nor with a new step');
+SELECT lives_ok(pg_temp.move_to('2099-06-01T23:30:00Z'), 'a step can still go on after midnight');
+SELECT lives_ok(pg_temp.move('17:30'), 'and come back');
 SELECT lives_ok(pg_temp.keep_place(), 'a guest keeps a place for everybody');
 SELECT lives_ok(
   $$ SELECT public.propose_step_option('bbbbbbbb-0000-4000-8000-00000000eee2', 'Crêperie') $$,
@@ -163,12 +182,19 @@ SELECT is((SELECT count(*) FROM public.planned_outings
   'a guest does not remove the step of somebody else');
 SELECT pg_temp.login('11111111-1111-1111-1111-111111111111');
 SELECT lives_ok(pg_temp.move('18:00'), 'the organizer always changes the hours');
+SELECT lives_ok(pg_temp.move_to('2099-05-31T20:00:00Z'), 'even to another day');
+SELECT lives_ok(pg_temp.postpone('2099-06-01T17:00:00Z'), 'and postpones after midnight');
 RESET role;
 
 -- Once everything is open --------------------------------------------------------
 SELECT pg_temp.allow(true, true, true);
 SELECT pg_temp.login('22222222-2222-2222-2222-222222222222');
 DELETE FROM public.planned_outings WHERE id = 'bbbbbbbb-0000-4000-8000-00000000eee1';
+SELECT lives_ok(
+  $$ SELECT public.place_outing_activity('dddddddd-0000-4000-8000-00000000eee1',
+       '2099-05-31T20:00:00Z', 60) $$,
+  'a guest who chooses the day adds a step the day before');
+DELETE FROM public.planned_outings WHERE activity_id = 'dddddddd-0000-4000-8000-00000000eee1';
 SELECT lives_ok(pg_temp.set_date('2099-06-03T18:00:00Z'), 'a guest changes the day');
 SELECT throws_ok(pg_temp.invite('99999999-9999-4999-8999-999999999999'), '42501', NULL,
   'a guest only invites their own friends');
@@ -200,7 +226,16 @@ UPDATE public.outings SET status = 'ongoing' WHERE id = 'aaaaaaaa-0000-4000-8000
 SELECT pg_temp.login('22222222-2222-2222-2222-222222222222');
 SELECT throws_ok(pg_temp.set_date('2099-06-09T18:00:00Z'), '22023', NULL,
   'a guest does not change the day of an outing that began');
+RESET role;
+SELECT pg_temp.allow(false, true, true);
+SELECT pg_temp.login('22222222-2222-2222-2222-222222222222');
+SELECT throws_ok(
+  $$ SELECT public.delay_outing_step('bbbbbbbb-0000-4000-8000-00000000eee2', 30) $$,
+  '42501', NULL, 'nor delays it once the programme is kept by the organizer');
 SELECT pg_temp.login('11111111-1111-1111-1111-111111111111');
+SELECT lives_ok(
+  $$ SELECT public.delay_outing_step('bbbbbbbb-0000-4000-8000-00000000eee2', 30) $$,
+  'who still can');
 SELECT throws_ok(
   $$ INSERT INTO public.outing_participants (outing_id, user_id, status, invited_by)
      VALUES ('aaaaaaaa-0000-4000-8000-00000000eeee', '99999999-9999-4999-8999-999999999999',

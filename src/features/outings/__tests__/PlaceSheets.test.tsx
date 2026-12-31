@@ -42,6 +42,7 @@ const PLACE: OutingPlace = {
   latitude: 48.85,
   longitude: 2.35,
   isPublic: true,
+  isMine: false,
 };
 const PRIVATE_PLACE: OutingPlace = { ...PLACE, category: 'autre', isPublic: false };
 

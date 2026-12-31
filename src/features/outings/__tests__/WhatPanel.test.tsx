@@ -110,6 +110,7 @@ const renderPanel = (overrides: Partial<WhatPanelProps> = {}) =>
       outing={OUTING}
       userId={mockUserId}
       isOrganizer={mockUserId === 'alice'}
+      canEdit
       onLeave={onLeave}
       onOpenPlanning={onOpenPlanning}
       {...overrides}
@@ -252,6 +253,35 @@ describe('WhatPanel', () => {
       expect.objectContaining({ title: 'Karting indoor' }),
     );
     expect(useOutingsStore.getState().selectedPlannedOutingId).toBeNull();
+  });
+
+  it('a guest only opens their own steps when the organizer keeps the programme', async () => {
+    mockUserId = 'bob';
+    outings.fetchPlannedOutings.mockResolvedValue([
+      STEP,
+      { ...STEP, id: 's2', title: 'Pizza', created_by: 'bob' },
+    ]);
+    const { findByText, getByTestId, getByLabelText, queryByLabelText, findByTestId } = renderPanel(
+      { canEdit: false },
+    );
+    expect(await findByText('Karting')).toBeTruthy();
+    expect(queryByLabelText("Modifier l'étape Karting")).toBeNull();
+    expect(getByTestId('btn-add-planned-outing')).toBeTruthy();
+    fireEvent.press(getByLabelText("Modifier l'étape Pizza"));
+    expect(await findByTestId('planned-outing-edit-form')).toBeTruthy();
+  });
+
+  it('says in French that a step could not be saved, and keeps it open', async () => {
+    outings.updatePlannedOuting.mockRejectedValue(
+      new Error('Cannot coerce the result to a single JSON object'),
+    );
+    const { findByLabelText, getByTestId, getByText, queryByText } = renderPanel();
+    fireEvent.press(await findByLabelText("Modifier l'étape Karting"));
+    fireEvent.changeText(getByTestId('input-planned-title'), 'Karting indoor');
+    await act(async () => fireEvent.press(getByTestId('btn-submit-planned')));
+    expect(getByText(/Impossible d’enregistrer cette étape/)).toBeTruthy();
+    expect(queryByText(/JSON object/)).toBeNull();
+    expect(getByTestId('planned-outing-edit-form')).toBeTruthy();
   });
 
   it('closes the step without saving when nothing was changed', async () => {

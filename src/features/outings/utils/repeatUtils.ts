@@ -1,16 +1,28 @@
 import { RepeatedOuting, OutingWish } from '../types/creation';
 import { OutingMember } from '../types/scheduling';
-import { ThreadStep } from '../types/thread';
+import { OutingPlace, ThreadStep } from '../types/thread';
 import { addWish, MAX_WISH_LENGTH } from './wishUtils';
 
 /** Route parameters of a repeated outing. */
 export type RepeatParams = { friendIds: string; wishes: string };
 
+/** The private address of somebody else stays with the group they gave it to. */
+const repeatablePlaceId = (place: OutingPlace | null): string | null =>
+  place && (place.isPublic || place.isMine) ? place.id : null;
+
 /** The places everybody went to, or what the step was about. */
 const wishesOf = (item: ThreadStep): OutingWish[] =>
   item.kind === 'split'
-    ? item.groups.map(({ option }) => ({ title: option.title, placeId: option.placeId }))
-    : [{ title: item.step.title, placeId: item.step.place_id }];
+    ? item.groups.map(({ option, place }) => ({
+        title: option.title,
+        placeId: repeatablePlaceId(place),
+      }))
+    : [
+        {
+          title: item.step.title,
+          placeId: item.kind === 'fixed' ? repeatablePlaceId(item.place) : null,
+        },
+      ];
 
 /** What to take from an outing to do it again: the others who came, and what the group did. */
 export const repeatedOuting = (

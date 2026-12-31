@@ -1,14 +1,36 @@
-import { ThreadStep } from '../types/thread';
+import { OutingPlace, ThreadStep } from '../types/thread';
 import { parseRepeatParams, repeatedOuting, toRepeatParams } from '../utils/repeatUtils';
 
-const step = (title: string, placeId: string | null) =>
-  ({ kind: 'fixed', step: { title, place_id: placeId } }) as ThreadStep;
+const VENUE = { isPublic: true, isMine: false };
+const MY_ADDRESS = { isPublic: false, isMine: true };
+const SOMEBODYS_ADDRESS = { isPublic: false, isMine: false };
 
-const split = (...titles: string[]) =>
+const place = (id: string, sharing: Pick<OutingPlace, 'isPublic' | 'isMine'>): OutingPlace => ({
+  id,
+  name: id,
+  address: null,
+  category: null,
+  googlePlaceId: null,
+  latitude: null,
+  longitude: null,
+  ...sharing,
+});
+
+const step = (title: string, placeId: string | null, sharing = VENUE) =>
+  ({
+    kind: 'fixed',
+    step: { title, place_id: placeId },
+    place: placeId ? place(placeId, sharing) : null,
+  }) as ThreadStep;
+
+const split = (sharing: Pick<OutingPlace, 'isPublic' | 'isMine'>, ...titles: string[]) =>
   ({
     kind: 'split',
     step: { title: 'Resto', place_id: null },
-    groups: titles.map((title) => ({ option: { title, placeId: `place-${title}` } })),
+    groups: titles.map((title) => ({
+      option: { title, placeId: `place-${title}` },
+      place: place(`place-${title}`, sharing),
+    })),
   }) as unknown as ThreadStep;
 
 describe('repeatedOuting', () => {
@@ -21,9 +43,26 @@ describe('repeatedOuting', () => {
   });
 
   it('keeps the place of each group when they split', () => {
-    expect(repeatedOuting([], [split('Pizza', 'Sushi')], 'me').wishes).toEqual([
+    expect(repeatedOuting([], [split(VENUE, 'Pizza', 'Sushi')], 'me').wishes).toEqual([
       { title: 'Pizza', placeId: 'place-Pizza' },
       { title: 'Sushi', placeId: 'place-Sushi' },
+    ]);
+  });
+
+  it('does not take the private address of somebody else to another group', () => {
+    const steps = [
+      step('Chez Tom', 'tom', SOMEBODYS_ADDRESS),
+      split(SOMEBODYS_ADDRESS, 'Chez Zoé'),
+    ];
+    expect(repeatedOuting([], steps, 'me').wishes).toEqual([
+      { title: 'Chez Tom', placeId: null },
+      { title: 'Chez Zoé', placeId: null },
+    ]);
+  });
+
+  it('keeps the address of the user', () => {
+    expect(repeatedOuting([], [step('Chez moi', 'home', MY_ADDRESS)], 'me').wishes).toEqual([
+      { title: 'Chez moi', placeId: 'home' },
     ]);
   });
 });

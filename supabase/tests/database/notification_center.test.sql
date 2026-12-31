@@ -6,7 +6,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
 
-SELECT plan(41);
+SELECT plan(60);
 
 CREATE FUNCTION pg_temp.login(p_user UUID) RETURNS VOID LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claims',
@@ -26,6 +26,10 @@ CREATE FUNCTION pg_temp.told(p_user UUID, p_actor UUID) RETURNS TEXT
 LANGUAGE sql SECURITY DEFINER AS $$
   SELECT string_agg(substr(n.body, length(public.display_name_of(p_actor)) + 2), ' | ' ORDER BY n.body)
   FROM public.notifications n WHERE n.user_id = p_user AND n.actor_id = p_actor;
+$$;
+CREATE FUNCTION pg_temp.told_at(p_user UUID) RETURNS TIMESTAMPTZ
+LANGUAGE sql SECURITY DEFINER AS $$
+  SELECT (data ->> 'at')::TIMESTAMPTZ FROM public.notifications WHERE user_id = p_user;
 $$;
 CREATE FUNCTION pg_temp.clear() RETURNS VOID LANGUAGE sql SECURITY DEFINER AS
   $$ DELETE FROM public.notifications $$;
@@ -173,6 +177,104 @@ SELECT pg_temp.clear();
 DELETE FROM public.planned_outings WHERE id = 'bbbbbbbb-0000-4000-8000-00000000fff2';
 SELECT is(pg_temp.told(pg_temp.alice(), pg_temp.bob()), 'a retiré « Ramen Ya » de « Bowling ».',
   'a step is removed');
+
+-- The hours and the steps, however they change -------------------------------------------------
+RESET ROLE;
+INSERT INTO public.planned_outings (id, outing_id, title, scheduled_for, duration_min, created_by)
+VALUES ('bbbbbbbb-0000-4000-8000-00000000fff3', pg_temp.outing(), 'Ciné',
+  '2099-06-01T21:00:00Z', 60, pg_temp.alice());
+SELECT pg_temp.clear();
+SELECT pg_temp.login(pg_temp.bob());
+SELECT pg_temp.move('1@18:15', '3@22:00');
+SELECT is(pg_temp.told(pg_temp.alice(), pg_temp.bob()),
+  'a changé l''heure de « Ciné » dans « Bowling ».', 'only the step that moved is named');
+SELECT is(pg_temp.told_at(pg_temp.alice()), '2099-06-01T22:00:00Z'::TIMESTAMPTZ,
+  'with its own hour, not the one of the first step');
+
+SELECT pg_temp.clear();
+UPDATE public.planned_outings SET notes = 'VO' WHERE id = 'bbbbbbbb-0000-4000-8000-00000000fff3';
+SELECT is(pg_temp.told(pg_temp.alice(), pg_temp.bob()), NULL, 'a note is not told');
+UPDATE public.planned_outings SET scheduled_for = '2099-06-01T22:30:00Z'
+WHERE id = 'bbbbbbbb-0000-4000-8000-00000000fff3';
+SELECT is(pg_temp.told(pg_temp.alice(), pg_temp.bob()),
+  'a changé l''heure de « Ciné » dans « Bowling ».', 'an hour changed in the details of a step is');
+SELECT is(pg_temp.told_at(pg_temp.alice()), '2099-06-01T22:30:00Z'::TIMESTAMPTZ, 'with the new hour');
+
+SELECT pg_temp.clear();
+UPDATE public.planned_outings SET status = 'cancelled'
+WHERE id = 'bbbbbbbb-0000-4000-8000-00000000fff3';
+SELECT is(pg_temp.told(pg_temp.alice(), pg_temp.bob()), 'a annulé « Ciné » dans « Bowling ».',
+  'a step is called off');
+UPDATE public.planned_outings SET scheduled_for = '2099-06-01T23:00:00Z'
+WHERE id = 'bbbbbbbb-0000-4000-8000-00000000fff3';
+SELECT is(pg_temp.told(pg_temp.alice(), pg_temp.bob()), 'a annulé « Ciné » dans « Bowling ».',
+  'the hour of a step called off tells nothing');
+UPDATE public.planned_outings SET status = 'pending', scheduled_for = '2099-06-01T22:00:00Z'
+WHERE id = 'bbbbbbbb-0000-4000-8000-00000000fff3';
+SELECT is(pg_temp.told(pg_temp.alice(), pg_temp.bob()), 'a remis « Ciné » dans « Bowling ».',
+  'and is on again');
+
+RESET ROLE;
+UPDATE public.outings SET status = 'ongoing' WHERE id = pg_temp.outing();
+SELECT pg_temp.clear();
+SELECT pg_temp.login(pg_temp.bob());
+SELECT public.delay_outing_step('bbbbbbbb-0000-4000-8000-00000000fff3', 30);
+SELECT is(pg_temp.told(pg_temp.alice(), pg_temp.bob()),
+  'a changé l''heure de « Ciné » dans « Bowling ».', 'so is a step delayed on the day');
+SELECT is(pg_temp.told_at(pg_temp.alice()), '2099-06-01T22:30:00Z'::TIMESTAMPTZ, 'with its new hour');
+RESET ROLE;
+UPDATE public.outings SET status = 'planned' WHERE id = pg_temp.outing();
+
+-- A private address put back to a vote ---------------------------------------------------------
+SELECT pg_temp.clear();
+SELECT pg_temp.login(pg_temp.bob());
+SELECT public.propose_step_option('bbbbbbbb-0000-4000-8000-00000000fff1', 'Ramen Ya');
+SELECT is(pg_temp.told(pg_temp.alice(), pg_temp.bob()),
+  'propose un autre lieu pour « Adresse privée » dans « Bowling ».',
+  'a private address put back to a vote is not named');
+SELECT pg_temp.clear();
+SELECT pg_temp.move('1@18:30');
+SELECT is(pg_temp.told(pg_temp.alice(), pg_temp.bob()),
+  'a changé l''heure de « Adresse privée » dans « Bowling ».', 'nor while the group votes');
+SELECT pg_temp.clear();
+SELECT public.decide_outing_step('bbbbbbbb-0000-4000-8000-00000000fff1',
+  (SELECT id FROM public.outing_step_options
+   WHERE step_id = 'bbbbbbbb-0000-4000-8000-00000000fff1' AND place_id IS NOT NULL));
+SELECT is(pg_temp.told(pg_temp.alice(), pg_temp.bob()),
+  'a gardé « Adresse privée » pour « Bowling ».', 'nor once it is kept');
+RESET ROLE;
+INSERT INTO public.planned_outings (id, outing_id, title, place_id, scheduled_for, created_by)
+VALUES ('bbbbbbbb-0000-4000-8000-00000000fff4', pg_temp.outing(), 'Chez Zoé',
+  'cccccccc-0000-4000-8000-00000000ffff', '2099-06-01T23:30:00Z', pg_temp.bob());
+SELECT pg_temp.login(pg_temp.bob());
+SELECT public.propose_step_option('bbbbbbbb-0000-4000-8000-00000000fff4', 'Karaoké');
+SELECT pg_temp.clear();
+DELETE FROM public.planned_outings WHERE id = 'bbbbbbbb-0000-4000-8000-00000000fff4';
+SELECT is(pg_temp.told(pg_temp.alice(), pg_temp.bob()),
+  'a retiré « Adresse privée » de « Bowling ».', 'nor when the step is removed during the vote');
+
+-- The outing is called off, without being deleted ----------------------------------------------
+SELECT pg_temp.clear();
+SELECT pg_temp.login(pg_temp.alice());
+UPDATE public.outings SET status = 'cancelled' WHERE id = pg_temp.outing();
+SELECT is(pg_temp.told(pg_temp.bob(), pg_temp.alice()), 'a annulé « Bowling ».',
+  'the attendees learn that the outing is called off');
+RESET ROLE;
+SELECT is((SELECT title || ' ' || (data ->> 'route') FROM public.notifications
+  WHERE user_id = pg_temp.bob()), 'Sortie annulée /outing/' || pg_temp.outing(),
+  'which leads to its page');
+SELECT is((SELECT count(*)::INT FROM public.notifications WHERE user_id = pg_temp.alice()), 0,
+  'its author is not told');
+SELECT pg_temp.login(pg_temp.alice());
+UPDATE public.outings SET status = 'planned' WHERE id = pg_temp.outing();
+SELECT is(pg_temp.told(pg_temp.bob(), pg_temp.alice()), 'a relancé « Bowling ».',
+  'and that it is on again');
+UPDATE public.outings SET status = 'done' WHERE id = pg_temp.outing();
+SELECT pg_temp.clear();
+UPDATE public.outings SET status = 'cancelled' WHERE id = pg_temp.outing();
+SELECT is(pg_temp.told(pg_temp.bob(), pg_temp.alice()), NULL,
+  'an outing that is over is not called off');
+UPDATE public.outings SET status = 'planned' WHERE id = pg_temp.outing();
 
 -- Preferences -----------------------------------------------------------------------------
 RESET ROLE;

@@ -417,11 +417,13 @@ describe('outingService', () => {
 
     it('deletePlannedOuting deletes a planned outing row', async () => {
       const deleteMock = jest.fn().mockReturnThis();
-      const eqMock = jest.fn().mockResolvedValue({ error: null });
+      const eqMock = jest.fn().mockReturnThis();
+      const selectMock = jest.fn().mockResolvedValue({ data: [{ id: 'po-1' }], error: null });
 
       (supabase.from as jest.Mock).mockReturnValue({
         delete: deleteMock,
         eq: eqMock,
+        select: selectMock,
       });
 
       await outingService.deletePlannedOuting('po-1');
@@ -429,6 +431,16 @@ describe('outingService', () => {
       expect(supabase.from).toHaveBeenCalledWith('planned_outings');
       expect(deleteMock).toHaveBeenCalled();
       expect(eqMock).toHaveBeenCalledWith('id', 'po-1');
+    });
+
+    it('deletePlannedOuting fails when the step was not deleted (no right to)', async () => {
+      (supabase.from as jest.Mock).mockReturnValue({
+        delete: jest.fn().mockReturnThis(),
+        eq: jest.fn().mockReturnThis(),
+        select: jest.fn().mockResolvedValue({ data: [], error: null }),
+      });
+
+      await expect(outingService.deletePlannedOuting('po-1')).rejects.toThrow(/not deleted/);
     });
   });
 });

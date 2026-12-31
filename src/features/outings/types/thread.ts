@@ -30,6 +30,8 @@ export interface OutingPlace {
   longitude: number | null;
   /** Off for an address somebody shared with the group (« Chez Tom »). */
   isPublic: boolean;
+  /** Created by the user, who may take it to another group even when it is private. */
+  isMine: boolean;
 }
 
 /** Everything loaded for the questions of an outing's steps. */

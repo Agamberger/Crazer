@@ -8,6 +8,8 @@ const DELAY_MIN = 30;
 export interface LiveMenuActionsProps {
   live: UseOutingLiveResult;
   next: ThreadStep | undefined;
+  /** The hours can be changed by the user. */
+  canEdit: boolean;
   onOpenWho: () => void;
   /** Opens the date and the days; they no longer change once the group has left. */
   onOpenWhen: () => void;
@@ -19,6 +21,7 @@ export interface LiveMenuActionsProps {
 export const LiveMenuActions: React.FC<LiveMenuActionsProps> = ({
   live,
   next,
+  canEdit,
   onOpenWho,
   onOpenWhen,
   onDone,
@@ -41,7 +44,7 @@ export const LiveMenuActions: React.FC<LiveMenuActionsProps> = ({
 
   return (
     <>
-      {live.isLive && next
+      {live.isLive && next && canEdit
         ? action(
             `Décaler la suite de ${DELAY_MIN} min`,
             'time-outline',

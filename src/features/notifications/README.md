@@ -14,7 +14,7 @@ Le module `src/features/notifications` enregistre l'appareil de l'utilisateur po
 | `outing_reminder` | quelqu'un relance un invité sans réponse | l'invité | Invitations aux sorties |
 | `outing_answer` | un invité répond ou change d'avis | l'organisateur et la personne qui l'a invité | Changements dans les sorties |
 | `outing_date` | le jour est choisi, changé ou retiré | ceux qui viennent, sauf l'auteur | Changements dans les sorties |
-| `outing_change` | heures, lieu gardé ou remis au vote, étape ajoutée ou retirée | ceux qui viennent, sauf l'auteur | Changements dans les sorties |
+| `outing_change` | heures (étape modifiée, décalée ou rendez-vous reporté), lieu gardé ou remis au vote, étape ajoutée, retirée, annulée ou remise, sortie annulée ou relancée par son statut | ceux qui viennent, sauf l'auteur | Changements dans les sorties |
 | `outing_deleted` | la sortie est supprimée | ceux qui venaient, sauf l'auteur | Changements dans les sorties |
 
 Les changements répétés d'une même personne sur un même sujet (les heures, une étape…) sont regroupés pendant une heure : une seule notification, mise à jour, sans nouvelle alerte sur le téléphone.

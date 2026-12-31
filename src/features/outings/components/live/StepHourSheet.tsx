@@ -7,7 +7,7 @@ import { useStepMove } from '../../hooks/useStepMove';
 import { toDayKey } from '../../utils/availabilityUtils';
 import { clockTime } from '../../utils/liveUtils';
 import { formatLongDay } from '../../utils/proposalCalendarUtils';
-import { hourChoices, moveStepTo, StepMove } from '../../utils/stepMoveUtils';
+import { hourChoices, keepsOutingDay, moveStepTo, StepMove } from '../../utils/stepMoveUtils';
 import { HourStrip } from './HourStrip';
 
 const NUDGE_MIN = 15;
@@ -18,6 +18,8 @@ export interface StepHourSheetProps {
   steps: ReadonlyArray<PlannedOutingRow>;
   step: PlannedOutingRow;
   now: Date;
+  /** Else, the hours offered keep the outing on its day. */
+  canChooseDay: boolean;
   onClose: () => void;
 }
 
@@ -41,13 +43,16 @@ export const StepHourSheet: React.FC<StepHourSheetProps> = ({
   steps,
   step,
   now,
+  canChooseDay,
   onClose,
 }) => {
   const styles = useStyles();
   const [initial] = useState(() => new Date(step.scheduled_for));
   const [hour, setHour] = useState(initial);
   const { isSaving, save } = useStepMove(outing);
-  const hours = hourChoices(initial, now);
+  const isOffered = (date: Date) =>
+    date >= now && (canChooseDay || keepsOutingDay(outing, steps, step.id, date));
+  const hours = hourChoices(initial, now).filter(isOffered);
   const latest = hours[hours.length - 1] ?? initial;
   const isChanged = hour.getTime() !== initial.getTime();
   const move = isChanged ? moveStepTo(outing, steps, step.id, hour) : null;
@@ -58,7 +63,7 @@ export const StepHourSheet: React.FC<StepHourSheetProps> = ({
       icon={icon}
       style={styles.nudge}
       accessibilityLabel={label}
-      disabled={isSaving || nudged(minutes) < now || nudged(minutes) > latest}
+      disabled={isSaving || !isOffered(nudged(minutes)) || nudged(minutes) > latest}
       onPress={() => setHour(nudged(minutes))}
       testID={`btn-hour-${icon}`}
     />

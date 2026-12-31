@@ -218,6 +218,7 @@ const BAR_PLACE = {
   latitude: null,
   longitude: null,
   isPublic: true,
+  isMine: false,
 };
 
 const goLive = () => {
@@ -395,6 +396,19 @@ describe('Live ticket: during the outing', () => {
     expect(live.delayStep).toHaveBeenCalledTimes(2);
   });
 
+  it('a guest does not delay anything when the organizer keeps the programme', async () => {
+    mockUserId = 'bob';
+    goLive();
+    setOuting({ status: 'ongoing', guests_can_edit: false });
+    const { getByTestId, queryByTestId } = await renderPage();
+    fireEvent.press(getByTestId('ticket-cine'));
+    expect(getByTestId('btn-live-action')).toHaveTextContent(/On y va maintenant/);
+    expect(queryByTestId('btn-step-delay')).toBeNull();
+    fireEvent.press(getByTestId('btn-group-menu'));
+    expect(queryByTestId('btn-delay-next')).toBeNull();
+    expect(getByTestId('btn-leave-outing')).toBeTruthy();
+  });
+
   it('closing the map of a step goes back to the ideas, then to the ticket', async () => {
     goLive();
     const { getByTestId, queryByTestId } = await renderPage();
@@ -533,6 +547,7 @@ describe('Souvenir ticket', () => {
   });
 
   it('prepares another outing with who came, except the user, and what they did', async () => {
+    goLive();
     setOuting({ status: 'done' });
     setSteps([BAR]);
     const { getByTestId } = await renderPage();
@@ -715,6 +730,22 @@ describe('Ticket of the steps: hours', () => {
     fireEvent.press(page.getByTestId('btn-hour-add'));
     await save(page);
     expect(planning.postponeOuting).toHaveBeenCalledWith('o1', at(18, 15));
+  });
+
+  it('a guest who does not choose the day keeps the outing on it', async () => {
+    mockUserId = 'bob';
+    const page = await openHours('bar');
+    expect(page.getByTestId('hour-23:30')).toBeTruthy();
+    expect(page.queryByTestId('hour-02:00')).toBeNull();
+  });
+
+  it('but takes the end of the evening past midnight', async () => {
+    mockUserId = 'bob';
+    expect((await openHours('cine')).getByTestId('hour-02:00')).toBeTruthy();
+  });
+
+  it('whoever chooses the day goes past midnight', async () => {
+    expect((await openHours('bar')).getByTestId('hour-02:00')).toBeTruthy();
   });
 
   it('a guest reads the hours when the organizer keeps the programme', async () => {

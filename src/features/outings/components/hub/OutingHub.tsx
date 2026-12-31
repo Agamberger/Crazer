@@ -55,7 +55,7 @@ export const OutingHub: React.FC<OutingHubProps> = ({
   const holdLive = useCallback((isHeld: boolean) => setHeldTicket(isHeld ? 'live' : null), []);
   const steps = useOutingsStore((state) => state.plannedOutings);
   const now = useNow(true);
-  const { outing } = hub;
+  const { outing, scheduling } = hub;
   const header = (
     <View style={styles.header}>
       <IconButton
@@ -68,17 +68,17 @@ export const OutingHub: React.FC<OutingHubProps> = ({
     </View>
   );
 
-  /** The ticket or the page comes at once, never one after the other. */
-  const isLoading = !hub.error && !(hub.scheduling && hub.hasLoadedProgramme);
-
-  if (!outing || isLoading) {
+  // The ticket or the page comes at once, never one after the other.
+  if (!outing || !scheduling || !hub.hasLoadedProgramme) {
     return (
       <Screen header={header} testID="outing-hub">
-        {hub.error ? (
+        {hub.error && !scheduling && !hub.isLoading ? (
           <EmptyState
             icon="alert-circle-outline"
-            title="Sortie introuvable"
-            description={hub.error}
+            title="Impossible de charger la sortie"
+            description="Vérifie ta connexion, puis réessaie."
+            actionLabel="Réessayer"
+            onAction={() => void hub.reload()}
           />
         ) : (
           <Loader fullScreen message="Chargement de la sortie..." />
@@ -111,28 +111,28 @@ export const OutingHub: React.FC<OutingHubProps> = ({
 
   return (
     <View style={styles.container}>
-      {isOnGuestTicket && hub.scheduling && hub.userId ? (
+      {isOnGuestTicket && hub.userId ? (
         <GuestInvitation
           outing={outing}
-          scheduling={hub.scheduling}
+          scheduling={scheduling}
           userId={hub.userId}
           now={now}
           onClose={onClose}
           onOpenWho={() => setOpenSection('who')}
           onHold={holdGuest}
         />
-      ) : isOnLiveInvitation && hub.scheduling && hub.userId ? (
+      ) : isOnLiveInvitation && hub.userId ? (
         <LiveInvitation
           outing={outing}
           hub={hub}
-          scheduling={hub.scheduling}
+          scheduling={scheduling}
           userId={hub.userId}
           now={now}
           onClose={onClose}
           onOpenSection={setOpenSection}
           onHold={holdLive}
         />
-      ) : isOnGroupTicket && hub.scheduling && hub.userId ? (
+      ) : isOnGroupTicket && hub.userId ? (
         <GroupTicket
           outing={outing}
           hub={hub}
@@ -140,7 +140,7 @@ export const OutingHub: React.FC<OutingHubProps> = ({
           onClose={onClose}
           onOpenSection={setOpenSection}
         />
-      ) : isOnLiveTicket && hub.scheduling && hub.userId ? (
+      ) : isOnLiveTicket && hub.userId ? (
         <LiveTicket
           outing={outing}
           hub={hub}
@@ -148,7 +148,7 @@ export const OutingHub: React.FC<OutingHubProps> = ({
           onClose={onClose}
           onOpenSection={setOpenSection}
         />
-      ) : isOnSouvenir && hub.scheduling && hub.userId ? (
+      ) : isOnSouvenir && hub.userId ? (
         <SouvenirTicket
           onRepeat={onRepeat}
           outing={outing}

@@ -46,6 +46,7 @@ export const OutingHubPanels: React.FC<OutingHubPanelsProps> = ({
         outing={outing}
         userId={userId}
         isOrganizer={isOrganizer}
+        canEdit={rights.canEdit}
         onOpenPlanning={onOpenPlanning}
       />
       <WhoPanel

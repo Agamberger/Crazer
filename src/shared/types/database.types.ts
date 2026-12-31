@@ -1914,6 +1914,10 @@ export type Database = {
         Args: { p_step: Database["public"]["Tables"]["planned_outings"]["Row"] }
         Returns: string
       }
+      notify_moved_steps: {
+        Args: { p_outing_id: string; p_step_ids: string[] }
+        Returns: undefined
+      }
       notify_outing_attendees: {
         Args: {
           p_at?: string
@@ -1931,6 +1935,7 @@ export type Database = {
         Returns: undefined
       }
       osm_place_detail_tag_keys: { Args: never; Returns: string[] }
+      outing_day: { Args: { p_date: string }; Returns: string }
       outing_map_places: {
         Args: { p_outing_id: string }
         Returns: {
@@ -1938,6 +1943,7 @@ export type Database = {
           category: Database["public"]["Enums"]["place_category"]
           google_place_id: string
           id: string
+          is_mine: boolean
           is_public: boolean
           latitude: number
           longitude: number

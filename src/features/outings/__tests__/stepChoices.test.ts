@@ -60,6 +60,7 @@ const DATA = {
       latitude: 48,
       longitude: 2,
       isPublic: true,
+      isMine: false,
     },
   ],
 };
@@ -98,11 +99,11 @@ describe('stepChoicesService', () => {
 
   it('a place is private unless the database says it is public', async () => {
     rpc.mockResolvedValue({
-      data: [{ id: 'p1', name: 'Chez Bob', is_public: false }],
+      data: [{ id: 'p1', name: 'Chez Bob', is_public: false, is_mine: true }],
       error: null,
     });
     const { places } = await stepChoicesService.fetchStepChoices('o1');
-    expect(places).toEqual([expect.objectContaining({ id: 'p1', isPublic: false })]);
+    expect(places).toEqual([expect.objectContaining({ id: 'p1', isPublic: false, isMine: true })]);
   });
 
   it('proposes an option with a trimmed title', async () => {

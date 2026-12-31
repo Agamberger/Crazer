@@ -616,6 +616,7 @@ describe('Ticket of the steps: options of a step', () => {
           latitude: null,
           longitude: null,
           isPublic: true,
+          isMine: false,
         },
       ],
     });
@@ -711,6 +712,7 @@ describe('Ticket of the steps: options of a step', () => {
       latitude: null,
       longitude: null,
       isPublic: true,
+      isMine: false,
     });
     choices.fetchStepChoices.mockResolvedValue({
       ...POLL,
@@ -780,6 +782,7 @@ describe('OutingThread: map', () => {
                 latitude: 48.85,
                 longitude: 2.35,
                 isPublic: true,
+                isMine: false,
               },
             ],
           },

@@ -58,6 +58,7 @@ const RAMEN: OutingPlace = {
   latitude: 45.76,
   longitude: 4.84,
   isPublic: true,
+  isMine: false,
 };
 
 const onSubmit = jest.fn();
@@ -266,6 +267,7 @@ describe('PlacePicker', () => {
         now={new Date()}
         sheet={{ kind: 'propose-option', stepId: 's1' }}
         thread={thread as UseOutingThreadResult}
+        canChooseDay
         onClose={onClose}
       />,
     );

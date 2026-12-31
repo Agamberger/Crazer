@@ -25,6 +25,8 @@ export interface UseOutingHubResult {
   /** The steps and the wishes were asked for, and came back (or failed). */
   hasLoadedProgramme: boolean;
   error: string | null;
+  /** Loads the members and the days again, after an error. */
+  reload: () => Promise<void>;
   /** Renames the outing (organizer); resolves with `true` on success. */
   rename: (title: string) => Promise<boolean>;
 }
@@ -39,8 +41,15 @@ export interface UseOutingHubResult {
  */
 export const useOutingHub = (outingId: string): UseOutingHubResult => {
   const { user } = useAuth();
-  const { outing, scheduling, recaps, pendingCount, isLoading, error } =
-    useOutingScheduling(outingId);
+  const {
+    outing,
+    scheduling,
+    recaps,
+    pendingCount,
+    isLoading,
+    error,
+    refresh: reload,
+  } = useOutingScheduling(outingId);
   const updateOuting = useOutingsStore((state) => state.updateOuting);
   const selectOuting = useOutingsStore((state) => state.selectOuting);
   const fetchPlannedOutings = useOutingsStore((state) => state.fetchPlannedOutings);
@@ -99,6 +108,7 @@ export const useOutingHub = (outingId: string): UseOutingHubResult => {
     isLoading: isLoading && !scheduling,
     hasLoadedProgramme: programmeLoadedFor === outingId,
     error,
+    reload,
     rename,
   };
 };

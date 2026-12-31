@@ -161,6 +161,7 @@ export const LiveTicket: React.FC<LiveTicketProps> = ({
         now={live.now}
         sheet={sheet}
         thread={thread}
+        canChooseDay={hub.rights.canChooseDay}
         onClose={() => setSheet(null)}
       />
       {isMenuOpen ? (
