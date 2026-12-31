@@ -1,10 +1,15 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { radii, spacing, typography, useTheme } from '@/shared/theme';
 
+/** Height of the tab bar, without the margin of the phone under it. */
+const TAB_BAR_HEIGHT = 76;
+
 export default function TabLayout() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
 
   return (
     <Tabs
@@ -16,7 +21,7 @@ export default function TabLayout() {
           backgroundColor: colors.background,
           borderTopWidth: 0,
           elevation: 0,
-          height: 76,
+          height: TAB_BAR_HEIGHT + insets.bottom,
           paddingHorizontal: spacing.lg - spacing.sm,
           paddingTop: spacing.sm,
         },

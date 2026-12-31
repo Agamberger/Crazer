@@ -124,6 +124,8 @@ Les icônes sont des noms [Ionicons](https://icons.expo.fyi/) (type `IconName`, 
 | `Screen`              | Conteneur racine d'écran                                              | `scrollable`, `padded`, `edges`, `avoidKeyboard`, `header`, `footer`, `footerVariant` (`bar` `floating`), `scrollRef` + `scrollEvents` (voir `useScrollReveal` de `@/shared/hooks`) |
 | `ToastHost` + `toast` | Notifications éphémères (file d'attente Zustand)                      | `toast.success/error/info/warning(message, { title, duration })` — `ToastHost` est déjà monté dans `app/_layout.tsx`                                                                |
 
+`AppModal` (toutes les variantes) et `Screen` avec `avoidKeyboard` gardent leur contenu au-dessus du clavier, sur iOS comme sur Android (`KeyboardAvoider`, interne au kit) : l'app est affichée bord à bord, Android ne redimensionne donc pas la fenêtre. Ne pas utiliser `KeyboardAvoidingView` directement : il remplace la marge basse de son style, donc celle du téléphone.
+
 ```tsx
 <Screen scrollable avoidKeyboard footer={<Button title="Enregistrer" fullWidth onPress={save} />}>
   <TextField label="Nom de la sortie" value={name} onChangeText={setName} />

@@ -11,7 +11,8 @@ const mockRouter = {
 
 jest.mock('expo-router', () => {
   const React = require('react');
-  const MockTabs = ({ children }: any) => React.createElement('Tabs', null, children);
+  const MockTabs = ({ children, screenOptions }: any) =>
+    React.createElement('Tabs', { screenOptions }, children);
   MockTabs.Screen = ({ name, options, listeners }: any) =>
     React.createElement('Tabs.Screen', { testID: `tab-screen-${name}`, name, options, listeners });
 
