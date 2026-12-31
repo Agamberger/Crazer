@@ -95,6 +95,8 @@ Vous pouvez ensuite appuyer sur :
 - `a` pour lancer sur l'émulateur **Android**
 - `w` pour lancer dans le navigateur **Web**
 
+L'app Android contient des modules natifs (carte, notifications) : elle se construit une première fois avec `npm run android` (plateforme Android 37 et `ANDROID_HOME` requis). Le dossier `android/` est versionné : après une montée de version d'Expo, l'aligner sur le modèle livré dans `node_modules/expo/template.tgz` (version de Gradle, `gradle.properties`, `MainApplication.kt`), sinon la construction échoue. La CI ne construit pas l'app Android ; seule la version de Gradle est vérifiée par un test.
+
 ### 4. Exécuter les tests unitaires et de composants
 ```bash
 npm test
