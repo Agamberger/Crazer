@@ -6,6 +6,7 @@ import { makeStyles, opacity, radii, spacing, typography, useTheme } from '@/sha
 import { OutingRow } from '@/shared/types';
 import { OutingProgress } from '../utils/homeDashboardUtils';
 import { formatClock, formatRelativeDay, isBeforeToday } from '../utils/homeDashboardUtils';
+import { isStillToCome } from '../utils/homeUtils';
 import { getHeroOutingTone, getHeroOutingToneColors } from '../utils/heroOutingTone';
 import { AvatarStack } from './AvatarStack';
 
@@ -42,7 +43,8 @@ export const HeroOutingCard: React.FC<HeroOutingCardProps> = ({
   const styles = useStyles();
   const { colors } = useTheme();
   const { isLive, step, stepIsCurrent, endsAt, stepNumber, stepCount } = progress;
-  const isPast = !isLive && isBeforeToday(outing.start_date, now);
+  const isPast =
+    !isLive && isBeforeToday(outing.start_date, now) && !isStillToCome(outing.start_date, now);
   const tone = getHeroOutingToneColors(colors, getHeroOutingTone(isLive, isPast));
   const foreground = { color: tone.foreground };
   const statusLabel = isLive ? 'EN COURS' : isPast ? 'PASSÉE' : 'PROCHAINE';

@@ -1,17 +1,22 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useAuth } from '@/features/auth';
-import { UserSearchResult, useFriendsStore } from '@/features/profil';
+import { useMemo, useState } from 'react';
+import { UserSearchResult } from '@/features/profil';
 import { OutingRow } from '@/shared/types';
 import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
+import { FriendsStatus } from '../types/creation';
 import { PanelFeedback } from '../types/hub';
 import { OutingMember } from '../types/scheduling';
+import { toggleAll } from '../utils/inviteeUtils';
+import { useAcceptedFriends } from './useAcceptedFriends';
 
 export interface UseInviteFriendsResult {
   /** Friends who can be invited: not members yet, or members who declined. */
   invitableFriends: UserSearchResult[];
-  selectedIds: string[];
-  setSelectedIds: (ids: string[]) => void;
-  isLoadingFriends: boolean;
+  /** Friends chosen, in the order of the list. */
+  invitees: UserSearchResult[];
+  /** Chooses these friends, or takes them back when they all are already chosen. */
+  toggle: (ids: ReadonlyArray<string>) => void;
+  friendsStatus: FriendsStatus;
+  retryFriends: () => void;
   isInviting: boolean;
   feedback: PanelFeedback | null;
   /** Sends the invitations; resolves with `true` on success. */
@@ -19,42 +24,38 @@ export interface UseInviteFriendsResult {
 }
 
 /**
- * Selection and sending of new invitations for an existing outing (organizer).
+ * Selection and sending of new invitations for an existing outing.
  * @param outing the outing to invite to (`null` while loading).
  * @param members current participants, to leave out the friends already invited.
- * @param enabled loads the friends list only when true (the organizer opened « Qui ? »).
+ * @param enabled loads the friends list only when true (« Qui ? » is open, and the user may invite).
  */
 export const useInviteFriends = (
   outing: Pick<OutingRow, 'id' | 'created_by'> | null,
   members: ReadonlyArray<OutingMember>,
   enabled: boolean,
 ): UseInviteFriendsResult => {
-  const { user } = useAuth();
-  const friends = useFriendsStore((state) => state.friends);
-  const isLoadingFriends = useFriendsStore((state) => state.isLoading);
-  const fetchFriendsList = useFriendsStore((state) => state.fetchFriendsList);
+  const { friends, friendsStatus, retryFriends } = useAcceptedFriends(enabled);
   const inviteFriends = useOutingSchedulingStore((state) => state.inviteFriends);
   const isInviting = useOutingSchedulingStore((state) => state.isSubmitting);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<PanelFeedback | null>(null);
 
-  useEffect(() => {
-    if (enabled && user?.id) void fetchFriendsList(user.id);
-  }, [enabled, user?.id, fetchFriendsList]);
-
   const invitableFriends = useMemo(() => {
     const blockedIds = new Set(
       members.filter((member) => member.status !== 'declined').map((member) => member.userId),
     );
-    return friends.filter(
-      (friend) => friend.friendshipStatus === 'accepted' && !blockedIds.has(friend.id),
-    );
+    return friends.filter((friend) => !blockedIds.has(friend.id));
   }, [friends, members]);
 
+  const invitees = invitableFriends.filter(({ id }) => selectedIds.includes(id));
+
   const invite = async () => {
-    if (!outing || selectedIds.length === 0) return false;
+    if (!outing || invitees.length === 0) return false;
     try {
-      const count = await inviteFriends(outing, selectedIds);
+      const count = await inviteFriends(
+        outing,
+        invitees.map(({ id }) => id),
+      );
       setFeedback({
         tone: 'success',
         message: `Invitation envoyée à ${count} ami${count > 1 ? 's' : ''}.`,
@@ -72,12 +73,13 @@ export const useInviteFriends = (
 
   return {
     invitableFriends,
-    selectedIds,
-    setSelectedIds: (ids) => {
+    invitees,
+    toggle: (ids) => {
       setFeedback(null);
-      setSelectedIds(ids);
+      setSelectedIds((current) => toggleAll(current, ids));
     },
-    isLoadingFriends,
+    friendsStatus,
+    retryFriends,
     isInviting,
     feedback,
     invite,

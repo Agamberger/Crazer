@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { TimeRange } from '@/shared/components';
 import { bindSetToSession, registerUserScopedStore } from '@/shared/store/sessionReset';
 import { PlannedOutingRow } from '@/shared/types';
 import { activityVotesService } from '../services/activityVotesService';
@@ -7,8 +6,6 @@ import { outingPlanningService } from '../services/outingPlanningService';
 import { outingService } from '../services/outingService';
 import { OutingActivity } from '../types/activities';
 import { PlanningChanges } from '../types/planning';
-import { DayKey } from '../types/scheduling';
-import { useOutingSchedulingStore } from './useOutingSchedulingStore';
 import { useOutingsStore } from './useOutingsStore';
 
 interface OutingPlanningState {
@@ -25,8 +22,6 @@ interface OutingPlanningState {
   fetchActivities: (outingId: string) => Promise<OutingActivity[] | null>;
   /** Organizer only: saves new times and places activities in one transaction. Throws on failure. */
   applyChanges: (outingId: string, changes: PlanningChanges) => Promise<void>;
-  /** Replaces the user's slot of one day (late arrival). Throws on failure. */
-  setMyAvailability: (outingId: string, day: DayKey, range: TimeRange) => Promise<void>;
 }
 
 const errorMessage = (err: unknown, fallback: string): string =>
@@ -90,23 +85,6 @@ export const useOutingPlanningStore = create<OutingPlanningState>((set, get) => 
     } catch (err: unknown) {
       setLive({
         error: errorMessage(err, 'Erreur lors de la mise à jour du planning'),
-        isSaving: false,
-      });
-      throw err;
-    }
-  },
-
-  setMyAvailability: async (outingId, day, range) => {
-    const setLive = bindSetToSession(set);
-    setLive({ isSaving: true, error: null });
-    try {
-      await outingPlanningService.setMyAvailability(outingId, day, range);
-      const outing = useOutingsStore.getState().outings.find((o) => o.id === outingId);
-      if (outing) await useOutingSchedulingStore.getState().fetchScheduling(outing);
-      setLive({ isSaving: false });
-    } catch (err: unknown) {
-      setLive({
-        error: errorMessage(err, 'Erreur lors de l’enregistrement de tes horaires'),
         isSaving: false,
       });
       throw err;

@@ -37,6 +37,8 @@ export interface LeafletMapState {
    * ou de la sélection ne la ramène donc pas en arrière après un déplacement manuel.
    */
   centerVersion: number;
+  /** Pins stay visible when zoomed out (map of a few places, read once with the page). */
+  alwaysShowPins?: boolean;
   userLocation: { latitude: number; longitude: number } | null;
 }
 
@@ -96,6 +98,12 @@ export const LEAFLET_UPDATE_MESSAGE = 'UPDATE_MAP';
 
 /** Type du message envoyé par la carte quand la zone visible change (chargement, déplacement, zoom). */
 export const LEAFLET_REGION_MESSAGE = 'REGION_CHANGE';
+
+/** Message sent by the map when the user moves it (drag or zoom), not when the app centres it. */
+const LEAFLET_USER_MOVE_MESSAGE = JSON.stringify({ type: 'USER_MOVE' });
+
+/** Whether a message of the map says that the user moves it. */
+export const isLeafletUserMove = (data: unknown): boolean => data === LEAFLET_USER_MOVE_MESSAGE;
 
 /**
  * Sérialise une valeur pour l'insérer dans un <script> inline.
@@ -263,7 +271,7 @@ export const buildLeafletHtml = (
           ${serializeForScript(KEPT_OSM_VALUES)}.forEach(function (kind) { POI_KINDS[kind] = true; });
           var poiTimer = null;
           var LABEL_MIN_ZOOM = ${serializeForScript(MARKER_LABEL_MIN_ZOOM)};
-          var PIN_MIN_ZOOM = ${serializeForScript(MARKER_MIN_ZOOM)};
+          var PIN_MIN_ZOOM = ${serializeForScript(state.alwaysShowPins ? 0 : MARKER_MIN_ZOOM)};
           var PIN_FADE_MS = ${serializeForScript(MARKER_FADE_MS)};
           // Pins shown, by place id: only added or removed places fade in / out.
           var pinsById = {};
@@ -293,9 +301,17 @@ export const buildLeafletHtml = (
             }
           }
 
+          // The app is centring the map: only a drag is then a move of the user.
+          var isCentring = false;
+          function notifyUserMove() { notify(${LEAFLET_USER_MOVE_MESSAGE}); }
+          map.on('dragstart', notifyUserMove);
+          map.on('movestart', function () { if (!isCentring) notifyUserMove(); });
+          map.on('moveend', function () { isCentring = false; });
+
           function updateMapState(placesData, selectedId, center, userLoc, centerVersion) {
             if (centerVersion !== lastCenterVersion && center && center.latitude && center.longitude) {
               lastCenterVersion = centerVersion;
+              isCentring = true;
               map.flyTo([center.latitude, center.longitude], center.zoomLevel || map.getZoom());
             }
             userLayer.clearLayers();

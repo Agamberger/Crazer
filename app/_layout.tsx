@@ -8,6 +8,7 @@ import { ToastHost } from '@/shared/components/Toast';
 import { useAuthStore } from '@/features/auth';
 import {
   configureForegroundHandler,
+  useNotificationFeed,
   useNotificationNavigation,
   usePushRegistration,
 } from '@/features/notifications';
@@ -35,6 +36,7 @@ export default function RootLayout() {
   const initializeAuth = useAuthStore((state) => state.initializeAuth);
   const userId = session?.user?.id ?? null;
   usePushRegistration(userId);
+  useNotificationFeed(userId);
   useNotificationNavigation(isInitialized && userId !== null);
   const segments = useSegments();
   const router = useRouter();
@@ -68,8 +70,8 @@ export default function RootLayout() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+        <Stack.Screen name="notifications" />
         <Stack.Screen name="outing/create" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="outing/[id]/join" options={{ presentation: 'modal' }} />
         <Stack.Screen name="outing/[id]/index" />
         <Stack.Screen name="outing/[id]/planning" />
       </Stack>

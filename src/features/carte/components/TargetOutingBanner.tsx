@@ -9,7 +9,7 @@ export interface TargetOutingBannerProps {
   outingTitle: string;
   /** Places become steps (default) or activity proposals. */
   kind?: OutingTargetKind;
-  /** Leaves the "add to this outing" mode. */
+  /** Goes back to the outing without adding anything. */
   onClear: () => void;
 }
 
@@ -23,6 +23,13 @@ export const TargetOutingBanner: React.FC<TargetOutingBannerProps> = ({
   const { colors } = useTheme();
   return (
     <View style={styles.targetBanner} testID="target-outing-banner">
+      <IconButton
+        icon="arrow-back"
+        color={colors.textPrimary}
+        onPress={onClear}
+        accessibilityLabel="Retour à la sortie"
+        testID="btn-clear-target-outing"
+      />
       <View style={styles.targetBannerContent}>
         <AppText variant="caption" color="accent" weight="bold">
           {kind === 'activity' ? '💡 Proposer une activité pour' : '🎯 Ajout à la sortie'}
@@ -31,14 +38,6 @@ export const TargetOutingBanner: React.FC<TargetOutingBannerProps> = ({
           {outingTitle}
         </AppText>
       </View>
-      <IconButton
-        icon="close"
-        size="sm"
-        color={colors.textPrimary}
-        onPress={onClear}
-        accessibilityLabel="Quitter le mode ajout"
-        testID="btn-clear-target-outing"
-      />
     </View>
   );
 };
@@ -52,10 +51,9 @@ const useStyles = makeStyles(({ colors }) => ({
     borderWidth: 1.5,
     elevation: 4,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     marginHorizontal: spacing.md,
     marginTop: spacing.xs,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs + 2,
     shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 2 },
@@ -64,6 +62,6 @@ const useStyles = makeStyles(({ colors }) => ({
   },
   targetBannerContent: {
     flex: 1,
-    marginRight: spacing.sm,
+    marginLeft: spacing.sm,
   },
 }));

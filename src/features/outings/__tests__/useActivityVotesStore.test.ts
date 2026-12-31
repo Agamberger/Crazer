@@ -65,6 +65,35 @@ describe('useActivityVotesStore', () => {
     expect(service.deleteActivity).toHaveBeenCalledWith('a1');
   });
 
+  it('proposeWishes adds the wishes in order, votes for them and reports the failed ones', async () => {
+    service.proposeActivity
+      .mockResolvedValueOnce({ id: 'a1' } as never)
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce({ id: 'a3' } as never);
+    // A wish whose vote failed is still saved: it is not reported as missing.
+    service.castVote.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('network'));
+
+    await expect(
+      useActivityVotesStore.getState().proposeWishes('o1', 'alice', [
+        { title: 'Resto', placeId: 'p1' },
+        { title: 'Bar', placeId: null },
+        { title: 'Ciné', placeId: null },
+      ]),
+    ).resolves.toEqual({ addedIds: ['a1', 'a3'], failed: ['Bar'] });
+    expect(service.proposeActivity).toHaveBeenNthCalledWith(1, {
+      outingId: 'o1',
+      userId: 'alice',
+      title: 'Resto',
+      note: null,
+      placeId: 'p1',
+    });
+    expect(service.castVote.mock.calls).toEqual([
+      ['o1', 'a1', 'alice', 'accepted'],
+      ['o1', 'a3', 'alice', 'accepted'],
+    ]);
+    expect(service.fetchActivities).toHaveBeenCalledTimes(1);
+  });
+
   it('place une activité puis recharge la pool et les étapes', async () => {
     const fetchPlannedOutings = jest.fn();
     useOutingsStore.setState({ fetchPlannedOutings });

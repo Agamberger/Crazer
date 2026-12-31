@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { tilePlaceIdOfOsmElement } from '../utils/osmElement';
 import { getPlaceSearchProvider } from '../services/placeSearch';
 import {
@@ -5,6 +6,7 @@ import {
   DEFAULT_PHOTON_URL,
   parsePhotonResponse,
 } from '../services/placeSearch/photonProvider';
+import { parsePhotonAddresses } from '../services/placeSearch/photonAddresses';
 import { PlaceSearchProvider } from '../services/placeSearch/placeSearchProvider';
 
 const BIAS = { latitude: 43.6, longitude: 1.44 };
@@ -238,6 +240,33 @@ describe('Photon request and provider choice', () => {
     expect(url.search).not.toContain('444209');
   });
 
+  describe('name of the app', () => {
+    const headersSentOn = async (os: typeof Platform.OS, kind: 'search' | 'searchAddresses') => {
+      jest.replaceProperty(Platform, 'OS', os);
+      const fetchMock = jest
+        .fn()
+        .mockResolvedValue({ ok: true, json: jest.fn().mockResolvedValue({ features: [] }) });
+      global.fetch = fetchMock;
+      await createPhotonProvider()[kind]('12 rue', BIAS, new AbortController().signal);
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      return new Headers(init.headers);
+    };
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it.each(['search', 'searchAddresses'] as const)(
+      'is sent by %s on a phone: Photon refuses the default one of Android',
+      async (kind) => {
+        expect((await headersSentOn('android', kind)).get('User-Agent')).toBe('Crazer');
+        expect((await headersSentOn('ios', kind)).get('User-Agent')).toBe('Crazer');
+      },
+    );
+
+    it('is left to the browser on the web, where a header of ours needs an extra request', async () => {
+      expect([...(await headersSentOn('web', 'searchAddresses')).keys()]).toEqual([]);
+    });
+  });
+
   it('picks Photon by default, with the public or the configured instance, and for an unknown name', () => {
     expect(getPlaceSearchProvider({}).id).toBe('photon');
     expect(getPlaceSearchProvider({ EXPO_PUBLIC_PLACE_SEARCH_PROVIDER: 'unknown' }).id).toBe(
@@ -257,5 +286,58 @@ describe('Photon request and provider choice', () => {
       new AbortController().signal,
     );
     expect((fetchMock.mock.calls[0] as [string])[0]).toMatch(/^https:\/\/my-photon\.test\/api\/\?/);
+  });
+});
+
+describe('parsePhotonAddresses', () => {
+  const house = (housenumber: string, city = 'Toulouse') =>
+    feature({ type: 'house', housenumber, street: 'Avenue Jules Julien', postcode: '31400', city });
+  const street = feature({
+    type: 'street',
+    name: 'Avenue Jules Julien',
+    postcode: '31400',
+    city: 'Toulouse',
+  });
+  const addressesOf = (features: unknown[], query = '30 avenue jules julien') =>
+    parsePhotonAddresses({ features }, query).map(({ address }) => address);
+
+  it('keeps each street address once, with its position', () => {
+    expect(parsePhotonAddresses({ features: [house('30'), house('30')] }, '30 avenue')).toEqual([
+      { address: '30 Avenue Jules Julien, 31400 Toulouse', latitude: 43.5751, longitude: 1.4517 },
+    ]);
+  });
+
+  it('completes a street whose houses are not known with the number typed', () => {
+    expect(addressesOf([street])).toEqual(['30 Avenue Jules Julien, 31400 Toulouse']);
+    expect(addressesOf([street], '30 bis avenue jules julien')).toEqual([
+      '30 bis Avenue Jules Julien, 31400 Toulouse',
+    ]);
+    expect(addressesOf([street], '31400 avenue jules julien')).toEqual([
+      'Avenue Jules Julien, 31400 Toulouse',
+    ]);
+  });
+
+  it('leaves out the shops, the towns and what cannot be read', () => {
+    const shop = feature({ type: 'house', name: 'Boutique', street: 'Rue X', city: 'Toulouse' });
+    const unplaced = feature({ type: 'street', name: 'Rue X' }, null);
+    expect(addressesOf([shop, TOULOUSE, unplaced, null])).toEqual([]);
+    expect(() => parsePhotonAddresses({}, 'x')).toThrow('not a feature collection');
+  });
+
+  it('only asks for houses and streets, around a coarse position', async () => {
+    const fetchMock = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue({ ok: true, json: async () => ({ features: [street] }) } as Response);
+    const { signal } = new AbortController();
+    const found = await createPhotonProvider().searchAddresses(
+      '30 avenue',
+      { latitude: 43.60444, longitude: 1.44388 },
+      signal,
+    );
+    expect(found).toHaveLength(1);
+    const url = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(url.searchParams.getAll('layer')).toEqual(['house', 'street']);
+    expect(url.searchParams.get('lat')).toBe('43.6');
+    fetchMock.mockRestore();
   });
 });

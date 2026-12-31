@@ -5,6 +5,12 @@ import { PlannedOutingRow } from '@/shared/types';
 
 const mockPlannedOuting: PlannedOutingRow = {
   activity_id: null,
+  choice_status: null,
+  decided_option_id: null,
+  question_title: null,
+  started_at: null,
+  finished_at: null,
+  ended_outing: false,
   id: 'po-123',
   outing_id: 'outing-abc',
   place_id: 'place-xyz',
@@ -108,7 +114,6 @@ describe('PlannedOutingEditForm Component', () => {
         expect.objectContaining({
           title: 'Super Bowling',
           duration_min: 120,
-          status: 'confirmed',
           notes: 'Pistes 4 et 5',
         }),
       );

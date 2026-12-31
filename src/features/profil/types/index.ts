@@ -10,20 +10,9 @@ export interface UserSearchResult {
   friendshipId?: string;
 }
 
-export interface Friendship {
-  id: string;
-  userId: string;
-  friendId: string;
-  status: 'pending' | 'accepted' | 'rejected';
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface ProfilUser {
+/** Friends invited together in one tap. Private to the user who made it. */
+export interface FriendGroup {
   id: string;
   name: string;
-  email: string;
-  avatarUrl?: string;
-  interests: string[];
-  friendsCount: number;
+  memberIds: string[];
 }

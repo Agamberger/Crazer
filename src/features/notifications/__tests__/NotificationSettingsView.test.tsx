@@ -30,6 +30,7 @@ describe('NotificationSettingsView', () => {
     expect(getByTestId('notification-settings-push')).toBeTruthy();
     expect(getByText('Amis')).toBeTruthy();
     expect(getByText('Invitations aux sorties')).toBeTruthy();
+    expect(getByText('Changements dans les sorties')).toBeTruthy();
   });
 
   it('reports the push switch changes', () => {
@@ -46,8 +47,16 @@ describe('NotificationSettingsView', () => {
     expect(props.onTogglePreference).toHaveBeenCalledWith('outingInvites', false);
   });
 
+  it('reports the switch of the changes in the outings', () => {
+    const { props, getByRole } = renderView();
+    fireEvent(getByRole('switch', { name: /Changements dans les sorties/ }), 'valueChange', false);
+    expect(props.onTogglePreference).toHaveBeenCalledWith('outingUpdates', false);
+  });
+
   it('reflects the saved preferences', () => {
-    const { getByRole } = renderView({ preferences: { friends: false, outingInvites: true } });
+    const { getByRole } = renderView({
+      preferences: { ...DEFAULT_NOTIFICATION_PREFERENCES, friends: false },
+    });
     expect(getByRole('switch', { name: /Amis/ }).props.value).toBe(false);
     expect(getByRole('switch', { name: /Invitations aux sorties/ }).props.value).toBe(true);
   });

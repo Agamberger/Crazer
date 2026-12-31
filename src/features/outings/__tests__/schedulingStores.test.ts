@@ -1,7 +1,9 @@
 import { resetUserScopedStores } from '@/shared/store/sessionReset';
+import { OutingRow } from '@/shared/types';
 import { outingSchedulingService } from '../services/outingSchedulingService';
 import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
 import { useOutingsStore } from '../store/useOutingsStore';
+import { OutingInvitation } from '../types/scheduling';
 import { DEFAULT_TIME_RANGE } from '../utils/availabilityUtils';
 
 jest.mock('@/shared/lib/supabase', () => ({ supabase: {} }));
@@ -22,6 +24,13 @@ jest.mock('../services/outingSchedulingService', () => ({
 
 const service = outingSchedulingService as jest.Mocked<typeof outingSchedulingService>;
 
+const invitation: OutingInvitation = {
+  outing: { id: 'o1' } as OutingRow,
+  invitedBy: { id: 'alice', name: 'Alice', avatarUrl: null },
+  proposedDays: [],
+  invitedAt: '2026-11-01',
+};
+
 describe('useOutingSchedulingStore', () => {
   const fetchOutingById = jest.fn();
 
@@ -39,8 +48,8 @@ describe('useOutingSchedulingStore', () => {
       outingType: 'precise',
       days: ['2026-11-11', '2026-11-10'],
       slots: {
-        '2026-11-10': { start: '12:00', end: '21:00' },
-        '2026-11-11': { start: '18:00', end: '23:00' },
+        '2026-11-10': [{ start: '12:00', end: '21:00' }],
+        '2026-11-11': [{ start: '18:00', end: '23:00' }],
       },
       inviteeIds: ['bob'],
     });
@@ -76,15 +85,21 @@ describe('useOutingSchedulingStore', () => {
     expect(useOutingSchedulingStore.getState().isSubmitting).toBe(false);
   });
 
-  it('saveDays enregistre les jours triés puis recharge la sortie', async () => {
+  it('saveDays changes the days as they are now, then reloads the outing', async () => {
     service.setOutingDays.mockResolvedValue();
+    // Proposed by somebody else since the outing was loaded.
+    service.fetchOutingDays.mockResolvedValueOnce(['2026-11-11', '2026-11-12']);
     service.fetchOutingDays.mockResolvedValue(['2026-11-10', '2026-11-12']);
     service.fetchAvailabilities.mockResolvedValue([]);
     service.fetchMembers.mockResolvedValue([]);
 
-    await useOutingSchedulingStore
+    const days = await useOutingSchedulingStore
       .getState()
-      .saveDays({ id: 'outing-1', created_by: 'alice' }, ['2026-11-12', '2026-11-10']);
+      .saveDays(
+        { id: 'outing-1', created_by: 'alice' },
+        { '2026-11-10': true, '2026-11-11': false },
+      );
+    expect(days).toEqual(['2026-11-10', '2026-11-12']);
 
     expect(service.setOutingDays).toHaveBeenCalledWith('outing-1', ['2026-11-10', '2026-11-12']);
     expect(useOutingSchedulingStore.getState().schedulingByOutingId['outing-1']?.days).toEqual([
@@ -125,7 +140,7 @@ describe('useOutingSchedulingStore', () => {
         title: 'X',
         outingType: null,
         days: ['2026-11-10'],
-        slots: { '2026-11-10': DEFAULT_TIME_RANGE },
+        slots: { '2026-11-10': [DEFAULT_TIME_RANGE] },
         inviteeIds: [],
       }),
     ).rejects.toThrow('RLS');
@@ -133,11 +148,6 @@ describe('useOutingSchedulingStore', () => {
   });
 
   it('charge les invitations, avec un état d’erreur en cas d’échec', async () => {
-    const invitation = {
-      outing: { id: 'o1' } as never,
-      organizerName: 'Alice',
-      invitedAt: '2026-11-01',
-    };
     service.fetchMyInvitations.mockResolvedValueOnce([invitation]);
     service.fetchMyNonAttendingOutingIds.mockResolvedValueOnce(['o1', 'o-declined']);
     await useOutingSchedulingStore.getState().fetchInvitations('bob');
@@ -152,7 +162,7 @@ describe('useOutingSchedulingStore', () => {
 
   it('accepter retire l’invitation et recharge la sortie', async () => {
     useOutingSchedulingStore.setState({
-      invitations: [{ outing: { id: 'o1' } as never, organizerName: 'Alice', invitedAt: '' }],
+      invitations: [invitation],
     });
     service.respondToInvitation.mockResolvedValue();
     const slots = [{ day: '2026-11-10', start: '19:00', end: '22:00' }];

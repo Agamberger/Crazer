@@ -28,6 +28,9 @@ const mockTargetOuting: OutingRow = {
   created_by: 'user-123',
   status: 'planned',
   cover_image: null,
+  guests_can_edit: true,
+  guests_can_choose_day: false,
+  guests_can_invite: false,
   outing_type: null,
   created_at: '2026-08-20T10:00:00Z',
   updated_at: '2026-08-20T10:00:00Z',
@@ -72,6 +75,10 @@ describe('CarteScreen', () => {
 
     fireEvent.press(getByTestId('btn-clear-target-outing'));
     expect(useMapStore.getState().targetOutingId).toBeNull();
+    expect(useRouter().dismissTo).toHaveBeenCalledWith({
+      pathname: '/outing/[id]',
+      params: { id: 'target-out-1' },
+    });
     expect(queryByTestId('target-outing-banner')).toBeNull();
   });
 

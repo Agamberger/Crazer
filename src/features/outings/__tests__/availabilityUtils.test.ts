@@ -1,18 +1,16 @@
 import {
-  areSlotsValid,
+  applyDayChanges,
   buildStartDate,
   computeDayRecaps,
   countPendingResponses,
+  dayChangesBetween,
   dayKeyToDate,
-  DEFAULT_TIME_RANGE,
   formatDayLabel,
   haveSameDays,
   haveSameSlots,
-  intersectTimeRanges,
   memberSlotsByDay,
   normalizeTime,
   slotsToPayload,
-  syncSlotsWithDays,
   toDayKey,
 } from '../utils/availabilityUtils';
 import { MemberAvailability, OutingMember } from '../types/scheduling';
@@ -51,24 +49,14 @@ describe('availabilityUtils', () => {
     );
   });
 
-  describe('intersectTimeRanges', () => {
-    it('retourne le créneau commun', () => {
-      expect(
-        intersectTimeRanges([
-          { start: '12:00', end: '21:00' },
-          { start: '13:00', end: '22:00' },
-        ]),
-      ).toEqual({ start: '13:00', end: '21:00' });
-    });
-
-    it('retourne null sans chevauchement ou sans créneau', () => {
-      expect(
-        intersectTimeRanges([
-          { start: '10:00', end: '12:00' },
-          { start: '12:00', end: '14:00' },
-        ]),
-      ).toBeNull();
-      expect(intersectTimeRanges([])).toBeNull();
+  describe('day changes', () => {
+    it('are applied to days changed by somebody else meanwhile', () => {
+      const changes = dayChangesBetween(['2026-11-10', '2026-11-11'], ['2026-11-12', '2026-11-10']);
+      expect(changes).toEqual({ '2026-11-12': true, '2026-11-11': false });
+      expect(applyDayChanges(['2026-11-09', '2026-11-11', '2026-11-12'], changes)).toEqual([
+        '2026-11-09',
+        '2026-11-12',
+      ]);
     });
   });
 
@@ -111,6 +99,24 @@ describe('availabilityUtils', () => {
       expect(recap.commonSlot).toEqual({ start: '18:00', end: '23:00' });
     });
 
+    it('keeps separate common slots, counts each person once, and keeps the longest', () => {
+      const [recap] = computeDayRecaps(
+        ['2026-11-10'],
+        [
+          slot('maceo', '2026-11-10', '09:00', '12:00'),
+          slot('maceo', '2026-11-10', '18:00', '23:00'),
+          slot('elo', '2026-11-10', '10:00', '22:00'),
+        ],
+        members,
+      );
+      expect(recap.availableMembers.map((m) => m.userId)).toEqual(['maceo', 'elo']);
+      expect(recap.commonSlots).toEqual([
+        { start: '10:00', end: '12:00' },
+        { start: '18:00', end: '22:00' },
+      ]);
+      expect(recap.commonSlot).toEqual({ start: '18:00', end: '22:00' });
+    });
+
     it('indique l’absence de créneau commun et les jours sans personne', () => {
       const recaps = computeDayRecaps(
         ['2026-11-10', '2026-11-12'],
@@ -133,35 +139,40 @@ describe('availabilityUtils', () => {
     ).toBe(2);
   });
 
-  it('valide les créneaux saisis', () => {
-    expect(areSlotsValid([], {})).toBe(false);
-    expect(areSlotsValid(['d1'], { d1: { start: '18:00', end: '23:00' } })).toBe(true);
-    expect(areSlotsValid(['d1'], { d1: { start: '23:00', end: '18:00' } })).toBe(false);
-    expect(areSlotsValid(['d1', 'd2'], { d1: { start: '18:00', end: '23:00' } })).toBe(false);
-  });
-
-  it('prépare le payload trié et synchronise les créneaux avec les jours', () => {
+  it('prépare le payload trié, sans chevauchement', () => {
     const slots = {
-      '2026-11-11': { start: '12:00', end: '13:00' },
-      '2026-11-10': DEFAULT_TIME_RANGE,
+      '2026-11-11': [
+        { start: '18:00', end: '23:00' },
+        { start: '09:00', end: '12:00' },
+      ],
+      '2026-11-10': [
+        { start: '12:00', end: '15:00' },
+        { start: '14:00', end: '18:00' },
+      ],
     };
     expect(slotsToPayload(['2026-11-11', '2026-11-10'], slots)).toEqual([
-      { day: '2026-11-10', ...DEFAULT_TIME_RANGE },
-      { day: '2026-11-11', start: '12:00', end: '13:00' },
+      { day: '2026-11-10', start: '12:00', end: '18:00' },
+      { day: '2026-11-11', start: '09:00', end: '12:00' },
+      { day: '2026-11-11', start: '18:00', end: '23:00' },
     ]);
-    expect(syncSlotsWithDays(['2026-11-11', '2026-11-12'], slots)).toEqual({
-      '2026-11-11': { start: '12:00', end: '13:00' },
-      '2026-11-12': DEFAULT_TIME_RANGE,
-    });
   });
 
   it('extrait les créneaux d’un membre par jour', () => {
     expect(
       memberSlotsByDay(
-        [slot('maceo', 'd1', '18:00', '23:00'), slot('lea', 'd1', '19:00', '22:00')],
+        [
+          slot('maceo', 'd1', '18:00', '23:00'),
+          slot('lea', 'd1', '19:00', '22:00'),
+          slot('maceo', 'd1', '09:00', '12:00'),
+        ],
         'maceo',
       ),
-    ).toEqual({ d1: { start: '18:00', end: '23:00' } });
+    ).toEqual({
+      d1: [
+        { start: '09:00', end: '12:00' },
+        { start: '18:00', end: '23:00' },
+      ],
+    });
   });
 
   it('compare des jours sans tenir compte de l’ordre', () => {
@@ -170,9 +181,9 @@ describe('availabilityUtils', () => {
   });
 
   it('compare des créneaux jour par jour', () => {
-    const a = { d1: { start: '18:00', end: '23:00' } };
-    expect(haveSameSlots(a, { d1: { start: '18:00', end: '23:00' } })).toBe(true);
-    expect(haveSameSlots(a, { d1: { start: '19:00', end: '23:00' } })).toBe(false);
+    const a = { d1: [{ start: '18:00', end: '23:00' }] };
+    expect(haveSameSlots(a, { d1: [{ start: '18:00', end: '23:00' }] })).toBe(true);
+    expect(haveSameSlots(a, { d1: [{ start: '19:00', end: '23:00' }] })).toBe(false);
     expect(haveSameSlots(a, {})).toBe(false);
   });
 });

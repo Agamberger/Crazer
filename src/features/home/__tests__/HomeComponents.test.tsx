@@ -18,6 +18,9 @@ const OUTING: OutingRow = {
   created_by: 'me',
   status: 'planned',
   cover_image: null,
+  guests_can_edit: true,
+  guests_can_choose_day: false,
+  guests_can_invite: false,
   outing_type: null,
   created_at: '',
   updated_at: '',
@@ -47,14 +50,14 @@ describe('HomeHeader', () => {
       <HomeHeader
         dateLabel="Jeudi 22 octobre"
         firstName="Marc"
-        notificationCount={2}
+        unreadCount={2}
         onPressNotifications={onPress}
       />,
     );
     expect(getByText('Jeudi 22 octobre')).toBeTruthy();
     expect(getByText('Salut Marc')).toBeTruthy();
     expect(getByTestId('home-notifications-count')).toHaveTextContent('2');
-    fireEvent.press(getByLabelText('Notifications, 2 en attente'));
+    fireEvent.press(getByLabelText('Notifications, 2 non lues'));
     expect(onPress).toHaveBeenCalled();
   });
 
@@ -63,7 +66,7 @@ describe('HomeHeader', () => {
       <HomeHeader
         dateLabel="Jeudi 22 octobre"
         firstName=""
-        notificationCount={0}
+        unreadCount={0}
         onPressNotifications={jest.fn()}
       />,
     );
@@ -161,6 +164,19 @@ describe('HeroOutingCard', () => {
     );
     expect(getByTestId('home-hero-status')).toHaveTextContent('PASSÉE');
     expect(getByTestId('home-hero-top-right')).toHaveTextContent('Il y a 3 jours');
+  });
+
+  it('commencée juste avant minuit : pas encore « PASSÉE »', () => {
+    const { getByTestId } = render(
+      <HeroOutingCard
+        outing={{ ...OUTING, start_date: new Date(2026, 9, 22, 23, 45).toISOString() }}
+        members={[]}
+        now={new Date(2026, 9, 23, 0, 10)}
+        onPress={jest.fn()}
+        progress={progress({})}
+      />,
+    );
+    expect(getByTestId('home-hero-status')).toHaveTextContent('PROCHAINE');
   });
 
   it('sans date : « Date à définir » et pas de ligne « Quand »', () => {

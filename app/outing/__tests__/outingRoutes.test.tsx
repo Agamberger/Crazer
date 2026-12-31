@@ -3,10 +3,11 @@ import { fireEvent, render } from '@testing-library/react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import CreateOutingRoute from '../create';
 import OutingHubRoute from '../[id]/index';
-import JoinOutingRoute from '../[id]/join';
 import OutingPlanningRoute from '../[id]/planning';
 
 /** Each feature screen renders one pressable text per callback so the route wiring can be tested. */
+const mockRepeated = { friendIds: ['bob', 'ines'], wishes: [{ title: 'Ramen Ya', placeId: 'p1' }] };
+
 jest.mock('@/features/outings', () => {
   const { createElement, Fragment } = jest.requireActual('react');
   const { Text: MockText } = jest.requireActual('react-native');
@@ -24,20 +25,24 @@ jest.mock('@/features/outings', () => {
               MockText,
               {
                 key: name,
-                onPress: () => Reflect.apply(fn as never, undefined, ['new-outing']),
+                onPress: () =>
+                  Reflect.apply(fn as never, undefined, [
+                    name === 'onRepeat' ? mockRepeated : 'new-outing',
+                  ]),
               },
               name,
             ),
           ),
       );
   return {
+    ...jest.requireActual('@/features/outings/utils/repeatUtils'),
     OutingHub: screen('hub', (props) => String(props.outingId)),
     CreateOutingScreen: screen('create', (props) => {
       const place = props.place as { id: string; name: string } | null;
       const title = props.initialTitle ? `|title:${String(props.initialTitle)}` : '';
-      return (place ? `${place.id}|${place.name}` : 'no-place') + title;
+      const repeated = props.repeated ? `|${JSON.stringify(props.repeated)}` : '';
+      return (place ? `${place.id}|${place.name}` : 'no-place') + title + repeated;
     }),
-    JoinOutingFlow: screen('join', (props) => String(props.outingId)),
     OutingPlanning: screen('planning', (props) => String(props.outingId)),
   };
 });
@@ -76,16 +81,11 @@ describe('outing routes', () => {
     expect(router.back).toHaveBeenCalled();
   });
 
-  it('join : passe l’id et mène au hub après avoir rejoint', () => {
-    const { getByText } = render(<JoinOutingRoute />);
-    expect(getByText('join:o1')).toBeTruthy();
-    fireEvent.press(getByText('onJoined'));
-    expect(router.replace).toHaveBeenCalledWith({
-      pathname: '/outing/[id]',
-      params: { id: 'o1' },
-    });
-    fireEvent.press(getByText('onDeclined'));
-    expect(router.back).toHaveBeenCalled();
+  it('create : closing without history opens the « Sorties » tab', () => {
+    router.canGoBack.mockReturnValueOnce(false);
+    const { getByText } = render(<CreateOutingRoute />);
+    fireEvent.press(getByText('onClose'));
+    expect(router.replace).toHaveBeenCalledWith('/(tabs)/sorties');
   });
 
   it('hub : passe l’id et ouvre le planning', () => {
@@ -112,6 +112,18 @@ describe('outing routes', () => {
     (useLocalSearchParams as jest.Mock).mockReturnValue({ title: 'Bowling' });
     const { getByText } = render(<CreateOutingRoute />);
     expect(getByText('create:no-place|title:Bowling')).toBeTruthy();
+  });
+
+  it('hub: doing it again opens a new outing with the same friends and activities', () => {
+    const { getByText } = render(<OutingHubRoute />);
+    fireEvent.press(getByText('onRepeat'));
+    const [target] = (router.push as jest.Mock).mock.calls[0];
+    expect(target.pathname).toBe('/outing/create');
+
+    (useLocalSearchParams as jest.Mock).mockReturnValue(target.params);
+    expect(
+      render(<CreateOutingRoute />).getByText(`create:no-place|${JSON.stringify(mockRepeated)}`),
+    ).toBeTruthy();
   });
 
   it('planning : terminer revient au hub, ou l’ouvre sans historique', () => {

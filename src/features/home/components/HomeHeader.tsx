@@ -1,15 +1,16 @@
 import React from 'react';
-import { TouchableOpacity, View } from 'react-native';
+import { Animated, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppText, Badge } from '@/shared/components';
+import { useSwing } from '@/shared/hooks';
 import { makeStyles, radii, spacing, useTheme } from '@/shared/theme';
 
 export interface HomeHeaderProps {
   /** « Jeudi 22 octobre ». */
   dateLabel: string;
   firstName: string;
-  /** Invitations and friend requests waiting for an answer: shown on the bell. */
-  notificationCount: number;
+  /** Notifications not seen yet: shown on the bell, which swings when it changes. */
+  unreadCount: number;
   onPressNotifications: () => void;
 }
 
@@ -17,13 +18,16 @@ export interface HomeHeaderProps {
 export const HomeHeader: React.FC<HomeHeaderProps> = ({
   dateLabel,
   firstName,
-  notificationCount,
+  unreadCount,
   onPressNotifications,
 }) => {
   const styles = useStyles();
   const { colors } = useTheme();
+  const rotate = useSwing(unreadCount);
   const label =
-    notificationCount > 0 ? `Notifications, ${notificationCount} en attente` : 'Notifications';
+    unreadCount > 0
+      ? `Notifications, ${unreadCount} non lue${unreadCount > 1 ? 's' : ''}`
+      : 'Notifications';
 
   return (
     <View style={styles.container} testID="home-header">
@@ -42,10 +46,12 @@ export const HomeHeader: React.FC<HomeHeaderProps> = ({
         accessibilityLabel={label}
         testID="home-notifications"
       >
-        <Ionicons name="notifications-outline" size={22} color={colors.textPrimary} />
-        {notificationCount > 0 ? (
+        <Animated.View style={{ transform: [{ rotate }] }}>
+          <Ionicons name="notifications-outline" size={22} color={colors.textPrimary} />
+        </Animated.View>
+        {unreadCount > 0 ? (
           <Badge
-            label={notificationCount}
+            label={unreadCount}
             tone="secondary"
             style={styles.badge}
             testID="home-notifications-count"

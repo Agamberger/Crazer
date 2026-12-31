@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { useAuth } from '@/features/auth';
 import { toast } from '@/shared/store/useToastStore';
 import { ActivityVote, OutingRow } from '@/shared/types';
+import { isKeptStep } from '@/shared/utils/outingUtils';
 import { activityVotesService } from '../services/activityVotesService';
 import { useActivityVotesStore } from '../store/useActivityVotesStore';
 import { useOutingsStore } from '../store/useOutingsStore';
@@ -75,7 +76,7 @@ export const useActivityVotes = (outingId: string | undefined): UseActivityVotes
     const { activities, votes } = data ?? NO_ACTIVITIES;
     const placedIds = new Set(
       steps
-        .filter((step) => step.outing_id === outingId && step.status !== 'cancelled')
+        .filter((step) => step.outing_id === outingId && isKeptStep(step))
         .map((step) => step.activity_id),
     );
     return rankActivities(
