@@ -6,8 +6,8 @@ import { makeStyles, spacing, typography } from '@/shared/theme';
 import { getFirstName } from '@/shared/utils/nameUtils';
 import { UseCreateOutingResult } from '../../hooks/useCreateOuting';
 import { TicketPerson } from '../../types/creation';
-import { formatMoments, MAX_OUTING_TITLE_LENGTH } from '../../utils/momentUtils';
-import { formatLongDay } from '../../utils/proposalCalendarUtils';
+import { MAX_OUTING_TITLE_LENGTH } from '../../utils/momentUtils';
+import { describeProposedTime } from '../../utils/proposalCalendarUtils';
 import { InvitationDays, InvitationPeople, InvitationWishes } from './InvitationDetails';
 import { InvitationNote } from './InvitationNote';
 import { InvitationRow } from './InvitationRow';
@@ -24,7 +24,7 @@ export const InvitationBody: React.FC<InvitationBodyProps> = ({ creation, people
   const styles = useStyles();
   const { user } = useAuth();
   const { wishes, isSubmitting } = creation;
-  const { days, momentsByDay } = creation.proposals;
+  const { proposals } = creation;
   const organizer = getFirstName(user?.fullName, user?.email);
   const editLabel = (what: string, chosen: string[]) =>
     `Modifier ${what} : ${chosen.join(', ') || NOTHING_CHOSEN}`;
@@ -67,20 +67,15 @@ export const InvitationBody: React.FC<InvitationBodyProps> = ({ creation, people
           <InvitationPeople people={people} />
         </InvitationRow>
         <InvitationRow
-          label="Quand ça t’arrange ?"
-          accessibilityLabel={editLabel(
-            'les moments',
-            days.map(
-              (day) => `${formatLongDay(day)} (${formatMoments(momentsByDay[day]).toLowerCase()})`,
-            ),
-          )}
+          label={proposals.isNow ? 'Quand' : 'Quand ça t’arrange ?'}
+          accessibilityLabel={editLabel('les moments', describeProposedTime(proposals))}
           emptyText="On décidera ensemble"
-          isEmpty={days.length === 0}
+          isEmpty={proposals.days.length === 0}
           onPress={() => creation.goTo('when')}
           disabled={isSubmitting}
           testID="invitation-when"
         >
-          <InvitationDays days={days} momentsByDay={momentsByDay} />
+          <InvitationDays time={proposals} />
         </InvitationRow>
         <InvitationRow
           label="Envies, on choisira ensemble"

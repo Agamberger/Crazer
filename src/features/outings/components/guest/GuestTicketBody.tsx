@@ -19,6 +19,7 @@ export interface GuestTicketBodyProps {
   scheduling: OutingScheduling;
   wishes: ReadonlyArray<ActivityResult>;
   choice: UseGuestAnswerResult;
+  now: Date;
   disabled: boolean;
 }
 
@@ -29,6 +30,7 @@ export const GuestTicketBody: React.FC<GuestTicketBodyProps> = ({
   scheduling,
   wishes,
   choice,
+  now,
   disabled,
 }) => {
   const styles = useStyles();
@@ -58,7 +60,7 @@ export const GuestTicketBody: React.FC<GuestTicketBodyProps> = ({
             C’est calé
           </AppText>
           <AppText weight="bold" style={styles.answer}>
-            {formatOutingDate(outing.start_date)}
+            {formatOutingDate(outing.start_date, now)}
           </AppText>
         </View>
       ) : (

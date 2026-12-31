@@ -1,8 +1,8 @@
-import { DayMoment, DayShortcut } from '../types/creation';
+import { DayMoment, DayShortcut, ProposedTime } from '../types/creation';
 import { MomentChoice } from '../types/groupTicket';
 import { DayKey } from '../types/scheduling';
 import { dayKeyToDate, toDayKey } from './availabilityUtils';
-import { momentName, upcomingMoments } from './momentUtils';
+import { formatMoments, momentName, upcomingMoments } from './momentUtils';
 
 const DAYS_PER_WEEK = 7;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -63,6 +63,14 @@ export const formatLongDay = (day: DayKey): string =>
       month: 'long',
     }),
   );
+
+/** « Maintenant », or every proposed day: « Samedi 9 janvier (aprem et soir) ». */
+export const describeProposedTime = ({ days, momentsByDay, isNow }: ProposedTime): string[] =>
+  isNow
+    ? ['Maintenant']
+    : days.map(
+        (day) => `${formatLongDay(day)} (${formatMoments(momentsByDay[day]).toLowerCase()})`,
+      );
 
 /** « Vendredi 8 », when the month is already on screen. */
 export const formatWeekdayName = (day: DayKey): string =>

@@ -9,6 +9,7 @@ import { WeekCalendar } from '../scheduling/WeekCalendar';
 import { DayCell } from './DayCell';
 import { DayMomentsPanel, DayMomentsPanelProps } from './DayMomentsPanel';
 import { DayShortcuts } from './DayShortcuts';
+import { NowShortcut } from './NowShortcut';
 
 export interface WhenPickerProps {
   proposals: DayProposals;
@@ -18,7 +19,7 @@ export interface WhenPickerProps {
   flights: TicketFlights;
 }
 
-/** « Quand ? »: shortcuts, then four weeks of days, each with its moments. */
+/** « Quand ? »: right away, shortcuts, then four weeks of days, each with its moments. */
 export const WhenPicker: React.FC<WhenPickerProps> = ({
   proposals,
   today,
@@ -27,18 +28,23 @@ export const WhenPicker: React.FC<WhenPickerProps> = ({
 }) => {
   const [weekOffset, setWeekOffset] = useState(0);
   const shortcuts = useMemo(() => buildDayShortcuts(today), [today]);
-  const { momentsByDay, activeDay } = proposals;
+  const { momentsByDay, activeDay, isNow } = proposals;
 
   const tapShortcut = (shortcut: DayShortcut) => {
     proposals.tapShortcut(shortcut);
     setWeekOffset(0);
   };
+  const tapNow = () => {
+    proposals.tapNow();
+    setWeekOffset(0);
+  };
 
   return (
     <View style={styles.container}>
+      <NowShortcut selected={isNow} onPress={tapNow} />
       <DayShortcuts
         shortcuts={shortcuts}
-        isSelected={(shortcut) => isShortcutSelected(shortcut, momentsByDay)}
+        isSelected={(shortcut) => !isNow && isShortcutSelected(shortcut, momentsByDay)}
         onPress={tapShortcut}
       />
       <WeekCalendar

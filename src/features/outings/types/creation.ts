@@ -34,6 +34,15 @@ export interface DayShortcut {
   moments: Record<DayKey, DayMoment[]>;
 }
 
+/** When a new outing could be. */
+export interface ProposedTime {
+  /** Proposed days, in order. */
+  days: DayKey[];
+  momentsByDay: Record<DayKey, DayMoment[]>;
+  /** The outing is for right away: its day is the only one, and is already decided. */
+  isNow: boolean;
+}
+
 /** What a new outing takes from a former one: who came, and what they did. */
 export interface RepeatedOuting {
   friendIds: ReadonlyArray<string>;

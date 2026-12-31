@@ -1,12 +1,14 @@
 import {
   buildDayShortcuts,
   buildWeeks,
+  describeProposedTime,
   formatDaysAhead,
   formatLongDay,
   formatWeeksTitle,
   isShortcutSelected,
   weekOffsetOf,
 } from '../utils/proposalCalendarUtils';
+import { ProposedTime } from '../types/creation';
 
 const TUESDAY = new Date(2027, 0, 5, 22);
 
@@ -44,6 +46,19 @@ describe('proposalCalendarUtils', () => {
     expect(formatDaysAhead('2027-01-05', TUESDAY)).toBe('aujourd’hui');
     expect(formatDaysAhead('2027-01-06', TUESDAY)).toBe('demain');
     expect(formatDaysAhead('2027-04-05', TUESDAY)).toBe('dans 90 jours');
+  });
+
+  it('describeProposedTime names every day, or « Maintenant » alone', () => {
+    const time = {
+      days: ['2027-01-09', '2027-01-10'],
+      momentsByDay: { '2027-01-09': ['afternoon', 'evening'], '2027-01-10': ['morning'] },
+      isNow: false,
+    } satisfies ProposedTime;
+    expect(describeProposedTime(time)).toEqual([
+      'Samedi 9 janvier (aprem et soir)',
+      'Dimanche 10 janvier (matin)',
+    ]);
+    expect(describeProposedTime({ ...time, isNow: true })).toEqual(['Maintenant']);
   });
 
   it('« Ce week-end » leaves out the afternoon once it is over', () => {

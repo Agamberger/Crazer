@@ -17,6 +17,9 @@ export const MOMENT_ILLUSTRATIONS: Record<DayMoment, Illustration> = {
   evening: { icon: 'moon', color: sky.evening },
 };
 
+/** An outing for right away. */
+export const NOW_ILLUSTRATION: Illustration = { icon: 'flash', color: wishes.bar };
+
 const WISH_ILLUSTRATIONS: ReadonlyArray<Illustration & { title: string }> = [
   { title: 'Resto', icon: 'restaurant', color: wishes.restaurant },
   { title: 'Bar', icon: 'beer', color: wishes.bar },

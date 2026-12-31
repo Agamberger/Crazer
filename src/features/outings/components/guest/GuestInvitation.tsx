@@ -90,6 +90,7 @@ export const GuestInvitation: React.FC<GuestInvitationProps> = ({
                 scheduling={scheduling}
                 wishes={wishes}
                 choice={choice}
+                now={now}
                 disabled={isBusy}
               />
             </UnfoldedTicket>

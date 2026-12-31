@@ -1,6 +1,7 @@
 import React from 'react';
 import { BackHandler } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { ReactTestInstance } from 'react-test-renderer';
 import { useFriendGroupsStore, useFriendsStore, UserSearchResult } from '@/features/profil';
 import { useToastStore } from '@/shared/store/useToastStore';
 import { CreateOutingScreen, CreateOutingScreenProps } from '../components/hub/CreateOutingScreen';
@@ -38,6 +39,7 @@ describe('CreateOutingScreen', () => {
   const inviteFriends = jest.fn();
   const proposeWishes = jest.fn();
   const updateOuting = jest.fn();
+  const setOutingDate = jest.fn();
   const onCreated = jest.fn();
   const onClose = jest.fn();
 
@@ -70,7 +72,8 @@ describe('CreateOutingScreen', () => {
     proposeWishes.mockResolvedValue({ addedIds: [], failed: [] });
     updateOuting.mockResolvedValue({ id: 'o1' });
     useFriendGroupsStore.setState({ fetchGroups: jest.fn(async () => undefined) });
-    useOutingsStore.setState({ updateOuting });
+    setOutingDate.mockResolvedValue({ id: 'o1' });
+    useOutingsStore.setState({ updateOuting, setOutingDate });
     useOutingSchedulingStore.setState({ createOutingWithInvites, inviteFriends });
     useActivityVotesStore.setState({ proposeWishes });
     useFriendsStore.setState({
@@ -134,6 +137,8 @@ describe('CreateOutingScreen', () => {
     expect(proposeWishes.mock.invocationCallOrder[0]).toBeLessThan(
       inviteFriends.mock.invocationCallOrder[0],
     );
+    // The day is only proposed: the group decides.
+    expect(setOutingDate).not.toHaveBeenCalled();
   });
 
   it('adds a wish at an address, and offers again the ones already saved', async () => {
@@ -711,6 +716,78 @@ describe('CreateOutingScreen', () => {
       ).toBeTruthy();
       fireEvent.press(getByTestId('shortcut-weekend'));
       expect(getByLabelText('Quand : Samedi 9 janvier (matin)')).toBeTruthy();
+    });
+
+    describe('« Maintenant »', () => {
+      const isSelected = (element: ReactTestInstance) =>
+        element.props.accessibilityState.selected as boolean;
+
+      it('takes the place of the other days, and leaves it to the next one tapped', () => {
+        jest.setSystemTime(new Date(2027, 0, 5, 19));
+        const { getByTestId, getByLabelText } = renderDays();
+        fireEvent.press(getByTestId(`day-${SATURDAY}`));
+        fireEvent.press(getByTestId('shortcut-now'));
+        expect(isSelected(getByTestId('shortcut-now'))).toBe(true);
+        expect(isSelected(getByTestId('shortcut-tonight'))).toBe(false);
+        expect(getByLabelText('Quand : Maintenant')).toBeTruthy();
+
+        fireEvent.press(getByTestId('shortcut-tomorrow'));
+        expect(isSelected(getByTestId('shortcut-now'))).toBe(false);
+        expect(getByLabelText('Quand : Mercredi 6 janvier (soir)')).toBeTruthy();
+
+        fireEvent.press(getByTestId('shortcut-now'));
+        fireEvent.press(getByTestId('day-2027-01-05'));
+        expect(getByLabelText('Quand : Mardi 5 janvier (soir)')).toBeTruthy();
+
+        fireEvent.press(getByTestId('shortcut-now'));
+        fireEvent.press(getByTestId('shortcut-now'));
+        expect(getByLabelText('Quand : à choisir')).toBeTruthy();
+      });
+
+      it('stays possible late at night', () => {
+        jest.setSystemTime(new Date(2027, 0, 5, 23, 15));
+        const { getByTestId, getByLabelText } = renderDays();
+        fireEvent.press(getByTestId('shortcut-now'));
+        expect(getByLabelText('Quand : Maintenant')).toBeTruthy();
+      });
+
+      const sendForNow = async () => {
+        const screen = renderScreen();
+        fireEvent.press(screen.getByTestId('friend-bob'));
+        fireEvent.press(screen.getByTestId('ticket-when'));
+        fireEvent.press(screen.getByTestId('shortcut-now'));
+        fireEvent.press(screen.getByText('Choisir les envies'));
+        fireEvent.press(screen.getByText('Voir l’invitation'));
+        expect(screen.getByLabelText('Modifier les moments : Maintenant')).toBeTruthy();
+        // The outing begins when it is sent, not when the page was opened.
+        jest.setSystemTime(new Date(2027, 0, 5, 15, 20));
+        fireEvent.press(screen.getByText('Inviter Bob'));
+        await waitForOpening();
+      };
+
+      it('sets the date before inviting, at the next quarter of an hour', async () => {
+        await sendForNow();
+        expect(createOutingWithInvites).toHaveBeenCalledWith(
+          expect.objectContaining({
+            days: ['2027-01-05'],
+            slots: { '2027-01-05': [{ start: '15:30', end: '18:00' }] },
+          }),
+        );
+        expect(setOutingDate).toHaveBeenCalledWith(
+          'o1',
+          new Date(2027, 0, 5, 15, 30).toISOString(),
+        );
+        expect(setOutingDate.mock.invocationCallOrder[0]).toBeLessThan(
+          inviteFriends.mock.invocationCallOrder[0],
+        );
+      });
+
+      it('still invites when the hour could not be saved, and says it', async () => {
+        setOutingDate.mockResolvedValue(null);
+        await sendForNow();
+        expect(inviteFriends).toHaveBeenCalled();
+        expect(useToastStore.getState().queue[0]?.message).toMatch(/l’heure n’est pas enregistrée/);
+      });
     });
 
     it('late at night, today can no longer be proposed', () => {

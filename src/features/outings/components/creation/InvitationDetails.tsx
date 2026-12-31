@@ -3,9 +3,13 @@ import React from 'react';
 import { View } from 'react-native';
 import { AppText, Avatar } from '@/shared/components';
 import { ILLUSTRATION_COLORS, makeStyles, radii, spacing, typography } from '@/shared/theme';
-import { DayMoment, OutingWish, TicketPerson } from '../../types/creation';
-import { DayKey } from '../../types/scheduling';
-import { faceColor, MOMENT_ILLUSTRATIONS, wishIllustration } from '../../utils/illustrationUtils';
+import { OutingWish, ProposedTime, TicketPerson } from '../../types/creation';
+import {
+  faceColor,
+  MOMENT_ILLUSTRATIONS,
+  NOW_ILLUSTRATION,
+  wishIllustration,
+} from '../../utils/illustrationUtils';
 import { summarizeFirstNames } from '../../utils/inviteeUtils';
 import { DAY_MOMENTS, formatMoments } from '../../utils/momentUtils';
 import { formatShortDay } from '../../utils/proposalCalendarUtils';
@@ -42,34 +46,34 @@ export const InvitationPeople: React.FC<{ people: ReadonlyArray<TicketPerson> }>
   );
 };
 
-/** One dark pill per proposed day, with its sky and its moments. */
-export const InvitationDays: React.FC<{
-  days: ReadonlyArray<DayKey>;
-  momentsByDay: Readonly<Record<DayKey, DayMoment[]>>;
-}> = ({ days, momentsByDay }) => {
+/** One dark pill per proposed day, with its sky and its moments; a single one for right away. */
+export const InvitationDays: React.FC<{ time: ProposedTime }> = ({
+  time: { days, momentsByDay, isNow },
+}) => {
   const styles = useStyles();
   return (
     <View style={styles.pills}>
       {days.map((day) => {
         const moments = momentsByDay[day] ?? [];
         const firstMoment = DAY_MOMENTS.find(({ value }) => moments.includes(value));
+        const drawing = isNow
+          ? NOW_ILLUSTRATION
+          : firstMoment && MOMENT_ILLUSTRATIONS[firstMoment.value];
         return (
           <View key={day} style={styles.day}>
             <View style={styles.sky}>
               <SkyFill moments={moments} />
-              {firstMoment ? (
-                <Ionicons
-                  name={MOMENT_ILLUSTRATIONS[firstMoment.value].icon}
-                  size={18}
-                  color={ILLUSTRATION_COLORS.ink}
-                />
+              {drawing ? (
+                <Ionicons name={drawing.icon} size={18} color={ILLUSTRATION_COLORS.ink} />
               ) : null}
             </View>
             <View>
               <AppText weight="bold" style={styles.dayName}>
-                {formatShortDay(day)}
+                {isNow ? 'Maintenant' : formatShortDay(day)}
               </AppText>
-              <AppText style={styles.dayMoments}>{formatMoments(moments)}</AppText>
+              <AppText style={styles.dayMoments}>
+                {isNow ? formatShortDay(day) : formatMoments(moments)}
+              </AppText>
             </View>
           </View>
         );

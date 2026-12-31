@@ -79,7 +79,7 @@ export const invitationWhenLabel = (
   { outing, proposedDays }: Pick<OutingInvitation, 'outing' | 'proposedDays'>,
   now: Date,
 ): string => {
-  if (outing.start_date) return capitalize(formatOutingDate(outing.start_date));
+  if (outing.start_date) return capitalize(formatOutingDate(outing.start_date, now));
   const [first, second, ...others] = upcomingDays(proposedDays, now);
   if (!first) return 'On décidera ensemble';
   if (!second) return formatShortDay(first);

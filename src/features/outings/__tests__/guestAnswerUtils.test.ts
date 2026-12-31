@@ -57,6 +57,10 @@ describe('invitationWhenLabel', () => {
     );
   });
 
+  it('says « Aujourd’hui » on the day itself', () => {
+    expect(when([], new Date(2027, 0, 8, 12, 15).toISOString())).toBe('Aujourd’hui · 12:15');
+  });
+
   it('names one or two proposed days, then counts them', () => {
     expect(when(['2027-01-09'])).toBe('Sam. 9');
     expect(when(['2027-01-09', '2027-01-10'])).toBe('Sam. 9 ou dim. 10');

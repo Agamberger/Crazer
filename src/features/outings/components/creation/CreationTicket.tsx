@@ -3,8 +3,7 @@ import { UseCreateOutingResult } from '../../hooks/useCreateOuting';
 import { TicketFlights } from '../../hooks/useTicketFlights';
 import { CreationPart } from '../../types/creation';
 import { toTicketPerson } from '../../utils/inviteeUtils';
-import { formatMoments } from '../../utils/momentUtils';
-import { formatLongDay } from '../../utils/proposalCalendarUtils';
+import { describeProposedTime } from '../../utils/proposalCalendarUtils';
 import { Ticket } from '../ticket/Ticket';
 import { TicketPartData } from '../ticket/TicketPart';
 import { DayTokens, PeopleTokens, WishTokens } from '../ticket/TicketTokens';
@@ -57,10 +56,7 @@ export const CreationTicket: React.FC<CreationTicketProps> = ({ creation, stage,
     {
       id: 'when',
       label: 'Quand',
-      summary:
-        days
-          .map((day) => `${formatLongDay(day)} (${formatMoments(momentsByDay[day]).toLowerCase()})`)
-          .join(', ') || TO_CHOOSE,
+      summary: describeProposedTime(proposals).join(', ') || TO_CHOOSE,
       isFilled: landedDays.length > 0,
       ...linkTo('when'),
       emptyShape: 'square',

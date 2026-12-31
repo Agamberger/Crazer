@@ -8,7 +8,7 @@ import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
 import { CreationStage, FriendsStatus, OutingWish, RepeatedOuting } from '../types/creation';
 import { Sending } from '../types/sending';
 import { toggleAll, toTicketPerson } from '../utils/inviteeUtils';
-import { momentsToSlots, suggestOutingTitle } from '../utils/momentUtils';
+import { momentsToSlots, startingNow, suggestOutingTitle } from '../utils/momentUtils';
 import {
   addWish,
   isSameWish,
@@ -99,6 +99,7 @@ export const useCreateOuting = (
   const createOutingWithInvites = useOutingSchedulingStore((s) => s.createOutingWithInvites);
   const inviteFriends = useOutingSchedulingStore((state) => state.inviteFriends);
   const updateOuting = useOutingsStore((state) => state.updateOuting);
+  const setOutingDate = useOutingsStore((state) => state.setOutingDate);
   const proposeWishes = useActivityVotesStore((state) => state.proposeWishes);
 
   const [stage, setStage] = useState<CreationStage>('who');
@@ -107,7 +108,7 @@ export const useCreateOuting = (
   const [selectedIds, setSelectedIds] = useState<string[]>([...(repeated?.friendIds ?? [])]);
   const [today] = useState(() => new Date());
   const proposals = useDayProposals(today);
-  const { days, momentsByDay } = proposals;
+  const { days, momentsByDay, isNow } = proposals;
   const { addresses } = useSavedAddresses();
   const [ownWishes, setOwnWishes] = useState<OutingWish[]>(() =>
     place
@@ -181,6 +182,14 @@ export const useCreateOuting = (
     }
   };
 
+  const saveStart = async (outingId: string, startDate: Date) => {
+    if (!(await setOutingDate(outingId, startDate.toISOString()))) {
+      toast.warning(
+        'La sortie est créée, mais l’heure n’est pas enregistrée. Choisis-la dans « Quand ? ».',
+      );
+    }
+  };
+
   const saveWishes = async (outingId: string, organizerId: string) => {
     if (wishes.length === 0) return;
     const { failed } = await proposeWishes(outingId, organizerId, wishes);
@@ -211,16 +220,18 @@ export const useCreateOuting = (
     isBusy.current = true;
     const people = invite ? invitees.map(toTicketPerson) : [];
     setSending({ people, isConfirmed: false });
+    const start = isNow ? startingNow(new Date()) : null;
     try {
       const outingId = await createOutingWithInvites({
         title: title.trim() || suggestedTitle,
         outingType: null,
-        days,
-        slots: Object.fromEntries(
-          days.map((day) => [day, momentsToSlots(momentsByDay[day] ?? [])]),
-        ),
+        days: start ? [start.day] : days,
+        slots: start
+          ? { [start.day]: [start.slot] }
+          : Object.fromEntries(days.map((day) => [day, momentsToSlots(momentsByDay[day] ?? [])])),
         inviteeIds: [],
       });
+      if (start) await saveStart(outingId, start.startDate);
       await saveNote(outingId);
       await saveWishes(outingId, userId);
       const isSent = people.length === 0 || (await sendInvitations(outingId, userId));

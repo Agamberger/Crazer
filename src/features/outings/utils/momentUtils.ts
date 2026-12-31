@@ -3,7 +3,7 @@ import { DayMoment, OutingWish } from '../types/creation';
 import { DayKey } from '../types/scheduling';
 import { dayKeyToDate, DEFAULT_TIME_RANGE, toDayKey } from './availabilityUtils';
 import { intersectSlots, mergeSlots } from './slotUtils';
-import { minutesOfDate, toMinutes } from './timeUtils';
+import { fromMinutes, minutesOfDate, toMinutes } from './timeUtils';
 
 interface MomentOfDay {
   value: DayMoment;
@@ -111,6 +111,35 @@ export const freeMomentRange = (slots: ReadonlyArray<TimeRange>): TimeRange | nu
 /** Moments a slot goes through. */
 export const momentsOfRange = ({ start, end }: TimeRange): DayMoment[] =>
   DAY_MOMENTS.filter(({ span }) => span.start < end && span.end > start).map(({ value }) => value);
+
+/** Moment a time belongs to, however early or late. */
+export const momentAt = (date: Date): DayMoment => {
+  const time = fromMinutes(minutesOfDate(date));
+  return DAY_MOMENTS[DAY_MOMENTS.findIndex(({ span }) => time < span.end)].value;
+};
+
+const QUARTER_MS = 15 * 60_000;
+const LAST_TIME_OF_DAY = '23:59';
+
+/** The beginning of an outing made for right away. */
+export interface ImmediateStart {
+  startDate: Date;
+  day: DayKey;
+  /** From the start to the end of that moment of the day. */
+  slot: TimeRange;
+}
+
+/** An outing made for right away begins at the next quarter of an hour. */
+export const startingNow = (now: Date): ImmediateStart => {
+  const startDate = new Date(Math.ceil(now.getTime() / QUARTER_MS) * QUARTER_MS);
+  const start = fromMinutes(minutesOfDate(startDate));
+  const { end } = momentRange(momentAt(startDate));
+  return {
+    startDate,
+    day: toDayKey(startDate),
+    slot: { start, end: start < end ? end : LAST_TIME_OF_DAY },
+  };
+};
 
 /** Part of the slots that belongs to a moment. */
 export const clipToMoment = (slots: ReadonlyArray<TimeRange>, moment: DayMoment): TimeRange[] =>

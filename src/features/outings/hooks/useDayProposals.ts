@@ -1,17 +1,15 @@
 import { useState } from 'react';
-import { DayMoment, DayShortcut } from '../types/creation';
+import { DayMoment, DayShortcut, ProposedTime } from '../types/creation';
 import { DayKey } from '../types/scheduling';
-import { mergeMoments, toggleMoment, upcomingMoments } from '../utils/momentUtils';
+import { toDayKey } from '../utils/availabilityUtils';
+import { mergeMoments, momentAt, toggleMoment, upcomingMoments } from '../utils/momentUtils';
 import { isShortcutSelected } from '../utils/proposalCalendarUtils';
 
-type MomentsByDay = Record<DayKey, DayMoment[]>;
+type MomentsByDay = ProposedTime['momentsByDay'];
 
 const DEFAULT_MOMENTS: DayMoment[] = ['evening'];
 
-export interface DayProposals {
-  /** Proposed days, in order. */
-  days: DayKey[];
-  momentsByDay: MomentsByDay;
+export interface DayProposals extends ProposedTime {
   /** Day whose moments are open, proposed or not. */
   activeDay: DayKey | null;
   /** Opens a day, and proposes it when it is not yet; the open day is closed, and kept. */
@@ -21,6 +19,8 @@ export interface DayProposals {
   tapMoment: (day: DayKey, moment: DayMoment) => void;
   /** Adds the moments of a shortcut to those already chosen, or takes them back. */
   tapShortcut: (shortcut: DayShortcut) => void;
+  /** « Maintenant » takes the place of the proposed days, until another one is tapped. */
+  tapNow: () => void;
 }
 
 const withoutDay = (moments: MomentsByDay, removed: DayKey): MomentsByDay =>
@@ -48,27 +48,32 @@ const withoutShortcut = (current: MomentsByDay, { moments }: DayShortcut): Momen
  * @param now moments already over at that time are never proposed.
  */
 export const useDayProposals = (now: Date): DayProposals => {
-  const [momentsByDay, setMomentsByDay] = useState<MomentsByDay>({});
+  const [proposedMoments, setProposedMoments] = useState<MomentsByDay>({});
+  const [isNow, setIsNow] = useState(false);
   const [activeDay, setActiveDay] = useState<DayKey | null>(null);
   /** A new day starts with the moments chosen last: proposing several evenings takes one tap each. */
   const [lastMoments, setLastMoments] = useState<DayMoment[]>(DEFAULT_MOMENTS);
 
-  const removeDay = (day: DayKey) => setMomentsByDay((current) => withoutDay(current, day));
+  const momentsByDay: MomentsByDay = isNow ? { [toDayKey(now)]: [momentAt(now)] } : proposedMoments;
+
+  const removeDay = (day: DayKey) => setProposedMoments((current) => withoutDay(current, day));
 
   return {
     days: Object.keys(momentsByDay).sort(),
     momentsByDay,
+    isNow,
     activeDay,
     tapDay: (day) => {
       if (activeDay === day) {
         setActiveDay(null);
         return;
       }
-      if (!momentsByDay[day]) {
+      if (!proposedMoments[day]) {
         const moments = upcomingMoments(day, lastMoments, now);
         if (moments.length === 0) return;
-        setMomentsByDay((current) => ({ ...current, [day]: moments }));
+        setProposedMoments((current) => ({ ...current, [day]: moments }));
       }
+      setIsNow(false);
       setActiveDay(day);
     },
     removeDay: (day) => {
@@ -76,20 +81,26 @@ export const useDayProposals = (now: Date): DayProposals => {
       setActiveDay(null);
     },
     tapMoment: (day, moment) => {
-      const moments = toggleMoment(momentsByDay[day] ?? [], moment);
+      const moments = toggleMoment(proposedMoments[day] ?? [], moment);
       if (moments.length === 0) {
         removeDay(day);
         return;
       }
-      setMomentsByDay((current) => ({ ...current, [day]: moments }));
+      setProposedMoments((current) => ({ ...current, [day]: moments }));
       setLastMoments(moments);
     },
     tapShortcut: (shortcut) => {
-      setMomentsByDay((current) =>
+      setIsNow(false);
+      setProposedMoments((current) =>
         isShortcutSelected(shortcut, current)
           ? withoutShortcut(current, shortcut)
           : withShortcut(current, shortcut),
       );
+      setActiveDay(null);
+    },
+    tapNow: () => {
+      setIsNow(!isNow);
+      setProposedMoments({});
       setActiveDay(null);
     },
   };
