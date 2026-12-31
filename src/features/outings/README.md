@@ -17,7 +17,7 @@ The organizer always does everything. A guest is somebody who comes, or maybe; a
 | Invite their own friends                                              | no                | `guests_can_invite`     |
 | Name, word, settings, deletion                                        | organizer only    | —                       |
 
-- The organizer changes the three settings in « ··· » → « Les droits des invités » (`GuestRights`, saved one by one by `useOutingSettings`).
+- The organizer sets them before inviting, on the invitation (« Tes invités pourront », `InvitationRights`), then changes them in « ··· » → « Les droits des invités » (`GuestRights`, saved one by one by `useOutingSettings`). Both show the same switches (`GuestRightsFields`, `GUEST_RIGHTS`).
 - A guest who may decide does it on purpose, with « Garder un moment pour tous » or « Choisir pour tous »: the stub of the ticket keeps asking them for their own votes first.
 - Moving the first step later moves the meeting: `outingPlanningService.postponeOuting`, within the same day. Another day is `setOutingDate`.
 - An invitation names who sent it (`outing_participants.invited_by`), which is not always the organizer.
@@ -54,7 +54,7 @@ Everything is a local draft (`useCreateOuting`): nothing is saved nor sent befor
    - shortcuts « Ce soir », « Demain soir », « Ce week-end » (Saturday afternoon and evening, Sunday afternoon; only Sunday on a Sunday). They add their moments to those already chosen, and only take back their own. What is over is never proposed: from 23:00, neither « Ce soir » nor today (`isDayOver`);
    - four weeks starting with the current one (`utils/proposalCalendarUtils.ts`), up to a year ahead. Tapping a day proposes it with the moments chosen last and opens « Matin / Aprem / Soir » under its week (`DayMomentsPanel`); the day takes the colors of its sky. A second tap closes the day and **keeps** it; « Retirer » or unticking its last moment removes it (`useDayProposals`). The moments of today that are over cannot be proposed.
 3. **« Envie de quoi ? »** (`WishesStep`): general ideas (`WISH_SUGGESTIONS`) as colored tiles, and anything typed. These are wishes, not a programme: the group chooses later. A text left in the field is kept as a wish (`resolveTypedWish`: « cine » ticks « Ciné »); when it may only be a search (« Port » in « Sport »), the next screen asks. Unticked wishes stay offered. « Une adresse » gives a wish an address (see « Addresses »), and the addresses already saved are offered as tiles, except one named like a general idea.
-4. **« Ton invitation »** / « Ta sortie » without friends (`InvitationStep`): the ticket **unfolds** (`InvitationTicket`, `useUnfold`) into what the friends will read (`InvitationBody`): the name, « Ajouter un mot » (`InvitationNote`, saved as `outings.description`), then who, when and the wishes. Each of these lines leads back to its page. It scrolls inside the ticket on a small screen.
+4. **« Ton invitation »** / « Ta sortie » without friends (`InvitationStep`): the ticket **unfolds** (`InvitationTicket`, `useUnfold`) into what the friends will read (`InvitationBody`): the name, « Ajouter un mot » (`InvitationNote`, saved as `outings.description`), then who, when and the wishes. Each of these lines leads back to its page. With friends to invite, « Tes invités pourront » says what they may change and opens the switches in a sheet (`InvitationRights`, `useGuestRightsDraft`). It scrolls inside the ticket on a small screen.
    - The name is suggested by `suggestOutingTitle`: « Samedi soir », « Ciné samedi soir » with a single wish, « Week-end entre amis » for a Saturday and its Sunday. Never « Ce week-end »: the name is stored, and would become wrong.
    - The stub sends the invitation (« Inviter Bob », « Inviter 3 amis »); « Créer sans inviter » keeps the outing for the organizer alone (invite later from « Qui ? »).
 
@@ -66,7 +66,7 @@ Everything is a local draft (`useCreateOuting`): nothing is saved nor sent befor
 - A tap skips to the outing, never before the confirmation. A failed creation puts the ticket back together with its draft; failed invitations open the outing with a warning, without « C'est envoyé ! ».
 - Without anyone to invite, a single ticket stays: « C'est créé ! ». With reduced motion, the scene fades in and nothing moves.
 
-- `submit` creates the outing (`create_outing_with_invites`, without invitee), then saves the word (`updateOuting`), adds the wishes to the activity pool with the organizer's « Partant » vote (`useActivityVotesStore.proposeWishes`), and **invites last** (`invite_to_outing`), so that the guests open a complete outing. Once the outing exists, a failed word, wish or invitation is reported by a warning toast and the hub still opens. The screen cannot be left while saving.
+- `submit` creates the outing (`create_outing_with_invites`, without invitee), then saves the word and the rights that differ from the defaults (`updateOuting`), adds the wishes to the activity pool with the organizer's « Partant » vote (`useActivityVotesStore.proposeWishes`), and **invites last** (`invite_to_outing`), so that the guests open a complete outing. Once the outing exists, a failed word, wish or invitation is reported by a warning toast and the hub still opens. When the rights could not be saved, nobody is invited: a guest never gets more than what the organizer chose. The screen cannot be left while saving.
 - Only current friends are invited, even if one was ticked before the list was refreshed. A list that could not be loaded offers « Réessayer ».
 - The Android back button goes back one step and keeps the draft.
 - **Moments are stored as slots** (`utils/momentUtils.ts`): morning 9:00–12:00, afternoon 12:00–18:00, evening 18:00–23:00, and the evening when no moment is chosen (the start of the slot becomes the time of the outing once the day is chosen). The database keeps one slot per member and per day, so the moments of a day always follow each other: « Matin » + « Soir » also selects « Aprem ».
@@ -280,7 +280,7 @@ src/features/outings/
 │   ├── FaceStack.tsx              # Faces over one another
 │   ├── PlannedOutingsTimeline.tsx, TimelineStep.tsx
 │   └── PlannedOutingEditForm.tsx, PlannedOutingFormActions.tsx, DurationField.tsx
-├── hooks/                         # useOutingHub, useCreateOuting, useTicketFlights, useHop, useFriendSelection, useDayProposals, useWhenPanel, useDayChoice, useMyAnswer,
+├── hooks/                         # useOutingHub, useCreateOuting, useTicketFlights, useHop, useFriendSelection, useDayProposals, useGuestRightsDraft, useWhenPanel, useDayChoice, useMyAnswer,
 │                                  # useAcceptedFriends, useMomentVotes, useProposalNews, useSettledRanking, useStackedLayout, useReminders, useInviteFriends, useOutingScheduling, useOutingThread, useOutingLive, useNow, usePlaceIdeas, useOutingQuestions,
 │                                  # useActivityVotes, useProgrammePlacement, useOutingPlanning, useOutingPlannedOutings, …
 ├── services/                      # outingService, outingSchedulingService, outingAnswersService,

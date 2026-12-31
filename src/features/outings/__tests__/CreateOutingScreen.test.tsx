@@ -627,6 +627,81 @@ describe('CreateOutingScreen', () => {
       });
     });
 
+    describe('what the guests may change', () => {
+      const openRights = (screen: ReturnType<typeof renderScreen>) => {
+        fireEvent.press(screen.getByTestId('friend-bob'));
+        openInvitation(screen);
+        fireEvent.press(screen.getByTestId('invitation-rights'));
+      };
+
+      it('is chosen before inviting, and saved before the invitations leave', async () => {
+        const screen = renderScreen();
+        openRights(screen);
+        fireEvent(screen.getByTestId('toggle-guests-can-invite'), 'valueChange', true);
+        fireEvent(screen.getByTestId('toggle-guests-can-edit'), 'valueChange', false);
+        fireEvent.press(screen.getByTestId('invitation-rights-sheet-close'));
+
+        expect(screen.queryByTestId('guest-rights')).toBeNull();
+        expect(screen.getByLabelText('Modifier les droits des invités : Ajouter leurs amis')).toBe(
+          screen.getByTestId('invitation-rights'),
+        );
+        expect(updateOuting).not.toHaveBeenCalled();
+
+        fireEvent.press(screen.getByTestId('btn-send-invitation'));
+        await waitForOpening();
+        expect(updateOuting).toHaveBeenCalledTimes(1);
+        expect(updateOuting).toHaveBeenCalledWith('o1', {
+          guests_can_edit: false,
+          guests_can_invite: true,
+        });
+        expect(updateOuting.mock.invocationCallOrder[0]).toBeLessThan(
+          inviteFriends.mock.invocationCallOrder[0],
+        );
+      });
+
+      it('starts with the usual rights, which need no saving', async () => {
+        const screen = renderScreen();
+        openRights(screen);
+        expect(screen.getByTestId('toggle-guests-can-edit').props.value).toBe(true);
+        expect(screen.getByTestId('toggle-guests-can-choose-day').props.value).toBe(false);
+        expect(screen.getByTestId('toggle-guests-can-invite').props.value).toBe(false);
+        fireEvent.press(screen.getByTestId('invitation-rights-sheet-close'));
+        expect(screen.getByTestId('invitation-rights')).toHaveTextContent(/Modifier le programme/);
+        fireEvent.press(screen.getByTestId('btn-send-invitation'));
+        await waitForOpening();
+        expect(updateOuting).not.toHaveBeenCalled();
+      });
+
+      it('says what is left to the guests when everything is off', () => {
+        const screen = renderScreen();
+        openRights(screen);
+        fireEvent(screen.getByTestId('toggle-guests-can-edit'), 'valueChange', false);
+        fireEvent.press(screen.getByTestId('invitation-rights-sheet-close'));
+        expect(screen.getByTestId('invitation-rights')).toHaveTextContent(/Voter et proposer/);
+      });
+
+      it('is not offered without a guest', () => {
+        const screen = renderScreen();
+        openInvitation(screen);
+        expect(screen.queryByTestId('invitation-rights')).toBeNull();
+      });
+
+      it('sends nothing when the rights could not be saved, and says it', async () => {
+        updateOuting.mockResolvedValue(null);
+        const screen = renderScreen();
+        openRights(screen);
+        fireEvent(screen.getByTestId('toggle-guests-can-edit'), 'valueChange', false);
+        fireEvent.press(screen.getByTestId('invitation-rights-sheet-close'));
+        fireEvent.press(screen.getByTestId('btn-send-invitation'));
+        await waitForOpening();
+        expect(inviteFriends).not.toHaveBeenCalled();
+        expect(useToastStore.getState().queue[0]).toMatchObject({
+          tone: 'warning',
+          message: expect.stringMatching(/droits des invités/),
+        });
+      });
+    });
+
     it('does not save an empty word', async () => {
       const screen = renderScreen();
       openInvitation(screen);

@@ -6,6 +6,13 @@ export type OutingSettings = Pick<
   'guests_can_edit' | 'guests_can_choose_day' | 'guests_can_invite'
 >;
 
+/** A setting, as the organizer reads it. */
+export interface GuestRight {
+  name: keyof OutingSettings;
+  label: string;
+  description: string;
+}
+
 /** What the user may do in an outing. */
 export interface OutingRights {
   /** Changes the hours, keeps a place or wishes for everybody, removes steps. */

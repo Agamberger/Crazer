@@ -19,6 +19,7 @@ import {
 } from '../utils/wishUtils';
 import { useAcceptedFriends } from './useAcceptedFriends';
 import { DayProposals, useDayProposals } from './useDayProposals';
+import { GuestRightsDraft, useGuestRightsDraft } from './useGuestRightsDraft';
 import { useSavedAddresses } from './useSavedAddresses';
 
 /** A saved place the outing is created around (it becomes the first wish). */
@@ -66,6 +67,8 @@ export interface UseCreateOutingResult {
   /** Word to the friends, saved as the description of the outing. */
   note: string;
   setNote: (note: string) => void;
+  /** What the guests may change, set before they are invited. */
+  rights: GuestRightsDraft;
   isSubmitting: boolean;
   /** What is being created and sent, until the outing opens; `null` again after a failure. */
   sending: Sending | null;
@@ -121,6 +124,7 @@ export const useCreateOuting = (
   /** `null` until the user types a name: the suggestion then follows the chosen day. */
   const [typedTitle, setTypedTitle] = useState<string | null>(initialTitle ?? place?.name ?? null);
   const [note, setNote] = useState('');
+  const rights = useGuestRightsDraft();
   const [sending, setSending] = useState<Sending | null>(null);
   const createdId = useRef<string | null>(null);
   const isBusy = useRef(false);
@@ -182,6 +186,15 @@ export const useCreateOuting = (
     }
   };
 
+  /** @returns whether the guests get the rights chosen for them, and can be invited. */
+  const saveRights = async (outingId: string): Promise<boolean> => {
+    if (!rights.changes || (await updateOuting(outingId, rights.changes))) return true;
+    toast.warning(
+      'La sortie est créée, mais pas les droits des invités. Règle-les dans « ··· », puis invite tes amis.',
+    );
+    return false;
+  };
+
   const saveStart = async (outingId: string, startDate: Date) => {
     if (!(await setOutingDate(outingId, startDate.toISOString()))) {
       toast.warning(
@@ -234,7 +247,9 @@ export const useCreateOuting = (
       if (start) await saveStart(outingId, start.startDate);
       await saveNote(outingId);
       await saveWishes(outingId, userId);
-      const isSent = people.length === 0 || (await sendInvitations(outingId, userId));
+      const hasRights = await saveRights(outingId);
+      const isSent =
+        people.length === 0 || (hasRights && (await sendInvitations(outingId, userId)));
       // Closed meanwhile (system gesture): the user is on another screen, leave them there.
       if (!isMounted.current) return;
       createdId.current = outingId;
@@ -273,6 +288,7 @@ export const useCreateOuting = (
     setTitle: setTypedTitle,
     note,
     setNote,
+    rights,
     isSubmitting: sending !== null,
     sending,
     openCreated,

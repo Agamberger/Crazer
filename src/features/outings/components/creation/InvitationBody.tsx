@@ -10,6 +10,7 @@ import { MAX_OUTING_TITLE_LENGTH } from '../../utils/momentUtils';
 import { describeProposedTime } from '../../utils/proposalCalendarUtils';
 import { InvitationDays, InvitationPeople, InvitationWishes } from './InvitationDetails';
 import { InvitationNote } from './InvitationNote';
+import { InvitationRights } from './InvitationRights';
 import { InvitationRow } from './InvitationRow';
 
 const NOTHING_CHOSEN = 'rien de choisi';
@@ -19,7 +20,7 @@ export interface InvitationBodyProps {
   people: ReadonlyArray<TicketPerson>;
 }
 
-/** What the friends will read: the name, a word, then who, when and the wishes, all editable. */
+/** The name, a word, who, when, the wishes, then what the guests may change: all editable. */
 export const InvitationBody: React.FC<InvitationBodyProps> = ({ creation, people }) => {
   const styles = useStyles();
   const { user } = useAuth();
@@ -91,6 +92,9 @@ export const InvitationBody: React.FC<InvitationBodyProps> = ({ creation, people
         >
           <InvitationWishes wishes={wishes} />
         </InvitationRow>
+        {people.length > 0 ? (
+          <InvitationRights rights={creation.rights} disabled={isSubmitting} />
+        ) : null}
       </View>
     </View>
   );

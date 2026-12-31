@@ -6,7 +6,12 @@ import { GroupMenu } from '../components/group/GroupMenu';
 import { useOutingsStore } from '../store/useOutingsStore';
 import { OutingMember } from '../types/scheduling';
 import { invitationFor } from '../utils/guestAnswerUtils';
-import { outingRights } from '../utils/outingRightsUtils';
+import {
+  changedSettings,
+  DEFAULT_OUTING_SETTINGS,
+  openedRights,
+  outingRights,
+} from '../utils/outingRightsUtils';
 
 jest.mock('@/shared/lib/supabase', () => ({ supabase: {} }));
 
@@ -98,6 +103,20 @@ describe('invitationFor', () => {
 
   it('names the organizer for an invitation without a sender', () => {
     expect(invitationFor(scheduling, 'tom', new Date()).invitedBy?.name).toBe('alice');
+  });
+});
+
+describe('Settings of a new outing', () => {
+  it('names what is open to the guests', () => {
+    expect(openedRights(DEFAULT_OUTING_SETTINGS)).toEqual(['Modifier le programme']);
+    expect(openedRights({ ...DEFAULT_OUTING_SETTINGS, guests_can_edit: false })).toEqual([]);
+  });
+
+  it('only saves what differs from the defaults of the database', () => {
+    expect(changedSettings(DEFAULT_OUTING_SETTINGS)).toBeNull();
+    expect(changedSettings({ ...DEFAULT_OUTING_SETTINGS, guests_can_choose_day: true })).toEqual({
+      guests_can_choose_day: true,
+    });
   });
 });
 
