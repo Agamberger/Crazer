@@ -13,6 +13,7 @@ export * from './services/outingSchedulingService';
 export * from './store/useOutingSchedulingStore';
 export * from './hooks/useOutingScheduling';
 export * from './components/scheduling/PendingInvitationsSection';
+export * from './hooks/useReceivedInvitations';
 export * from './hooks/useVisibleOutings';
 export * from './hooks/useOutingSummaries';
 export * from './hooks/useStepBaseDate';

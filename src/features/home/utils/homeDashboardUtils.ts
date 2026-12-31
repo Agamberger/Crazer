@@ -1,8 +1,7 @@
 import { UNDATED_OUTING_LABEL } from '@/shared/constants/outings';
 import { OutingRow, PlannedOutingRow } from '@/shared/types';
 import { isActiveOuting, isForgottenOuting, isKeptStep } from '@/shared/utils/outingUtils';
-import { OutingInvitation } from '@/features/outings/types/scheduling';
-import { getNextOuting } from './homeUtils';
+import { getNextOuting, isStillToCome } from './homeUtils';
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
@@ -160,10 +159,9 @@ export const getUnplannedStat = (outings: OutingRow[]): HomeStat => {
   return { value: active.filter((o) => o.start_date === null).length, total: active.length };
 };
 
-/** A row of the « Sorties prévues » list: an outing, or an invitation to answer. */
+/** A row of the « Sorties prévues » list. */
 export interface HomeAgendaEntry {
   outing: OutingRow;
-  invitation: OutingInvitation | null;
   /** Second line of the row. */
   subtitle: string;
 }
@@ -176,38 +174,21 @@ const outingSubtitle = (outing: OutingRow): string => {
 };
 
 /**
- * The « Sorties prévues » list: the pending invitations (always all of them) and the upcoming
- * outings (the featured one excluded) filling the remaining rows, soonest first, those without
- * a date last.
+ * The « Sorties prévues » list: the upcoming outings (the featured one excluded), soonest first,
+ * those without a date last.
  */
 export const getHomeAgenda = (
   outings: OutingRow[],
-  invitations: OutingInvitation[],
   now: Date = new Date(),
   excludeId?: string | null,
   limit = 5,
 ): HomeAgendaEntry[] => {
-  const nowTime = now.getTime();
-  const timeOf = (entry: HomeAgendaEntry): number =>
-    toTime(entry.outing.start_date) ?? Number.POSITIVE_INFINITY;
-  const bySoonest = (a: HomeAgendaEntry, b: HomeAgendaEntry): number => timeOf(a) - timeOf(b);
-
-  const invitationEntries: HomeAgendaEntry[] = invitations.map((invitation) => ({
-    outing: invitation.outing,
-    invitation,
-    subtitle: `Invité par ${invitation.invitedBy.name}`,
-  }));
-  const invitedIds = new Set(invitations.map((invitation) => invitation.outing.id));
-  const outingEntries: HomeAgendaEntry[] = outings
+  const timeOf = (outing: OutingRow): number =>
+    toTime(outing.start_date) ?? Number.POSITIVE_INFINITY;
+  return outings
     .filter((outing) => isActiveOuting(outing) && outing.id !== excludeId)
-    .filter((outing) => !invitedIds.has(outing.id))
-    .filter((outing) => {
-      const time = toTime(outing.start_date);
-      return time === null || time >= nowTime;
-    })
-    .map((outing) => ({ outing, invitation: null, subtitle: outingSubtitle(outing) }))
-    .sort(bySoonest)
-    .slice(0, Math.max(0, limit - invitationEntries.length));
-
-  return [...invitationEntries, ...outingEntries].sort(bySoonest);
+    .filter(({ start_date }) => start_date === null || isStillToCome(start_date, now))
+    .sort((a, b) => timeOf(a) - timeOf(b))
+    .slice(0, limit)
+    .map((outing) => ({ outing, subtitle: outingSubtitle(outing) }));
 };

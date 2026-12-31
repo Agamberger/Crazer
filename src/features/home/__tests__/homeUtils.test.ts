@@ -47,6 +47,15 @@ describe('getNextOuting', () => {
     expect(next?.id).toBe('soon');
   });
 
+  test('garde en avant une sortie qui vient de commencer, puis laisse la place à la suivante', () => {
+    const outings = [
+      makeOuting({ id: 'just-begun', start_date: '2026-09-05T11:45:00Z' }),
+      makeOuting({ id: 'later', start_date: '2026-09-07T18:00:00Z' }),
+    ];
+    expect(getNextOuting(outings, NOW)?.id).toBe('just-begun');
+    expect(getNextOuting(outings, new Date('2026-09-05T15:00:00Z'))?.id).toBe('later');
+  });
+
   test("retombe sur une sortie en cours quand rien n'est à venir", () => {
     const next = getNextOuting(
       [

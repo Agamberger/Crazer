@@ -1,7 +1,12 @@
 import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import OutingsScreen from '../sorties';
-import { OutingInvitation, useOutingSchedulingStore, useOutingsStore } from '@/features/outings';
+import {
+  OutingInvitation,
+  outingSchedulingService,
+  useOutingSchedulingStore,
+  useOutingsStore,
+} from '@/features/outings';
 import { OutingRow } from '@/shared/types';
 import { useRouter } from 'expo-router';
 
@@ -58,6 +63,7 @@ describe('OutingsScreen (Outings Tab)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.spyOn(outingSchedulingService, 'subscribeToMyInvitations').mockReturnValue(jest.fn());
     useOutingsStore.setState({
       outings: [],
       isLoading: false,

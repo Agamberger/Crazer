@@ -195,6 +195,27 @@ export const outingSchedulingService = {
     return (data ?? []).map((row) => row.outing_id);
   },
 
+  /** Live updates of the user's own invitations and answers. Returns the unsubscribe function. */
+  subscribeToMyInvitations: (userId: string, onChange: () => void): (() => void) => {
+    subscriptionCounter += 1;
+    const channel = supabase
+      .channel(`my-invitations-${userId}-${subscriptionCounter}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'outing_participants',
+          filter: `user_id=eq.${userId}`,
+        },
+        onChange,
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  },
+
   /** Live updates of participants, candidate days and availabilities. Returns the unsubscribe function. */
   subscribeToOutingScheduling: (outingId: string, onChange: () => void): (() => void) => {
     const filter = `outing_id=eq.${outingId}`;

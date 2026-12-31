@@ -1,4 +1,3 @@
-import { OutingInvitation } from '@/features/outings/types/scheduling';
 import { OutingRow, PlannedOutingRow } from '@/shared/types';
 import {
   formatClock,
@@ -191,18 +190,7 @@ describe('stats', () => {
 });
 
 describe('getHomeAgenda', () => {
-  const invitation: OutingInvitation = {
-    outing: outing({
-      id: 'inv',
-      title: 'Halloween',
-      start_date: new Date(2026, 9, 31, 20).toISOString(),
-    }),
-    invitedBy: { id: 'ines', name: 'Inès', avatarUrl: null },
-    proposedDays: [],
-    invitedAt: '2026-10-01T00:00:00Z',
-  };
-
-  it('mêle invitations et sorties à venir, la plus proche d’abord, sans la sortie mise en avant', () => {
+  it('liste les sorties à venir, la plus proche d’abord, sans la sortie mise en avant', () => {
     const outings = [
       outing({ id: 'featured' }),
       outing({
@@ -215,41 +203,24 @@ describe('getHomeAgenda', () => {
       outing({ id: 'done', status: 'done', start_date: new Date(2026, 9, 28).toISOString() }),
       outing({ id: 'undated', start_date: null }),
     ];
-    const agenda = getHomeAgenda(outings, [invitation], NOW, 'featured');
-    expect(agenda.map((entry) => entry.outing.id)).toEqual(['brunch', 'inv', 'undated']);
+    const agenda = getHomeAgenda(outings, NOW, 'featured');
+    expect(agenda.map((entry) => entry.outing.id)).toEqual(['brunch', 'undated']);
     expect(agenda[0].subtitle).toBe('11h · Les Coloc');
-    expect(agenda[1].subtitle).toBe('Invité par Inès');
-    expect(agenda[1].invitation).toBe(invitation);
-    expect(agenda[2].subtitle).toBe('Date à définir');
+    expect(agenda[1].subtitle).toBe('Date à définir');
+  });
+
+  it('garde une sortie qui vient de commencer', () => {
+    const begun = outing({
+      id: 'begun',
+      start_date: new Date(NOW.getTime() - 600_000).toISOString(),
+    });
+    expect(getHomeAgenda([begun], NOW)).toHaveLength(1);
   });
 
   it('limite la liste', () => {
     const outings = Array.from({ length: 8 }, (_, i) =>
       outing({ id: `o${i}`, start_date: new Date(2026, 9, 23 + i).toISOString() }),
     );
-    expect(getHomeAgenda(outings, [], NOW)).toHaveLength(5);
-  });
-
-  it('garde toujours les invitations à répondre, même au-delà de la limite', () => {
-    const outings = Array.from({ length: 8 }, (_, i) =>
-      outing({ id: `o${i}`, start_date: new Date(2026, 9, 23 + i).toISOString() }),
-    );
-    const undatedInvitation: OutingInvitation = {
-      ...invitation,
-      outing: outing({ id: 'inv-undated', start_date: null }),
-    };
-    const ids = getHomeAgenda(outings, [invitation, undatedInvitation], NOW).map(
-      (entry) => entry.outing.id,
-    );
-    expect(ids).toHaveLength(5);
-    expect(ids).toContain('inv');
-    expect(ids).toContain('inv-undated');
-  });
-
-  it('ne liste pas deux fois une sortie qui est aussi une invitation', () => {
-    const outings = [outing({ id: 'inv', start_date: invitation.outing.start_date })];
-    const agenda = getHomeAgenda(outings, [invitation], NOW);
-    expect(agenda.map((entry) => entry.outing.id)).toEqual(['inv']);
-    expect(agenda[0].invitation).toBe(invitation);
+    expect(getHomeAgenda(outings, NOW)).toHaveLength(5);
   });
 });

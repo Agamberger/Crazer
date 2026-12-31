@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { SectionHeader } from '@/shared/components';
 import { spacing } from '@/shared/theme';
 import { useNow } from '../../hooks/useNow';
@@ -12,6 +12,7 @@ const TICKET_WIDTH = 292;
 export interface PendingInvitationsSectionProps {
   invitations: OutingInvitation[];
   onOpenInvitation: (invitation: OutingInvitation) => void;
+  style?: StyleProp<ViewStyle>;
 }
 
 /**
@@ -21,6 +22,7 @@ export interface PendingInvitationsSectionProps {
 export const PendingInvitationsSection: React.FC<PendingInvitationsSectionProps> = ({
   invitations,
   onOpenInvitation,
+  style,
 }) => {
   const now = useNow(invitations.length > 0);
   if (invitations.length === 0) return null;
@@ -35,7 +37,7 @@ export const PendingInvitationsSection: React.FC<PendingInvitationsSectionProps>
     />
   ));
   return (
-    <View testID="pending-invitations">
+    <View style={style} testID="pending-invitations">
       <SectionHeader
         title={hasSeveral ? `${invitations.length} invitations` : 'Invitation'}
         style={styles.header}

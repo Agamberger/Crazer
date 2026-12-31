@@ -76,7 +76,7 @@ const useStyles = makeStyles(({ colors }) => ({
   row: {
     flexDirection: 'row',
     gap: spacing.sm + 2,
-    marginBottom: spacing.lg,
+    marginTop: spacing.lg,
   },
   total: {
     color: colors.textSecondary,

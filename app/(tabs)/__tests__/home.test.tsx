@@ -3,7 +3,13 @@ import { fireEvent, render, waitFor, within } from '@testing-library/react-nativ
 import { useRouter } from 'expo-router';
 import HomeScreen from '../index';
 import { AppNotification, useNotificationCenterStore } from '@/features/notifications';
-import { outingService, useOutingSchedulingStore, useOutingsStore } from '@/features/outings';
+import {
+  OutingInvitation,
+  outingSchedulingService,
+  outingService,
+  useOutingSchedulingStore,
+  useOutingsStore,
+} from '@/features/outings';
 import { useToastStore } from '@/shared/store/useToastStore';
 import { OutingRow } from '@/shared/types';
 
@@ -48,6 +54,7 @@ describe('HomeScreen (Accueil)', () => {
     useNotificationCenterStore.setState({ notifications: [] });
     useToastStore.getState().clear();
     jest.spyOn(outingService, 'fetchPlannedOutings').mockResolvedValue([]);
+    jest.spyOn(outingSchedulingService, 'subscribeToMyInvitations').mockReturnValue(jest.fn());
     useOutingsStore.setState({
       outings: [],
       selectedOutingId: null,
@@ -160,28 +167,82 @@ describe('HomeScreen (Accueil)', () => {
     expect(mockCreateOuting).not.toHaveBeenCalled();
   });
 
-  test('charge les invitations et « Répondre » ouvre le parcours « Rejoindre »', () => {
-    useOutingSchedulingStore.setState({
-      invitations: [
-        {
-          outing: makeOuting({ id: 'invited-outing', title: 'Glouglou', status: 'draft' }),
-          invitedBy: { id: 'maceo', name: 'Macéo', avatarUrl: null },
-          proposedDays: [],
-          invitedAt: '2026-11-01T10:00:00Z',
-        },
-      ],
+  describe('invitations à répondre', () => {
+    const invitation = (id: string, title: string): OutingInvitation => ({
+      outing: makeOuting({ id, title, status: 'draft', start_date: null }),
+      invitedBy: { id: 'ines', name: 'Inès', avatarUrl: null },
+      proposedDays: [],
+      invitedAt: '2026-11-01T10:00:00Z',
     });
-    const { getByTestId, getByText } = render(<HomeScreen />);
 
-    expect(mockFetchInvitations).toHaveBeenCalledWith('user-1');
-    expect(getByText('Invité par Macéo')).toBeTruthy();
-    expect(getByTestId('home-agenda-reply-invited-outing')).toBeTruthy();
+    test('ne prend pas de place quand il n’y en a pas', () => {
+      const { queryByTestId } = render(<HomeScreen />);
+      expect(mockFetchInvitations).toHaveBeenCalledWith('user-1');
+      expect(queryByTestId('pending-invitations')).toBeNull();
+    });
 
-    fireEvent.press(getByTestId('home-agenda-invited-outing'));
+    test('les montre une seule fois et ouvre celle qu’on touche', () => {
+      useOutingsStore.setState({ outings: [makeOuting({ id: 'next', title: 'Bowling' })] });
+      useOutingSchedulingStore.setState({
+        invitations: [invitation('glouglou', 'Glouglou'), invitation('raclette', 'Raclette')],
+      });
+      const { getAllByText, getByTestId, getByText } = render(<HomeScreen />);
 
-    expect(router.push).toHaveBeenCalledWith({
-      pathname: '/outing/[id]',
-      params: { id: 'invited-outing' },
+      expect(getByText('2 invitations')).toBeTruthy();
+      expect(getAllByText('Glouglou')).toHaveLength(1);
+
+      fireEvent.press(getByTestId('invitation-raclette'));
+      expect(router.push).toHaveBeenCalledWith({
+        pathname: '/outing/[id]',
+        params: { id: 'raclette' },
+      });
+    });
+
+    test('les range entre la prochaine sortie et les suivantes, les stats en dernier', () => {
+      useOutingsStore.setState({
+        outings: [
+          makeOuting({ id: 'next', title: 'Bowling', start_date: inDays(1) }),
+          makeOuting({ id: 'later', title: 'Ciné', start_date: inDays(10) }),
+        ],
+      });
+      useOutingSchedulingStore.setState({ invitations: [invitation('glouglou', 'Glouglou')] });
+      const { getAllByTestId } = render(<HomeScreen />);
+
+      const blocks = /^(home-hero-title|pending-invitations|home-agenda|home-stats)$/;
+      expect(getAllByTestId(blocks).map(({ props }) => props.testID)).toEqual([
+        'home-hero-title',
+        'pending-invitations',
+        'home-agenda',
+        'home-stats',
+      ]);
+    });
+
+    test('les met avant « Aucune sortie prévue »', () => {
+      useOutingSchedulingStore.setState({ invitations: [invitation('glouglou', 'Glouglou')] });
+      const { getAllByTestId } = render(<HomeScreen />);
+
+      const blocks = /^(home-empty|pending-invitations)$/;
+      expect(getAllByTestId(blocks).map(({ props }) => props.testID)).toEqual([
+        'pending-invitations',
+        'home-empty',
+      ]);
+    });
+
+    test('se recharge quand une invitation arrive, et n’écoute plus une fois quitté', () => {
+      const unsubscribe = jest.fn();
+      const subscribe = jest
+        .spyOn(outingSchedulingService, 'subscribeToMyInvitations')
+        .mockReturnValue(unsubscribe);
+      const { unmount } = render(<HomeScreen />);
+      expect(mockFetchInvitations).toHaveBeenCalledTimes(1);
+
+      const [userId, onChange] = subscribe.mock.calls[0];
+      expect(userId).toBe('user-1');
+      onChange();
+      expect(mockFetchInvitations).toHaveBeenCalledTimes(2);
+
+      unmount();
+      expect(unsubscribe).toHaveBeenCalled();
     });
   });
 

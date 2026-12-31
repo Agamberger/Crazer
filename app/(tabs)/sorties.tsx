@@ -8,9 +8,9 @@ import {
   OutingInvitation,
   OutingsCalendar,
   PendingInvitationsSection,
-  useOutingSchedulingStore,
   useOutingSummaries,
   useOutingsStore,
+  useReceivedInvitations,
   useVisibleOutings,
 } from '@/features/outings';
 import { OUTINGS_SCREEN_EDGES } from '@/features/outings/constants';
@@ -33,8 +33,7 @@ export default function SortiesScreen() {
   const { summariesByOutingId, refresh: refreshSummaries } = useOutingSummaries();
   const isLoading = useOutingsStore((state) => state.isLoading);
   const fetchOutings = useOutingsStore((state) => state.fetchOutings);
-  const invitations = useOutingSchedulingStore((state) => state.invitations);
-  const fetchInvitations = useOutingSchedulingStore((state) => state.fetchInvitations);
+  const { invitations, refresh: refreshInvitations } = useReceivedInvitations();
 
   const { pendingRequests, fetchFriendsList, acceptFriendRequest, removeFriendship } = useFriends();
 
@@ -51,10 +50,6 @@ export default function SortiesScreen() {
     }
   }, [user, fetchFriendsList]);
 
-  useEffect(() => {
-    if (user?.id) fetchInvitations(user.id);
-  }, [user?.id, fetchInvitations]);
-
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
@@ -62,12 +57,12 @@ export default function SortiesScreen() {
         fetchOutings(),
         refreshSummaries(),
         user ? fetchFriendsList() : Promise.resolve(),
-        user?.id ? fetchInvitations(user.id) : Promise.resolve(),
+        refreshInvitations(),
       ]);
     } finally {
       setRefreshing(false);
     }
-  }, [fetchOutings, refreshSummaries, fetchFriendsList, fetchInvitations, user]);
+  }, [fetchOutings, refreshSummaries, refreshInvitations, fetchFriendsList, user]);
 
   const handleOpenOuting = (id: string) => {
     router.push({ pathname: '/outing/[id]', params: { id } });

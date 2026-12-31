@@ -19,10 +19,10 @@ import {
   useOutingSteps,
 } from '@/features/home';
 import {
-  OutingInvitation,
+  PendingInvitationsSection,
   useOutingMembers,
-  useOutingSchedulingStore,
   useOutingsStore,
+  useReceivedInvitations,
   useVisibleOutings,
 } from '@/features/outings';
 import { useUnreadCount } from '@/features/notifications';
@@ -35,17 +35,12 @@ export default function HomeScreen() {
   const { user } = useAuth();
   const outings = useVisibleOutings();
   const fetchOutings = useOutingsStore((state) => state.fetchOutings);
-  const invitations = useOutingSchedulingStore((state) => state.invitations);
-  const fetchInvitations = useOutingSchedulingStore((state) => state.fetchInvitations);
+  const { invitations } = useReceivedInvitations();
   const unreadCount = useUnreadCount();
 
   useEffect(() => {
     fetchOutings();
   }, [fetchOutings]);
-
-  useEffect(() => {
-    if (user?.id) fetchInvitations(user.id);
-  }, [user?.id, fetchInvitations]);
 
   const now = new Date();
   const featured = useMemo(() => getFeaturedOuting(outings, new Date()), [outings]);
@@ -53,21 +48,26 @@ export default function HomeScreen() {
   const steps = useOutingSteps(featured?.id ?? null);
   const progress = featured ? getOutingProgress(featured, steps, now) : null;
   const agenda = useMemo(
-    () => getHomeAgenda(outings, invitations, new Date(), featured?.id),
-    [outings, invitations, featured],
+    () => getHomeAgenda(outings, new Date(), featured?.id),
+    [outings, featured],
   );
 
-  const openOuting = (outing: OutingRow) => {
-    router.push({ pathname: '/outing/[id]', params: { id: outing.id } });
-  };
-  const openInvitation = (invitation: OutingInvitation) => {
-    router.push({ pathname: '/outing/[id]', params: { id: invitation.outing.id } });
+  const openOuting = ({ id }: OutingRow) => {
+    router.push({ pathname: '/outing/[id]', params: { id } });
   };
   const createOuting = () => router.push('/outing/create');
 
   const monthStat = getMonthStat(outings, now);
   const unplannedStat = getUnplannedStat(outings);
   const monthName = now.toLocaleDateString('fr-FR', { month: 'long' });
+
+  const receivedInvitations = (
+    <PendingInvitationsSection
+      invitations={invitations}
+      onOpenInvitation={({ outing }) => openOuting(outing)}
+      style={styles.invitations}
+    />
+  );
 
   return (
     <Screen
@@ -83,23 +83,43 @@ export default function HomeScreen() {
         onPressNotifications={() => router.push('/notifications')}
       />
       {featured && progress ? (
-        <HeroOutingCard
-          outing={featured}
-          progress={progress}
-          members={members}
-          now={now}
-          onPress={() => openOuting(featured)}
-        />
+        <>
+          <HeroOutingCard
+            outing={featured}
+            progress={progress}
+            members={members}
+            now={now}
+            onPress={() => openOuting(featured)}
+          />
+          {receivedInvitations}
+        </>
       ) : (
-        <EmptyState
-          icon="calendar-outline"
-          title="Aucune sortie prévue"
-          description="Lance une sortie et invite tes amis !"
-          actionLabel="Organiser une sortie"
-          onAction={createOuting}
-          testID="home-empty"
-        />
+        <>
+          {receivedInvitations}
+          <EmptyState
+            icon="calendar-outline"
+            title="Aucune sortie prévue"
+            description="Lance une sortie et invite tes amis !"
+            actionLabel="Organiser une sortie"
+            onAction={createOuting}
+            testID="home-empty"
+          />
+        </>
       )}
+      <HomeAgendaSection
+        entries={agenda}
+        onOpenOuting={openOuting}
+        onSeeAll={() => router.push('/(tabs)/sorties')}
+      />
+      {featured ? (
+        <Button
+          title="+ Organiser une sortie"
+          variant="outline"
+          onPress={createOuting}
+          style={styles.create}
+          testID="home-create-outing"
+        />
+      ) : null}
       {outings.length > 0 ? (
         <HomeStatsRow>
           <StatCard
@@ -118,21 +138,6 @@ export default function HomeScreen() {
           />
         </HomeStatsRow>
       ) : null}
-      <HomeAgendaSection
-        entries={agenda}
-        onOpenOuting={openOuting}
-        onOpenInvitation={openInvitation}
-        onSeeAll={() => router.push('/(tabs)/sorties')}
-      />
-      {featured ? (
-        <Button
-          title="+ Organiser une sortie"
-          variant="outline"
-          onPress={createOuting}
-          style={styles.create}
-          testID="home-create-outing"
-        />
-      ) : null}
     </Screen>
   );
 }
@@ -144,5 +149,10 @@ const styles = StyleSheet.create({
   },
   create: {
     marginTop: spacing.md,
+  },
+  /** Several tickets scroll from one edge of the screen to the other. */
+  invitations: {
+    marginHorizontal: -spacing.md,
+    marginVertical: spacing.md,
   },
 });

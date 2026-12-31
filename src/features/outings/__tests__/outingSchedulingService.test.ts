@@ -331,6 +331,24 @@ describe('outingSchedulingService', () => {
     expect(supabase.removeChannel).toHaveBeenCalledWith(channel);
   });
 
+  it('subscribeToMyInvitations n’écoute que les invitations de l’utilisateur et se désabonne', () => {
+    const channel = { on: jest.fn(), subscribe: jest.fn() };
+    channel.on.mockReturnValue(channel);
+    channel.subscribe.mockReturnValue(channel);
+    (supabase.channel as jest.Mock).mockReturnValue(channel);
+    const onChange = jest.fn();
+
+    const unsubscribe = outingSchedulingService.subscribeToMyInvitations('bob', onChange);
+
+    expect(channel.on).toHaveBeenCalledWith(
+      'postgres_changes',
+      expect.objectContaining({ table: 'outing_participants', filter: 'user_id=eq.bob' }),
+      onChange,
+    );
+    unsubscribe();
+    expect(supabase.removeChannel).toHaveBeenCalledWith(channel);
+  });
+
   it('les erreurs de lecture sont relayées', async () => {
     const eq = jest.fn().mockResolvedValue({ data: null, error: { message: 'boom' } });
     mockFrom.mockReturnValue({ select: jest.fn(() => ({ eq })) });
