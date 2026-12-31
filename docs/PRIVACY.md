@@ -65,7 +65,7 @@ Autres points techniques :
 8. **Fiches d'activité** : un lieu OSM enregistré n'a plus d'adresse en base ; les cartes de vote des sorties n'affichent donc que son nom (choix accepté, l'adresse reste visible sur la fiche du lieu).
 9. **Clé d'API Google** : restrictions à configurer dans la console Google Cloud (par application / par API) — tâche manuelle, non couverte par le code.
 10. **Bandeau / consentement** : à définir selon les bases légales retenues.
-11. **Adresses privées** : un utilisateur peut enregistrer l'adresse d'un tiers (« Chez Tom ») ; information de cette personne et durée de conservation à définir. Si l'organisateur permet à ses invités d'ajouter leurs amis (désactivé par défaut, l'écran le précise), ceux-ci voient aussi les adresses du programme. L'adresse choisie vient d'un résultat de géocodage OpenStreetMap, enregistré à l'unité dans `places` : compatibilité avec la licence ODbL **(à vérifier)**.
+11. **Adresses privées** : un utilisateur peut enregistrer l'adresse d'un tiers (« Chez Tom ») ; information de cette personne et durée de conservation à définir. Si l'organisateur permet à ses invités d'ajouter leurs amis (désactivé par défaut, l'écran le précise), ceux-ci voient aussi les adresses du programme. L'adresse choisie vient d'un résultat de géocodage OpenStreetMap, enregistré à l'unité dans `places` : compatibilité avec la licence ODbL **(à vérifier)**. Quand l'adresse est supprimée, le titre des étapes et des envies reste dans les sorties ; une empreinte (hash) de son nom y est gardée jusqu'à la suppression de la sortie, seulement pour ne jamais l'envoyer dans une notification.
 
 ---
 

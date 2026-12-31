@@ -6,7 +6,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
 
-SELECT plan(60);
+SELECT plan(70);
 
 CREATE FUNCTION pg_temp.login(p_user UUID) RETURNS VOID LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claims',
@@ -30,6 +30,16 @@ $$;
 CREATE FUNCTION pg_temp.told_at(p_user UUID) RETURNS TIMESTAMPTZ
 LANGUAGE sql SECURITY DEFINER AS $$
   SELECT (data ->> 'at')::TIMESTAMPTZ FROM public.notifications WHERE user_id = p_user;
+$$;
+-- A push only leaves with a new row, never with one that is updated.
+CREATE TEMP TABLE pushed (id UUID);
+GRANT ALL ON pushed TO authenticated;
+CREATE FUNCTION pg_temp.is_pushed_again(p_user UUID) RETURNS BOOLEAN
+LANGUAGE sql SECURITY DEFINER AS $$
+  WITH seen AS (SELECT array_agg(id) AS ids FROM pushed),
+    latest AS (SELECT id FROM public.notifications WHERE user_id = p_user),
+    kept AS (INSERT INTO pushed SELECT id FROM latest)
+  SELECT count(*) = 1 AND bool_and(latest.id <> ALL (COALESCE(seen.ids, '{}'))) FROM latest, seen;
 $$;
 CREATE FUNCTION pg_temp.clear() RETURNS VOID LANGUAGE sql SECURITY DEFINER AS
   $$ DELETE FROM public.notifications $$;
@@ -205,6 +215,7 @@ UPDATE public.planned_outings SET status = 'cancelled'
 WHERE id = 'bbbbbbbb-0000-4000-8000-00000000fff3';
 SELECT is(pg_temp.told(pg_temp.alice(), pg_temp.bob()), 'a annulé « Ciné » dans « Bowling ».',
   'a step is called off');
+SELECT ok(pg_temp.is_pushed_again(pg_temp.alice()), 'which is pushed');
 UPDATE public.planned_outings SET scheduled_for = '2099-06-01T23:00:00Z'
 WHERE id = 'bbbbbbbb-0000-4000-8000-00000000fff3';
 SELECT is(pg_temp.told(pg_temp.alice(), pg_temp.bob()), 'a annulé « Ciné » dans « Bowling ».',
@@ -213,6 +224,7 @@ UPDATE public.planned_outings SET status = 'pending', scheduled_for = '2099-06-0
 WHERE id = 'bbbbbbbb-0000-4000-8000-00000000fff3';
 SELECT is(pg_temp.told(pg_temp.alice(), pg_temp.bob()), 'a remis « Ciné » dans « Bowling ».',
   'and is on again');
+SELECT ok(pg_temp.is_pushed_again(pg_temp.alice()), 'which is pushed as well, within the hour');
 
 RESET ROLE;
 UPDATE public.outings SET status = 'ongoing' WHERE id = pg_temp.outing();
@@ -260,6 +272,7 @@ UPDATE public.outings SET status = 'cancelled' WHERE id = pg_temp.outing();
 SELECT is(pg_temp.told(pg_temp.bob(), pg_temp.alice()), 'a annulé « Bowling ».',
   'the attendees learn that the outing is called off');
 RESET ROLE;
+SELECT ok(pg_temp.is_pushed_again(pg_temp.bob()), 'with a push');
 SELECT is((SELECT title || ' ' || (data ->> 'route') FROM public.notifications
   WHERE user_id = pg_temp.bob()), 'Sortie annulée /outing/' || pg_temp.outing(),
   'which leads to its page');
@@ -269,12 +282,47 @@ SELECT pg_temp.login(pg_temp.alice());
 UPDATE public.outings SET status = 'planned' WHERE id = pg_temp.outing();
 SELECT is(pg_temp.told(pg_temp.bob(), pg_temp.alice()), 'a relancé « Bowling ».',
   'and that it is on again');
+SELECT ok(pg_temp.is_pushed_again(pg_temp.bob()),
+  'with a push too: nobody stays at home because of the first one');
 UPDATE public.outings SET status = 'done' WHERE id = pg_temp.outing();
 SELECT pg_temp.clear();
 UPDATE public.outings SET status = 'cancelled' WHERE id = pg_temp.outing();
 SELECT is(pg_temp.told(pg_temp.bob(), pg_temp.alice()), NULL,
   'an outing that is over is not called off');
 UPDATE public.outings SET status = 'planned' WHERE id = pg_temp.outing();
+
+-- A private address deleted by its owner ---------------------------------------------------------
+RESET ROLE;
+UPDATE public.planned_outings
+SET place_id = 'cccccccc-0000-4000-8000-00000000ffff', title = 'Chez Zoé', question_title = NULL,
+    choice_status = NULL, decided_option_id = NULL
+WHERE id = 'bbbbbbbb-0000-4000-8000-00000000fff1';
+INSERT INTO public.outing_activities (id, outing_id, title, place_id, proposed_by)
+VALUES ('dddddddd-0000-4000-8000-00000000fff1', pg_temp.outing(), 'Soirée jeux chez Zoé',
+  'cccccccc-0000-4000-8000-00000000ffff', pg_temp.bob());
+SELECT pg_temp.login(pg_temp.bob());
+DELETE FROM public.places WHERE id = 'cccccccc-0000-4000-8000-00000000ffff';
+RESET ROLE;
+SELECT is((SELECT place_id FROM public.planned_outings
+  WHERE id = 'bbbbbbbb-0000-4000-8000-00000000fff1'), NULL, 'the owner of an address deletes it');
+SELECT pg_temp.clear();
+SELECT pg_temp.login(pg_temp.bob());
+SELECT pg_temp.move('1@18:40');
+SELECT is(pg_temp.told(pg_temp.alice(), pg_temp.bob()),
+  'a changé l''heure de « Adresse privée » dans « Bowling ».',
+  'the name it leaves on a step is still not sent');
+SELECT pg_temp.clear();
+SELECT public.place_outing_activity('dddddddd-0000-4000-8000-00000000fff1',
+  '2099-06-01T23:15:00Z', 60);
+SELECT is(pg_temp.told(pg_temp.alice(), pg_temp.bob()),
+  'a ajouté « Adresse privée » à « Bowling ».', 'nor the one it leaves on a wish');
+SELECT pg_temp.clear();
+UPDATE public.planned_outings SET status = 'cancelled'
+WHERE id = 'bbbbbbbb-0000-4000-8000-00000000fff3';
+SELECT is(pg_temp.told(pg_temp.alice(), pg_temp.bob()), 'a annulé « Ciné » dans « Bowling ».',
+  'the other steps keep their name');
+SELECT ok(NOT has_table_privilege('authenticated', 'public.deleted_private_names', 'SELECT'),
+  'and nobody reads what is kept to recognise it');
 
 -- Preferences -----------------------------------------------------------------------------
 RESET ROLE;
@@ -332,10 +380,25 @@ INSERT INTO public.outing_participants (outing_id, user_id, status) VALUES
 ON CONFLICT (outing_id, user_id) DO UPDATE SET status = 'accepted';
 INSERT INTO public.planned_outings (outing_id, title, scheduled_for, created_by)
 VALUES (pg_temp.outing(), 'Bar', '2099-06-01T22:00:00Z', pg_temp.charlie());
+SELECT set_config('request.jwt.claims', '', true);
+INSERT INTO public.outings (id, title, created_by, status)
+VALUES ('aaaaaaaa-0000-4000-8000-00000000fffe', 'Raclette', pg_temp.bob(), 'draft');
+INSERT INTO public.places (id, name, category, location, is_public, created_by)
+SELECT 'cccccccc-0000-4000-8000-00000000fffe', 'Chez Charlie', category, location, false,
+  pg_temp.charlie()
+FROM public.places LIMIT 1;
+INSERT INTO public.outing_activities (outing_id, title, place_id, proposed_by)
+VALUES ('aaaaaaaa-0000-4000-8000-00000000fffe', 'Chez Charlie',
+  'cccccccc-0000-4000-8000-00000000fffe', pg_temp.bob());
 SELECT set_config('request.jwt.claims',
   json_build_object('sub', pg_temp.charlie(), 'role', 'authenticated')::text, true);
-SELECT lives_ok($$ DELETE FROM public.profiles WHERE id = pg_temp.charlie() $$,
+SELECT lives_ok($$ DELETE FROM auth.users WHERE id = pg_temp.charlie() $$,
   'an account can be deleted with its outings');
+SELECT results_eq(
+  $$ SELECT outing_id FROM public.deleted_private_names
+     WHERE name_hash = public.private_name_hash('Chez Charlie') $$,
+  $$ VALUES ('aaaaaaaa-0000-4000-8000-00000000fffe'::UUID) $$,
+  'and its private address, whose name stays hidden in the outings of the others');
 SELECT is((SELECT count(*)::INT FROM public.notifications WHERE actor_id = pg_temp.charlie()), 0,
   'and nothing names it any more');
 

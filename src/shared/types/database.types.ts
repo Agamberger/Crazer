@@ -34,6 +34,29 @@ export type Database = {
   }
   public: {
     Tables: {
+      deleted_private_names: {
+        Row: {
+          name_hash: string
+          outing_id: string
+        }
+        Insert: {
+          name_hash: string
+          outing_id: string
+        }
+        Update: {
+          name_hash?: string
+          outing_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deleted_private_names_outing_id_fkey"
+            columns: ["outing_id"]
+            isOneToOne: false
+            referencedRelation: "outings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       favorite_places: {
         Row: {
           created_at: string
@@ -2003,6 +2026,7 @@ export type Database = {
         Args: { p_outing_id: string; p_start_date: string }
         Returns: undefined
       }
+      private_name_hash: { Args: { p_name: string }; Returns: string }
       propose_place_hours: {
         Args: { p_periods: Json; p_place_id: string }
         Returns: {

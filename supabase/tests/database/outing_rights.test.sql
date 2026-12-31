@@ -6,7 +6,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
 
-SELECT plan(54);
+SELECT plan(57);
 
 CREATE FUNCTION pg_temp.login(p_user UUID) RETURNS VOID LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claims',
@@ -220,6 +220,28 @@ SELECT ok(
   (SELECT body LIKE public.display_name_of('22222222-2222-2222-2222-222222222222') || ' t''invite %'
    FROM public.notifications WHERE user_id = '44444444-0000-4000-8000-00000000eeee'),
   'and so does its notification');
+
+-- During the outing, the group is not held to the day it was planned ------------------
+SELECT pg_temp.allow(true, false, false);
+UPDATE public.outings SET status = 'ongoing', start_date = '2099-06-01T20:00:00Z'
+WHERE id = 'aaaaaaaa-0000-4000-8000-00000000eeee';
+UPDATE public.planned_outings
+SET started_at = NULL, finished_at = NULL, scheduled_for = '2099-06-01T20:00:00Z'
+WHERE outing_id = 'aaaaaaaa-0000-4000-8000-00000000eeee';
+SELECT pg_temp.login('22222222-2222-2222-2222-222222222222');
+SELECT lives_ok(pg_temp.postpone('2099-06-01T23:00:00Z'),
+  'a guest takes the first step of an outing in progress past midnight');
+RESET role;
+SELECT is((SELECT start_date FROM public.outings WHERE id = 'aaaaaaaa-0000-4000-8000-00000000eeee'),
+  '2099-06-01T23:00:00Z'::TIMESTAMPTZ, 'which moves the meeting');
+UPDATE public.outings SET guests_can_edit = false WHERE id = 'aaaaaaaa-0000-4000-8000-00000000eeee';
+SELECT pg_temp.login('22222222-2222-2222-2222-222222222222');
+SELECT throws_ok(pg_temp.postpone('2099-06-01T23:30:00Z'), '42501', NULL,
+  'unless the programme is kept by the organizer');
+RESET role;
+UPDATE public.outings SET status = 'draft', start_date = NULL
+WHERE id = 'aaaaaaaa-0000-4000-8000-00000000eeee';
+SELECT pg_temp.allow(true, true, true);
 
 -- An outing that began, and a forged inviter ---------------------------------------
 UPDATE public.outings SET status = 'ongoing' WHERE id = 'aaaaaaaa-0000-4000-8000-00000000eeee';
