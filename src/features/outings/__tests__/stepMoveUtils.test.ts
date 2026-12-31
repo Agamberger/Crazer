@@ -1,0 +1,118 @@
+import { PlannedOutingRow } from '@/shared/types';
+import { canMoveStep, hourChoices, moveStepTo } from '../utils/stepMoveUtils';
+
+const at = (hour: number, minute = 0, day = 2): Date => new Date(2027, 0, day, hour, minute);
+
+const step = (
+  id: string,
+  date: Date,
+  changes: Partial<PlannedOutingRow> = {},
+): PlannedOutingRow => ({
+  id,
+  outing_id: 'o1',
+  activity_id: null,
+  choice_status: null,
+  decided_option_id: null,
+  question_title: null,
+  started_at: null,
+  finished_at: null,
+  ended_outing: false,
+  place_id: null,
+  title: id,
+  description: null,
+  notes: null,
+  scheduled_for: date.toISOString(),
+  duration_min: 60,
+  status: 'pending',
+  created_by: 'alice',
+  created_at: '2026-11-01T00:00:00Z',
+  updated_at: '2026-11-01T00:00:00Z',
+  ...changes,
+});
+
+const OUTING = { start_date: at(18).toISOString() };
+const BAR = step('bar', at(18));
+const SPORT = step('sport', at(19));
+const CINE = step('cine', at(22));
+const STEPS = [BAR, SPORT, CINE];
+
+const moved = (id: string, date: Date, steps = STEPS, outing = OUTING) => {
+  const move = moveStepTo(outing, steps, id, date);
+  return (
+    move && {
+      hours: move.schedules.map(({ id: stepId, scheduledFor }) => [stepId, new Date(scheduledFor)]),
+      start: move.startDate && new Date(move.startDate),
+    }
+  );
+};
+
+describe('moveStepTo', () => {
+  it('moves one step alone when it reaches no other', () => {
+    expect(moved('sport', at(20))).toEqual({ hours: [['sport', at(20)]], start: null });
+  });
+
+  it('pushes the next steps, only as much as it reaches them', () => {
+    expect(moved('sport', at(21, 30))).toEqual({
+      hours: [
+        ['sport', at(21, 30)],
+        ['cine', at(22, 30)],
+      ],
+      start: null,
+    });
+  });
+
+  it('the outing still starts with its first step', () => {
+    expect(moved('bar', at(17))).toEqual({ hours: [['bar', at(17)]], start: at(17) });
+    expect(moved('bar', at(18, 30))).toEqual({
+      hours: [
+        ['bar', at(18, 30)],
+        ['sport', at(19, 30)],
+      ],
+      start: at(18, 30),
+    });
+  });
+
+  it('a step that comes first pushes the one it reaches', () => {
+    expect(moved('sport', at(17, 30))).toEqual({
+      hours: [
+        ['sport', at(17, 30)],
+        ['bar', at(18, 30)],
+      ],
+      start: at(17, 30),
+    });
+  });
+
+  it('keeps a meeting planned before the first step', () => {
+    const early = { start_date: at(17).toISOString() };
+    expect(moved('bar', at(18, 30), [BAR], early)?.start).toBeNull();
+  });
+
+  it('leaves what has started where it is', () => {
+    const started = { ...BAR, started_at: at(18).toISOString() };
+    expect(moved('bar', at(20), [started, SPORT])).toBeNull();
+    expect(moved('sport', at(18, 15), [started, SPORT])?.hours).toEqual([['sport', at(18, 15)]]);
+  });
+});
+
+describe('hourChoices', () => {
+  it('goes on after midnight, by half hours', () => {
+    const hours = hourChoices(at(23, 10), at(0));
+    expect(hours[0]).toEqual(at(11));
+    expect(hours).toContainEqual(at(0, 30, 3));
+    expect(hours).toHaveLength(49);
+  });
+
+  it('offers nothing in the past', () => {
+    expect(hourChoices(at(18), at(18, 20))[0]).toEqual(at(18, 30));
+  });
+});
+
+describe('canMoveStep', () => {
+  it('needs a date, and a step to come', () => {
+    const now = at(12);
+    expect(canMoveStep(OUTING, BAR, now)).toBe(true);
+    expect(canMoveStep({ start_date: null }, BAR, now)).toBe(false);
+    expect(canMoveStep(OUTING, { ...BAR, started_at: at(18).toISOString() }, now)).toBe(false);
+    expect(canMoveStep(OUTING, BAR, at(12, 0, 5))).toBe(false);
+  });
+});

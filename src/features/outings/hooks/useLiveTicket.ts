@@ -54,7 +54,7 @@ export const useLiveTicket = (
   hub: UseOutingHubResult,
   onChooseDay: () => void,
 ): UseLiveTicketResult => {
-  const { userId, isOrganizer, scheduling } = hub;
+  const { userId, rights, scheduling } = hub;
   const thread = useOutingThread(outing, scheduling, userId);
   const live = useOutingLive(outing, thread.members, userId);
   const [opened, setOpened] = useState<LiveView>(NOW);
@@ -90,7 +90,7 @@ export const useLiveTicket = (
       });
 
   const goTo = async (item: ThreadStep) => {
-    const winner = isOrganizer && item.kind === 'poll' ? winningOption(item.options) : null;
+    const winner = rights.canEdit && item.kind === 'poll' ? winningOption(item.options) : null;
     if (winner) {
       if (!(await thread.decideStep(item.step.id, winner.option.id))) return;
       toast.success(`${winner.option.title} l’emporte.`);
@@ -141,7 +141,7 @@ export const useLiveTicket = (
       title: liveActionLabel(action, {
         stage,
         startDate: outing.start_date,
-        isOrganizer,
+        canChooseDay: rights.canChooseDay,
         now: live.now,
       }),
       icon: ACTION_ICONS[action.kind],

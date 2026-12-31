@@ -2,7 +2,8 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Button, EmptyState, InlineAlert, List } from '@/shared/components';
 import { spacing } from '@/shared/theme';
-import { OutingCard } from '@/features/outings/components/OutingCard';
+import { OutingCard } from '@/features/outings/components/card/OutingCard';
+import { useOutingSummaries } from '@/features/outings/hooks/useOutingSummaries';
 import { OutingRow } from '@/shared/types';
 
 export interface OutingPickerStepProps {
@@ -23,6 +24,7 @@ export const OutingPickerStep: React.FC<OutingPickerStepProps> = ({
   isCreatingOuting,
   error,
 }) => {
+  const { summariesByOutingId } = useOutingSummaries();
   const count = outings.length;
   const plural = count > 1 ? 's' : '';
 
@@ -60,6 +62,7 @@ export const OutingPickerStep: React.FC<OutingPickerStepProps> = ({
           renderItem={({ item }) => (
             <OutingCard
               outing={item}
+              summary={summariesByOutingId[item.id]}
               onPress={() => onSelectOuting(item)}
               testID={`btn-select-outing-${item.id}`}
             />

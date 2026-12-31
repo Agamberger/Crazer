@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppModal, Button } from '@/shared/components';
 import { spacing } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
+import { isActiveOuting } from '@/shared/utils/outingUtils';
 import { DeleteOutingButton } from '../hub/DeleteOutingButton';
+import { GuestRights } from '../hub/GuestRights';
 import { OutingHubTitle } from '../hub/OutingHubTitle';
 
 export interface GroupMenuProps {
@@ -18,7 +20,7 @@ export interface GroupMenuProps {
   children?: React.ReactNode;
 }
 
-/** What is not needed at each visit: renaming, details, deletion. */
+/** What is not needed at each visit: renaming, details, what the guests may change, deletion. */
 export const GroupMenu: React.FC<GroupMenuProps> = ({
   outing,
   isOrganizer,
@@ -27,22 +29,52 @@ export const GroupMenu: React.FC<GroupMenuProps> = ({
   onDeleted,
   onClose,
   children,
-}) => (
-  <AppModal visible onClose={onClose} variant="sheet" title="La sortie" testID="group-menu">
-    <View style={styles.content}>
-      {children}
-      {isOrganizer ? <OutingHubTitle title={outing.title} editable onRename={onRename} /> : null}
-      <Button
-        title="Envies et programme en détail"
-        variant="outline"
-        fullWidth
-        onPress={onOpenDetails}
-        testID="hub-row-what"
-      />
-      {isOrganizer ? <DeleteOutingButton outing={outing} onDeleted={onDeleted} /> : null}
-    </View>
-  </AppModal>
-);
+}) => {
+  const [isOnRights, setIsOnRights] = useState(false);
+
+  if (isOnRights) {
+    return (
+      <AppModal
+        visible
+        onClose={() => setIsOnRights(false)}
+        variant="sheet"
+        title="Les droits des invités"
+        closeIcon="arrow-back"
+        closeAccessibilityLabel="Retour"
+        testID="group-menu-rights"
+      >
+        <GuestRights outing={outing} />
+      </AppModal>
+    );
+  }
+
+  return (
+    <AppModal visible onClose={onClose} variant="sheet" title="La sortie" testID="group-menu">
+      <View style={styles.content}>
+        {children}
+        {isOrganizer ? <OutingHubTitle title={outing.title} editable onRename={onRename} /> : null}
+        <Button
+          title="Envies et programme en détail"
+          variant="outline"
+          fullWidth
+          onPress={onOpenDetails}
+          testID="hub-row-what"
+        />
+        {isOrganizer && isActiveOuting(outing) ? (
+          <Button
+            title="Les droits des invités"
+            leftIcon="options-outline"
+            variant="outline"
+            fullWidth
+            onPress={() => setIsOnRights(true)}
+            testID="hub-row-rights"
+          />
+        ) : null}
+        {isOrganizer ? <DeleteOutingButton outing={outing} onDeleted={onDeleted} /> : null}
+      </View>
+    </AppModal>
+  );
+};
 
 const styles = StyleSheet.create({
   content: {

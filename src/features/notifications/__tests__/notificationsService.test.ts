@@ -68,10 +68,13 @@ describe('notificationsService', () => {
     };
 
     it('maps the stored row to camelCase preferences', async () => {
-      const eq = mockSelect({ data: { friends: false, outing_invites: true }, error: null });
+      const eq = mockSelect({
+        data: { friends: false, outing_invites: true, outing_updates: false },
+        error: null,
+      });
       const prefs = await notificationsService.fetchPreferences('user-1');
       expect(eq).toHaveBeenCalledWith('user_id', 'user-1');
-      expect(prefs).toEqual({ friends: false, outingInvites: true });
+      expect(prefs).toEqual({ friends: false, outingInvites: true, outingUpdates: false });
     });
 
     it('enables everything for a user who never saved preferences', async () => {
@@ -92,11 +95,20 @@ describe('notificationsService', () => {
       const upsert = jest.fn().mockResolvedValue({ error: null });
       (supabase.from as jest.Mock).mockReturnValue({ upsert });
 
-      await notificationsService.savePreferences('user-1', { friends: true, outingInvites: false });
+      await notificationsService.savePreferences('user-1', {
+        friends: true,
+        outingInvites: false,
+        outingUpdates: true,
+      });
 
       expect(supabase.from).toHaveBeenCalledWith('notification_preferences');
       expect(upsert).toHaveBeenCalledWith(
-        expect.objectContaining({ user_id: 'user-1', friends: true, outing_invites: false }),
+        expect.objectContaining({
+          user_id: 'user-1',
+          friends: true,
+          outing_invites: false,
+          outing_updates: true,
+        }),
         { onConflict: 'user_id' },
       );
     });

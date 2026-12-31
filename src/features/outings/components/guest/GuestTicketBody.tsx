@@ -1,18 +1,17 @@
 import React from 'react';
 import { View } from 'react-native';
-import { AppText, Avatar } from '@/shared/components';
-import { ILLUSTRATION_COLORS, makeStyles, mix, spacing, typography } from '@/shared/theme';
+import { AppText } from '@/shared/components';
+import { makeStyles, spacing, typography } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
 import { UseGuestAnswerResult } from '../../hooks/useGuestAnswer';
 import { ActivityResult } from '../../types/activities';
 import { TicketPerson } from '../../types/creation';
 import { OutingScheduling } from '../../types/scheduling';
-import { memberSlotsByDay } from '../../utils/availabilityUtils';
 import { formatOutingDate } from '../../utils/hubSummaryUtils';
-import { faceColor, MOMENT_ILLUSTRATIONS, wishIllustration } from '../../utils/illustrationUtils';
-import { formatMoments, momentsOfSlots } from '../../utils/momentUtils';
-import { formatLongDay, formatShortDay } from '../../utils/proposalCalendarUtils';
+import { wishIllustration } from '../../utils/illustrationUtils';
 import { ChoiceTileData, ChoiceTiles } from './ChoiceTiles';
+import { GuestDays } from './GuestDays';
+import { GuestNote } from './GuestNote';
 
 export interface GuestTicketBodyProps {
   outing: OutingRow;
@@ -33,26 +32,6 @@ export const GuestTicketBody: React.FC<GuestTicketBodyProps> = ({
   disabled,
 }) => {
   const styles = useStyles();
-  const organizerSlots = memberSlotsByDay(scheduling.availabilities, outing.created_by);
-  const note = outing.description?.trim();
-
-  const dayTiles = [...scheduling.days].sort().map((day): ChoiceTileData => {
-    const slots = organizerSlots[day];
-    const moments = slots ? momentsOfSlots(slots) : [];
-    const detail = slots ? formatMoments(moments) : undefined;
-    return {
-      id: day,
-      title: formatShortDay(day),
-      detail,
-      accessibilityLabel: [formatLongDay(day), detail?.toLowerCase()].filter(Boolean).join(', '),
-      illustrations: slots
-        ? moments.map((moment) => MOMENT_ILLUSTRATIONS[moment])
-        : [{ icon: 'calendar', color: ILLUSTRATION_COLORS.paper }],
-      isSelected: choice.selectedDays.includes(day),
-      onPress: () => choice.toggleDay(day),
-      testID: `guest-day-${day}`,
-    };
-  });
 
   const wishTiles = wishes.map(({ activity }): ChoiceTileData => ({
     id: activity.id,
@@ -71,21 +50,7 @@ export const GuestTicketBody: React.FC<GuestTicketBodyProps> = ({
         <AppText variant="h1" style={styles.name} testID="hub-title">
           {outing.title}
         </AppText>
-        {note ? (
-          <View style={styles.note}>
-            {organizer ? (
-              <Avatar
-                name={organizer.name}
-                imageUrl={organizer.avatarUrl}
-                size={34}
-                tint={faceColor(organizer.id)}
-              />
-            ) : null}
-            <AppText weight="semibold" style={styles.bubble} testID="guest-note">
-              {note}
-            </AppText>
-          </View>
-        ) : null}
+        <GuestNote note={outing.description} organizer={organizer} />
       </View>
       {outing.start_date ? (
         <View style={styles.section} testID="guest-date">
@@ -101,8 +66,13 @@ export const GuestTicketBody: React.FC<GuestTicketBodyProps> = ({
           <AppText weight="bold" style={styles.question}>
             Quand tu peux ?
           </AppText>
-          {dayTiles.length > 0 ? (
-            <ChoiceTiles tiles={dayTiles} disabled={disabled} />
+          {scheduling.days.length > 0 ? (
+            <GuestDays
+              outing={outing}
+              scheduling={scheduling}
+              choice={choice}
+              disabled={disabled}
+            />
           ) : (
             <AppText style={styles.empty}>On décidera ensemble</AppText>
           )}
@@ -122,22 +92,10 @@ export const GuestTicketBody: React.FC<GuestTicketBodyProps> = ({
   );
 };
 
-const BUBBLE_LIGHTNESS = 0.45;
-
 const useStyles = makeStyles(({ colors }) => ({
   answer: {
     color: colors.onPrimary,
     fontSize: typography.fontSizes.lg,
-  },
-  bubble: {
-    backgroundColor: mix(colors.primary, ILLUSTRATION_COLORS.paper, BUBBLE_LIGHTNESS),
-    borderRadius: 16,
-    borderTopLeftRadius: 4,
-    color: ILLUSTRATION_COLORS.ink,
-    flexShrink: 1,
-    overflow: 'hidden',
-    paddingHorizontal: spacing.sm + spacing.xs,
-    paddingVertical: spacing.sm,
   },
   container: {
     gap: spacing.md,
@@ -149,11 +107,6 @@ const useStyles = makeStyles(({ colors }) => ({
     color: colors.onPrimary,
     fontSize: 28,
     lineHeight: 34,
-  },
-  note: {
-    alignItems: 'flex-start',
-    flexDirection: 'row',
-    gap: spacing.sm,
   },
   question: {
     color: colors.onPrimary,

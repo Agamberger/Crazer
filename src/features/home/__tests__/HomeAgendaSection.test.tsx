@@ -13,6 +13,9 @@ const outing = (id: string, overrides: Partial<OutingRow> = {}): OutingRow => ({
   created_by: 'me',
   status: 'planned',
   cover_image: null,
+  guests_can_edit: true,
+  guests_can_choose_day: false,
+  guests_can_invite: false,
   outing_type: null,
   created_at: '',
   updated_at: '',
@@ -21,7 +24,8 @@ const outing = (id: string, overrides: Partial<OutingRow> = {}): OutingRow => ({
 
 const invitation: OutingInvitation = {
   outing: outing('inv', { status: 'draft' }),
-  organizerName: 'Inès',
+  invitedBy: { id: 'ines', name: 'Inès', avatarUrl: null },
+  proposedDays: [],
   invitedAt: '',
 };
 const entries: HomeAgendaEntry[] = [

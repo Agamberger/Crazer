@@ -30,12 +30,21 @@ const WISH_ILLUSTRATIONS: ReadonlyArray<Illustration & { title: string }> = [
   { title: 'Pique-nique', icon: 'basket', color: wishes.picnic },
 ];
 
+const knownIllustration = (title: string): Illustration | undefined =>
+  WISH_ILLUSTRATIONS.find((wish) => isSameWish(wish.title, title));
+
 /** Drawing of a wish: its own for a general idea, a pin for a place, sparkles for the rest. */
 export const wishIllustration = (title: string, isPlace = false): Illustration => {
-  const known = WISH_ILLUSTRATIONS.find((wish) => isSameWish(wish.title, title));
-  if (known) return { icon: known.icon, color: known.color };
-  return { icon: isPlace ? 'location' : 'sparkles', color: paper };
+  const { icon, color } = knownIllustration(title) ?? {
+    icon: isPlace ? 'location' : 'sparkles',
+    color: paper,
+  };
+  return { icon, color };
 };
+
+/** Drawing an outing is recognised by: the first of its themes that has its own. */
+export const leadingIllustration = (themes: ReadonlyArray<string>): Illustration | undefined =>
+  themes.map(knownIllustration).find((illustration) => illustration !== undefined);
 
 /** Color of a person: always the same one, derived from their id. */
 export const faceColor = (userId: string): string => {

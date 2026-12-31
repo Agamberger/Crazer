@@ -17,6 +17,7 @@ const rowToChoice = (row: OutingStepVoteRow): StepChoice => ({
   stepId: row.step_id,
   optionId: row.option_id,
   userId: row.user_id,
+  isGroup: row.is_group,
 });
 
 const fetchOptions = async (outingId: string): Promise<StepOption[]> => {
@@ -24,7 +25,8 @@ const fetchOptions = async (outingId: string): Promise<StepOption[]> => {
     .from('outing_step_options')
     .select('*')
     .eq('outing_id', outingId)
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true });
   if (error) throw new Error(error.message);
   return (data ?? []).map(rowToOption);
 };
@@ -73,7 +75,10 @@ export const stepChoicesService = {
     if (error) throw new Error(error.message);
   },
 
-  /** Chooses an option (replacing the user's previous choice), or withdraws the choice. */
+  /**
+   * Adds an option to the user's choices, or withdraws it. Once the group is split, a chosen
+   * option becomes the group of the user.
+   */
   chooseOption: async (optionId: string, chosen: boolean): Promise<void> => {
     const { error } = await supabase.rpc('choose_step_option', {
       p_option_id: optionId,
@@ -82,7 +87,10 @@ export const stepChoicesService = {
     if (error) throw new Error(error.message);
   },
 
-  /** Organizer: everybody at `optionId`, or one group per chosen option when `null`. */
+  /**
+   * Organizer: everybody at `optionId`, or one group per chosen option when `null` (each person
+   * goes to the most wanted of their choices).
+   */
   decideStep: async (stepId: string, optionId: string | null): Promise<void> => {
     const { error } = await supabase.rpc('decide_outing_step', {
       p_step_id: stepId,
@@ -91,7 +99,7 @@ export const stepChoicesService = {
     if (error) throw new Error(error.message);
   },
 
-  /** Organizer: back to the question, with its options and choices. */
+  /** Organizer: back to the question, with its options and all the choices. */
   reopenStep: async (stepId: string): Promise<void> => {
     const { error } = await supabase.rpc('reopen_outing_step', { p_step_id: stepId });
     if (error) throw new Error(error.message);

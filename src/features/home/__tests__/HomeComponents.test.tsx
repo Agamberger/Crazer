@@ -18,6 +18,9 @@ const OUTING: OutingRow = {
   created_by: 'me',
   status: 'planned',
   cover_image: null,
+  guests_can_edit: true,
+  guests_can_choose_day: false,
+  guests_can_invite: false,
   outing_type: null,
   created_at: '',
   updated_at: '',
@@ -47,14 +50,14 @@ describe('HomeHeader', () => {
       <HomeHeader
         dateLabel="Jeudi 22 octobre"
         firstName="Marc"
-        notificationCount={2}
+        unreadCount={2}
         onPressNotifications={onPress}
       />,
     );
     expect(getByText('Jeudi 22 octobre')).toBeTruthy();
     expect(getByText('Salut Marc')).toBeTruthy();
     expect(getByTestId('home-notifications-count')).toHaveTextContent('2');
-    fireEvent.press(getByLabelText('Notifications, 2 en attente'));
+    fireEvent.press(getByLabelText('Notifications, 2 non lues'));
     expect(onPress).toHaveBeenCalled();
   });
 
@@ -63,7 +66,7 @@ describe('HomeHeader', () => {
       <HomeHeader
         dateLabel="Jeudi 22 octobre"
         firstName=""
-        notificationCount={0}
+        unreadCount={0}
         onPressNotifications={jest.fn()}
       />,
     );

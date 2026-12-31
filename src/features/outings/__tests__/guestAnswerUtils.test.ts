@@ -1,5 +1,10 @@
-import { PlannedOutingRow } from '@/shared/types';
-import { comeActionLabel, comingLabel, isAtTicketStage } from '../utils/guestAnswerUtils';
+import { OutingRow, PlannedOutingRow } from '@/shared/types';
+import {
+  comeActionLabel,
+  comingLabel,
+  invitationWhenLabel,
+  isAtTicketStage,
+} from '../utils/guestAnswerUtils';
 import { momentsOfRange } from '../utils/momentUtils';
 
 const person = (name: string) => ({ id: name, name, avatarUrl: null });
@@ -38,6 +43,33 @@ describe('comingLabel', () => {
     expect(comingLabel([person('Alice Dupont')])).toBe('Alice vient déjà');
     expect(comingLabel([person('Alice'), person('Inès')])).toBe('Alice et Inès viennent déjà');
     expect(comingLabel([])).toBe('Voir les invités');
+  });
+});
+
+describe('invitationWhenLabel', () => {
+  const NOW = new Date(2027, 0, 8, 12);
+  const when = (proposedDays: string[], startDate: string | null = null) =>
+    invitationWhenLabel({ outing: { start_date: startDate } as OutingRow, proposedDays }, NOW);
+
+  it('gives the date once it is chosen, whatever the proposed days', () => {
+    expect(when(['2027-01-08'], new Date(2027, 0, 9, 18).toISOString())).toBe(
+      'Sam. 9 janv. · 18:00',
+    );
+  });
+
+  it('names one or two proposed days, then counts them', () => {
+    expect(when(['2027-01-09'])).toBe('Sam. 9');
+    expect(when(['2027-01-09', '2027-01-10'])).toBe('Sam. 9 ou dim. 10');
+    expect(when(['2027-01-09', '2027-01-10', '2027-01-16'])).toBe('3 jours au choix');
+  });
+
+  it('leaves out the days already over', () => {
+    expect(when(['2027-01-07', '2027-01-09'])).toBe('Sam. 9');
+    expect(when(['2027-01-07'])).toBe('On décidera ensemble');
+  });
+
+  it('says so when no day is proposed', () => {
+    expect(when([])).toBe('On décidera ensemble');
   });
 });
 

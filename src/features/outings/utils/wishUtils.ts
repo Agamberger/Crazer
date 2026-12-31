@@ -1,5 +1,6 @@
 import { ChipOption } from '@/shared/components';
 import { OutingWish } from '../types/creation';
+import { SavedAddress } from '../types/savedAddress';
 
 export interface WishOption {
   title: string;
@@ -40,6 +41,20 @@ export const addWish = (wishes: OutingWish[], wish: OutingWish): OutingWish[] =>
   if (!title || wishes.some((other) => isSameWish(other.title, title))) return wishes;
   return [...wishes, { ...wish, title }];
 };
+
+/** Adds a wish, or gives its place to the one of the same name. */
+export const putWish = (wishes: OutingWish[], wish: OutingWish): OutingWish[] =>
+  wishes.some(({ title }) => isSameWish(title, wish.title))
+    ? wishes.map((other) =>
+        isSameWish(other.title, wish.title) ? { ...other, placeId: wish.placeId } : other,
+      )
+    : addWish(wishes, wish);
+
+/** The saved addresses as wishes; one named like a general idea would hide it. */
+export const savedAddressWishes = (addresses: ReadonlyArray<SavedAddress>): OutingWish[] =>
+  addresses
+    .filter(({ name }) => !WISH_SUGGESTIONS.some(({ value }) => isSameWish(value, name)))
+    .map(({ id, name }) => ({ title: name, placeId: id }));
 
 /**
  * Every wish that can be ticked, limited to those containing `query`.

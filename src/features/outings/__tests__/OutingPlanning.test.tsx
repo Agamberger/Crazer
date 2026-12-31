@@ -63,6 +63,9 @@ const OUTING: OutingRow = {
   created_by: 'alice',
   status: 'planned',
   cover_image: null,
+  guests_can_edit: true,
+  guests_can_choose_day: false,
+  guests_can_invite: false,
   outing_type: 'one_day',
   created_at: 't',
   updated_at: 't',
@@ -252,8 +255,16 @@ describe('OutingPlanning', () => {
     );
   });
 
-  it('member: no organizer actions, and can give a late arrival for the day', async () => {
+  it('member: changes the planning by default', async () => {
     mockUserId = 'charlie';
+    const { findByTestId } = renderPlanning();
+    expect(await findByTestId('btn-planning-suggest')).toBeTruthy();
+  });
+
+  it('member: no planning action when it is closed, and can give a late arrival', async () => {
+    mockUserId = 'charlie';
+    useOutingsStore.setState({ outings: [{ ...OUTING, guests_can_edit: false }] });
+    outings.getOutingById.mockResolvedValue({ ...OUTING, guests_can_edit: false });
     availabilities = availabilities.filter((a) => a.userId !== 'charlie');
     const { findByTestId, queryByTestId, getByTestId } = renderPlanning();
     await findByTestId('planning-step-karting');

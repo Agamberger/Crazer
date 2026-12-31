@@ -13,15 +13,9 @@ export interface StepCardProps {
   showTime: boolean;
   /** Its day, when it is not the one of the step before. */
   day?: string;
-  /** On the day: replaces the planned time and the state. */
-  liveStatus?: string;
-  /** The group is there right now. */
-  isCurrent?: boolean;
   /** The options could not be loaded. */
   hasFailed: boolean;
   onRetry: () => void;
-  /** Added at the bottom of the card. */
-  children?: React.ReactNode;
 }
 
 const STATES: Record<ThreadStep['kind'], string> = {
@@ -32,21 +26,12 @@ const STATES: Record<ThreadStep['kind'], string> = {
 };
 
 /** A step of the thread: decided, being chosen by the group, or done in several groups. */
-export const StepCard: React.FC<StepCardProps> = ({
-  item,
-  showTime,
-  day,
-  liveStatus,
-  isCurrent = false,
-  hasFailed,
-  onRetry,
-  children,
-}) => {
+export const StepCard: React.FC<StepCardProps> = ({ item, showTime, day, hasFailed, onRetry }) => {
   const { step } = item;
   const testID = `thread-step-${step.id}`;
   const isDone = item.kind === 'fixed' || item.kind === 'split';
   const state = STATES[item.kind];
-  const status = liveStatus ?? (showTime ? `${stepTime(step)} · ${state}` : state);
+  const status = showTime ? `${stepTime(step)} · ${state}` : state;
 
   return (
     <ThreadCard
@@ -54,7 +39,6 @@ export const StepCard: React.FC<StepCardProps> = ({
       tone={isDone ? 'done' : 'question'}
       status={day ? `${day} · ${status}` : status}
       title={item.kind === 'fixed' ? item.title : item.question}
-      isHighlighted={isCurrent}
       testID={testID}
     >
       {item.kind === 'fixed' && item.place ? (
@@ -107,7 +91,6 @@ export const StepCard: React.FC<StepCardProps> = ({
             />
           ))
         : null}
-      {children}
     </ThreadCard>
   );
 };

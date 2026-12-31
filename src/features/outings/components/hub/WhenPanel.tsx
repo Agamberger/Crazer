@@ -27,18 +27,19 @@ export interface WhenPanelProps {
   recaps: DayRecap[];
   pendingCount: number;
   userId: string | null;
-  isOrganizer: boolean;
+  /** Chooses the day, and the days to choose from. */
+  canChooseDay: boolean;
 }
 
 const pendingMessage = (count: number): string =>
   `En attente de ${count} réponse${count > 1 ? 's' : ''}.`;
 
 /**
- * « Quand ? » panel of the hub: the chosen date, the candidate days (organizer), my slots and
- * the live recap of everyone's availability, where the organizer chooses the day.
+ * « Quand ? » panel of the hub: the chosen date, the candidate days, my slots and
+ * the live recap of everyone's availability, where the day is chosen.
  */
 export const WhenPanel: React.FC<WhenPanelProps> = (props) => {
-  const { visible, onClose, outing, recaps, pendingCount, isOrganizer } = props;
+  const { visible, onClose, outing, recaps, pendingCount, canChooseDay } = props;
   const panel = useWhenPanel(props);
   const { dayChoice } = panel;
 
@@ -75,7 +76,7 @@ export const WhenPanel: React.FC<WhenPanelProps> = (props) => {
             <AppText variant="h3" color="accent" testID="when-chosen-date">
               📅 {formatOutingDate(outing.start_date)}
             </AppText>
-            {isOrganizer ? (
+            {canChooseDay ? (
               <Button
                 title="Changer de jour"
                 variant="outline"
@@ -127,7 +128,7 @@ export const WhenPanel: React.FC<WhenPanelProps> = (props) => {
           <DayRecapRow
             key={recap.day}
             recap={recap}
-            onChooseDay={isOrganizer && !outing.start_date ? dayChoice.chooseDay : undefined}
+            onChooseDay={canChooseDay && !outing.start_date ? dayChoice.chooseDay : undefined}
           />
         ))}
       </ScrollView>

@@ -8,16 +8,15 @@ export interface DoneStepCardProps {
   item: ThreadStep;
   /** Its day, when it is not the one of the step before. */
   day?: string;
-  now: Date;
 }
 
 /** A step that is over: where the group was, when, and for how long. */
-export const DoneStepCard: React.FC<DoneStepCardProps> = ({ item, day, now }) => {
+export const DoneStepCard: React.FC<DoneStepCardProps> = ({ item, day }) => {
   const title =
     item.kind === 'split'
       ? item.groups.map(({ option }) => option.title).join(' / ')
       : item.step.title;
-  const status = liveStatus(item.step, now);
+  const status = liveStatus(item.step, new Date());
   return (
     <ThreadCard
       mark="✓"

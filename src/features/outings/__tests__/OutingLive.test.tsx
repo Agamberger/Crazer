@@ -1,12 +1,13 @@
 import React from 'react';
 import { AppState, AppStateStatus, Linking, NativeEventSubscription } from 'react-native';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { useToastStore } from '@/shared/store/useToastStore';
 import { OutingRow, PlannedOutingRow } from '@/shared/types';
 import { OutingHub } from '../components/hub/OutingHub';
 import { activityVotesService } from '../services/activityVotesService';
 import { outingSchedulingService } from '../services/outingSchedulingService';
 import { outingLiveService } from '../services/outingLiveService';
+import { outingPlanningService } from '../services/outingPlanningService';
 import { stepChoicesService } from '../services/stepChoicesService';
 import { useActivityVotesStore } from '../store/useActivityVotesStore';
 import { useOutingAnswersStore } from '../store/useOutingAnswersStore';
@@ -28,6 +29,8 @@ jest.mock('../services/outingSchedulingService');
 jest.mock('../services/activityVotesService');
 jest.mock('../services/stepChoicesService');
 jest.mock('../services/outingLiveService');
+jest.mock('../services/outingPlanningService');
+jest.mock('../services/outingService');
 jest.mock('../hooks/usePlaceIdeas', () => ({
   usePlaceIdeas: () => ({ places: [], isSearching: false }),
 }));
@@ -36,6 +39,7 @@ const scheduling = jest.mocked(outingSchedulingService);
 const votes = jest.mocked(activityVotesService);
 const choices = jest.mocked(stepChoicesService);
 const live = jest.mocked(outingLiveService);
+const planning = jest.mocked(outingPlanningService);
 
 const OUTING: OutingRow = {
   id: 'o1',
@@ -45,6 +49,9 @@ const OUTING: OutingRow = {
   created_by: 'alice',
   status: 'draft',
   cover_image: null,
+  guests_can_edit: true,
+  guests_can_choose_day: false,
+  guests_can_invite: false,
   outing_type: null,
   created_at: '2026-11-01T00:00:00Z',
   updated_at: '2026-11-01T00:00:00Z',
@@ -101,8 +108,8 @@ const option = (id: string, title: string, placeId: string | null = null) => ({
 const POLL: StepChoicesData = {
   options: [option('ramen', 'Ramen'), option('pizza', 'Pizza')],
   choices: [
-    { stepId: 's1', optionId: 'ramen', userId: 'alice' },
-    { stepId: 's1', optionId: 'pizza', userId: 'bob' },
+    { stepId: 's1', optionId: 'ramen', userId: 'alice', isGroup: false },
+    { stepId: 's1', optionId: 'pizza', userId: 'bob', isGroup: false },
   ],
   places: [],
 };
@@ -316,6 +323,7 @@ describe('Live ticket: during the outing', () => {
           stepId: 's1',
           optionId,
           userId,
+          isGroup: false,
         })),
       });
       live.fetchPresences.mockResolvedValue([
@@ -331,7 +339,7 @@ describe('Live ticket: during the outing', () => {
       expect(getByText('Ensuite, on mange où ?')).toBeTruthy();
       await act(async () => fireEvent.press(getByTestId('option-pizza')));
       expect(choices.chooseOption).toHaveBeenCalledWith('pizza', true);
-      expect(queryByTestId('btn-group-pick')).toBeNull();
+      expect(queryByTestId('btn-group-pick')).toBeTruthy();
     });
 
     it('is the winner of the votes when the organizer moves on', async () => {
@@ -386,12 +394,17 @@ describe('Live ticket: during the outing', () => {
     expect(live.delayStep).toHaveBeenCalledTimes(2);
   });
 
-  it('closing the map of a step goes back to the ticket', async () => {
+  it('closing the map of a step goes back to the ideas, then to the ticket', async () => {
     goLive();
-    const { getByTestId } = await renderPage();
-    fireEvent.press(getByTestId('btn-step-map'));
+    const { getByTestId, queryByTestId } = await renderPage();
+    const next = within(getByTestId('step-options-cine'));
+    fireEvent.press(next.getByTestId('btn-step-propose'));
+    fireEvent.press(getByTestId('btn-idea-map'));
     expect(getByTestId('place-picker')).toBeTruthy();
     fireEvent.press(getByTestId('place-picker-close'));
+    expect(queryByTestId('place-picker')).toBeNull();
+    fireEvent.press(getByTestId('idea-sheet-close'));
+    expect(queryByTestId('idea-sheet')).toBeNull();
     expect(getByTestId('presence-lane')).toBeTruthy();
   });
 
@@ -449,10 +462,19 @@ describe('Live ticket: during the outing', () => {
     mockUserId = 'charlie';
     goLive();
     live.fetchPresences.mockResolvedValue([{ userId: 'alice', status: 'left' }]);
-    const { getByTestId, queryByTestId } = await renderPage();
-    expect(getByTestId('answer-bar')).toBeTruthy();
-    expect(getByTestId('thread-step-bar')).toHaveTextContent(/En cours depuis/);
-    for (const id of ['btn-live-action', 'btn-group-menu', 'thread-next', 'ticket-add']) {
+    const { getByTestId, getByLabelText, queryByTestId } = await renderPage();
+    expect(getByTestId('answer-accepted')).toBeTruthy();
+    expect(getByLabelText('Bar : en cours')).toBeTruthy();
+    fireEvent.press(getByTestId('ticket-cine'));
+    expect(getByTestId('live-status')).toHaveTextContent(/30 min de retard/);
+    for (const id of [
+      'btn-live-action',
+      'btn-group-menu',
+      'btn-step-propose',
+      'btn-step-hour',
+      'thread-next',
+      'ticket-add',
+    ]) {
       expect(queryByTestId(id)).toBeNull();
     }
   });
@@ -592,7 +614,7 @@ describe('Somebody who never answered', () => {
   it.each(['done', 'cancelled'] as const)('has nothing to answer once it is %s', async (status) => {
     setOuting({ status });
     const { getByTestId, queryByTestId } = await renderPage();
-    expect(queryByTestId('answer-bar')).toBeNull();
+    expect(queryByTestId('answer-accepted')).toBeNull();
     expect(queryByTestId('souvenir-ticket')).toBeNull();
     fireEvent.press(getByTestId('hub-row-who'));
     expect(getByTestId('hub-who-panel')).toBeTruthy();
@@ -610,8 +632,97 @@ describe('Ticket of the steps: several days', () => {
       { ...CINE, id: 'expo', scheduled_for: at(15, 14) },
     ]);
     const { getByTestId } = await renderPage();
-    expect(getByTestId('step-row-brunch')).toHaveTextContent(/15 nov\. · 11:00/);
-    expect(getByTestId('step-row-resto')).not.toHaveTextContent(/14 nov/);
-    expect(getByTestId('step-row-expo')).not.toHaveTextContent(/15 nov/);
+    expect(getByTestId('step-hour-brunch')).toHaveTextContent(/15 nov\..*11:00/);
+    expect(getByTestId('step-hour-resto')).not.toHaveTextContent(/14 nov/);
+    expect(getByTestId('step-hour-expo')).not.toHaveTextContent(/15 nov/);
+  });
+});
+
+describe('Ticket of the steps: hours', () => {
+  const at = (hour: number, minute = 0) => new Date(2099, 10, 14, hour, minute).toISOString();
+  const planned = (id: string, title: string, scheduledFor: string): PlannedOutingRow => ({
+    ...CINE,
+    id,
+    title,
+    scheduled_for: scheduledFor,
+  });
+
+  beforeEach(() => {
+    setOuting({ status: 'planned', start_date: at(18) });
+    setSteps([
+      planned('bar', 'Bar', at(18)),
+      planned('sport', 'Sport', at(19)),
+      planned('cine', 'Ciné', at(22)),
+    ]);
+    planning.applyPlanning.mockResolvedValue(undefined);
+  });
+
+  const openHours = async (stepId: string) => {
+    const page = await renderPage();
+    fireEvent.press(page.getByTestId(`step-hour-${stepId}`));
+    return page;
+  };
+  const save = (page: Awaited<ReturnType<typeof renderPage>>) =>
+    act(async () => fireEvent.press(page.getByTestId('btn-save-hour')));
+
+  it('the organizer moves a step from the programme, and sees what follows', async () => {
+    const page = await openHours('sport');
+    expect(page.getByTestId('btn-save-hour')).toBeDisabled();
+    fireEvent.press(page.getByTestId('hour-21:30'));
+    expect(page.getByTestId('chosen-hour')).toHaveTextContent('21:30');
+    expect(page.getByText('Ciné passe à 22:30.')).toBeTruthy();
+    await save(page);
+    expect(planning.applyPlanning).toHaveBeenCalledWith('o1', {
+      reschedule: [
+        { id: 'sport', scheduledFor: at(21, 30), durationMin: null },
+        { id: 'cine', scheduledFor: at(22, 30), durationMin: null },
+      ],
+      placements: [],
+    });
+    expect(planning.postponeOuting).not.toHaveBeenCalled();
+    expect(page.queryByTestId('step-hour-sheet')).toBeNull();
+  });
+
+  it('a later first step postpones the meeting, which moves the steps', async () => {
+    const page = await openHours('bar');
+    fireEvent.press(page.getByTestId('btn-hour-add'));
+    expect(page.getByText('Le rendez-vous passe à 18:15.')).toBeTruthy();
+    await save(page);
+    expect(planning.postponeOuting).toHaveBeenCalledWith('o1', at(18, 15));
+    expect(planning.applyPlanning).not.toHaveBeenCalled();
+  });
+
+  it('changes from an opened step too', async () => {
+    const page = await renderPage();
+    fireEvent.press(page.getByTestId('ticket-cine'));
+    fireEvent.press(page.getByTestId('btn-step-hour'));
+    expect(page.getByTestId('chosen-hour')).toHaveTextContent('22:00');
+  });
+
+  it('a failure is reported and the sheet stays', async () => {
+    planning.applyPlanning.mockRejectedValue(new Error('offline'));
+    const page = await openHours('cine');
+    fireEvent.press(page.getByTestId('btn-hour-remove'));
+    await save(page);
+    expect(useToastStore.getState().queue[0].message).toMatch(/Impossible de changer l’heure/);
+    expect(page.getByTestId('chosen-hour')).toHaveTextContent('21:45');
+  });
+
+  it('a guest moves the first step too', async () => {
+    mockUserId = 'bob';
+    const page = await openHours('bar');
+    fireEvent.press(page.getByTestId('btn-hour-add'));
+    await save(page);
+    expect(planning.postponeOuting).toHaveBeenCalledWith('o1', at(18, 15));
+  });
+
+  it('a guest reads the hours when the organizer keeps the programme', async () => {
+    mockUserId = 'bob';
+    setOuting({ status: 'planned', start_date: at(18), guests_can_edit: false });
+    const page = await renderPage();
+    expect(page.queryByTestId('step-hour-sport')).toBeNull();
+    expect(page.getByTestId('step-row-sport')).toHaveTextContent(/19:00/);
+    fireEvent.press(page.getByTestId('ticket-sport'));
+    expect(page.queryByTestId('btn-step-hour')).toBeNull();
   });
 });

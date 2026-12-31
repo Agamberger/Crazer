@@ -9,9 +9,17 @@ import { CreationStage, FriendsStatus, OutingWish, RepeatedOuting } from '../typ
 import { Sending } from '../types/sending';
 import { toggleAll, toTicketPerson } from '../utils/inviteeUtils';
 import { momentsToSlots, suggestOutingTitle } from '../utils/momentUtils';
-import { addWish, isSameWish, removeWish, resolveTypedWish } from '../utils/wishUtils';
+import {
+  addWish,
+  isSameWish,
+  putWish,
+  removeWish,
+  resolveTypedWish,
+  savedAddressWishes,
+} from '../utils/wishUtils';
 import { useAcceptedFriends } from './useAcceptedFriends';
 import { DayProposals, useDayProposals } from './useDayProposals';
+import { useSavedAddresses } from './useSavedAddresses';
 
 /** A saved place the outing is created around (it becomes the first wish). */
 export interface CreationPlace {
@@ -43,12 +51,14 @@ export interface UseCreateOutingResult {
   today: Date;
   proposals: DayProposals;
   wishes: OutingWish[];
-  /** Wishes offered on top of the general ideas, ticked or not. */
+  /** Wishes offered on top of the general ideas, ticked or not: typed, or saved addresses. */
   offeredWishes: OutingWish[];
   /** Text of the wishes field: becomes a wish when leaving the step, unless it may be a search. */
   wishQuery: string;
   setWishQuery: (query: string) => void;
   addWishTitle: (title: string) => void;
+  /** Ticks a wish with its place, which replaces the one of the same name. */
+  addPlaceWish: (wish: OutingWish) => void;
   removeWishTitle: (title: string) => void;
   title: string;
   suggestedTitle: string;
@@ -98,12 +108,14 @@ export const useCreateOuting = (
   const [today] = useState(() => new Date());
   const proposals = useDayProposals(today);
   const { days, momentsByDay } = proposals;
-  const [offeredWishes, setOfferedWishes] = useState<OutingWish[]>(() =>
+  const { addresses } = useSavedAddresses();
+  const [ownWishes, setOwnWishes] = useState<OutingWish[]>(() =>
     place
       ? addWish([], { title: place.name, placeId: place.id })
       : (repeated?.wishes ?? []).reduce<OutingWish[]>(addWish, []),
   );
-  const [wishes, setWishes] = useState<OutingWish[]>(offeredWishes);
+  const offeredWishes = savedAddressWishes(addresses).reduce(addWish, ownWishes);
+  const [wishes, setWishes] = useState<OutingWish[]>(ownWishes);
   const [wishQuery, setWishQuery] = useState('');
   /** `null` until the user types a name: the suggestion then follows the chosen day. */
   const [typedTitle, setTypedTitle] = useState<string | null>(initialTitle ?? place?.name ?? null);
@@ -132,8 +144,13 @@ export const useCreateOuting = (
       title: wishTitle,
       placeId: null,
     };
-    setOfferedWishes((current) => addWish(current, wish));
+    setOwnWishes((current) => addWish(current, wish));
     setWishes((current) => addWish(current, wish));
+  };
+
+  const addPlaceWish = (wish: OutingWish) => {
+    setOwnWishes((current) => putWish(current, wish));
+    setWishes((current) => putWish(current, wish));
   };
 
   /** Page before (-1) or after (1) the current one, which stays when there is none. */
@@ -238,6 +255,7 @@ export const useCreateOuting = (
     wishQuery,
     setWishQuery,
     addWishTitle,
+    addPlaceWish,
     removeWishTitle: (wishTitle) => setWishes((current) => removeWish(current, wishTitle)),
     title,
     suggestedTitle,

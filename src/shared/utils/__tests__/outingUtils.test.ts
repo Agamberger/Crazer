@@ -1,9 +1,18 @@
-import { isForgottenOuting, isLongPast } from '../outingUtils';
+import { isActiveOuting, isForgottenOuting, isLongPast } from '../outingUtils';
 
 const NOW = new Date(2027, 0, 9, 20);
 const hoursAgo = (hours: number) => new Date(NOW.getTime() - hours * 3_600_000).toISOString();
 
 describe('outingUtils', () => {
+  it('an outing is active until it is done or cancelled', () => {
+    expect(
+      (['draft', 'planned', 'ongoing'] as const).every((status) => isActiveOuting({ status })),
+    ).toBe(true);
+    expect((['done', 'cancelled'] as const).some((status) => isActiveOuting({ status }))).toBe(
+      false,
+    );
+  });
+
   it('an outing is long past a day after the last moment planned', () => {
     const start_date = hoursAgo(60);
     expect(isLongPast({ start_date, lasts_until: hoursAgo(24) }, NOW)).toBe(true);

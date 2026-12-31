@@ -54,6 +54,7 @@ export const CreationPage: React.FC<CreationPageProps> = ({ creation, part, scro
       query={creation.wishQuery}
       onChangeQuery={creation.setWishQuery}
       onAdd={creation.addWishTitle}
+      onAddPlace={creation.addPlaceWish}
       onRemove={creation.removeWishTitle}
       flights={flights}
     />

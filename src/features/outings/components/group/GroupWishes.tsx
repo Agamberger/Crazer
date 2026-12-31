@@ -22,7 +22,10 @@ export interface GroupWishesProps {
   wishes: ReadonlyArray<ActivityResult>;
   members: ReadonlyArray<OutingMember>;
   places: OutingPlace[];
+  /** The stub already offers them the winners of the votes. */
   isOrganizer: boolean;
+  /** Keeps wishes for everybody. */
+  canEdit: boolean;
   disabled: boolean;
   decision: UseGroupDecisionResult;
   onToggle: (activityId: string) => void;
@@ -35,6 +38,7 @@ export const GroupWishes: React.FC<GroupWishesProps> = ({
   members,
   places,
   isOrganizer,
+  canEdit,
   disabled,
   decision,
   onToggle,
@@ -87,10 +91,10 @@ export const GroupWishes: React.FC<GroupWishesProps> = ({
           testID="btn-thread-add-wish"
         />
       )}
-      {isOrganizer && (rows.length > 1 || isPicking) ? (
+      {canEdit && (rows.length > (isOrganizer ? 1 : 0) || isPicking) ? (
         <PickSwitch
           isPicking={isPicking}
-          title="Choisir autrement"
+          title={isOrganizer ? 'Choisir autrement' : 'Choisir pour tous'}
           keepTitle={keepWishesLabel(titlesOf(wishes, decision.wishIds))}
           canKeep={decision.wishIds.length > 0}
           isSaving={decision.isSaving}

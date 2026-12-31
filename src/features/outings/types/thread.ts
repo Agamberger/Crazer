@@ -10,11 +10,13 @@ export interface StepOption {
   createdAt: string;
 }
 
-/** The option a member chose for a step (one per member and per step). */
+/** An option a member wants for a step; they can want several. */
 export interface StepChoice {
   stepId: string;
   optionId: string;
   userId: string;
+  /** Once the group is split: the one they go to (one per member and per step). */
+  isGroup: boolean;
 }
 
 /** A place of the outing, with its position when it is known (never for a Google place). */

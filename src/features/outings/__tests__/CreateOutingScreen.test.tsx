@@ -4,11 +4,19 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { useFriendGroupsStore, useFriendsStore, UserSearchResult } from '@/features/profil';
 import { useToastStore } from '@/shared/store/useToastStore';
 import { CreateOutingScreen, CreateOutingScreenProps } from '../components/hub/CreateOutingScreen';
+import { savedAddressesService } from '../services/savedAddressesService';
 import { useActivityVotesStore } from '../store/useActivityVotesStore';
 import { useOutingsStore } from '../store/useOutingsStore';
 import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
 
 jest.mock('@/shared/lib/supabase', () => ({ supabase: {} }));
+jest.mock('../services/savedAddressesService', () => ({
+  savedAddressesService: { fetchMine: jest.fn(), save: jest.fn() },
+}));
+const mockSearchAddresses = jest.fn();
+jest.mock('@/features/carte/services/placeSearch', () => ({
+  getPlaceSearchProvider: () => ({ searchAddresses: mockSearchAddresses }),
+}));
 jest.mock('@/features/auth', () => ({
   useAuth: () => ({ user: { id: 'alice', fullName: 'Alice Dupont' } }),
 }));
@@ -57,6 +65,7 @@ describe('CreateOutingScreen', () => {
     jest.clearAllMocks();
     useToastStore.getState().clear();
     createOutingWithInvites.mockResolvedValue('o1');
+    jest.mocked(savedAddressesService.fetchMine).mockResolvedValue([]);
     inviteFriends.mockResolvedValue(1);
     proposeWishes.mockResolvedValue({ addedIds: [], failed: [] });
     updateOuting.mockResolvedValue({ id: 'o1' });
@@ -125,6 +134,40 @@ describe('CreateOutingScreen', () => {
     expect(proposeWishes.mock.invocationCallOrder[0]).toBeLessThan(
       inviteFriends.mock.invocationCallOrder[0],
     );
+  });
+
+  it('adds a wish at an address, and offers again the ones already saved', async () => {
+    const address = '1 rue du Test, 75001 Paris';
+    const hit = { address, latitude: 48.85, longitude: 2.35 };
+    jest
+      .mocked(savedAddressesService.fetchMine)
+      .mockResolvedValue([{ id: 'a1', name: 'Chez Zoé', address: '2 rue du Lac, 74000 Annecy' }]);
+    jest.mocked(savedAddressesService.save).mockResolvedValue('a2');
+    mockSearchAddresses.mockResolvedValue([hit]);
+    const { getByTestId, queryByTestId } = renderScreen();
+    fireEvent.press(getByTestId('ticket-wishes'));
+    await act(async () => undefined);
+    fireEvent.press(getByTestId('wish-Chez Zoé'));
+
+    fireEvent.changeText(getByTestId('input-wish'), 'Soirée chez Tom');
+    fireEvent.press(getByTestId('btn-wish-address'));
+    fireEvent.changeText(getByTestId('input-address'), '1 rue du test');
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(300);
+    });
+    fireEvent.press(getByTestId(`address-${address}`));
+    await act(async () => fireEvent.press(getByTestId('btn-submit-address')));
+    expect(savedAddressesService.save).toHaveBeenCalledWith('alice', 'Soirée chez Tom', hit);
+    expect(queryByTestId('address-sheet')).toBeNull();
+    expect(getByTestId('input-wish').props.value).toBe('');
+
+    fireEvent.press(getByTestId('btn-creation-next'));
+    fireEvent.press(getByTestId('btn-create-outing'));
+    await waitForOpening();
+    expect(proposeWishes).toHaveBeenCalledWith('o1', 'alice', [
+      { title: 'Chez Zoé', placeId: 'a1' },
+      { title: 'Soirée chez Tom', placeId: 'a2' },
+    ]);
   });
 
   it('never blocks: an outing can be created without friend, day nor wish', async () => {

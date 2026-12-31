@@ -37,7 +37,7 @@ export interface UseGroupDecisionResult {
   decideWishes: () => Promise<void>;
 }
 
-/** The choice of the organizer: the winner of the votes is proposed, anything else can be kept. */
+/** The choice for everybody: the winner of the votes is proposed, anything else can be kept. */
 export const useGroupDecision = ({
   outing,
   votes,

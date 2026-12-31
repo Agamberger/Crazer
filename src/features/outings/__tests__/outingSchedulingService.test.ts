@@ -1,4 +1,5 @@
 import { supabase } from '@/shared/lib/supabase';
+import { OutingStatus } from '@/shared/types';
 import { outingSchedulingService } from '../services/outingSchedulingService';
 
 jest.mock('@/shared/lib/supabase', () => ({
@@ -213,28 +214,61 @@ describe('outingSchedulingService', () => {
     ]);
   });
 
-  it('fetchMyInvitations retourne les sorties avec le nom de l’organisateur', async () => {
-    const outing = { id: 'outing-1', title: 'Glouglou', created_by: 'alice' };
-    const order = jest.fn().mockResolvedValue({
-      data: [
-        { invited_at: '2026-11-01', outings: outing },
+  describe('fetchMyInvitations', () => {
+    const invitedTo = (id: string, status: OutingStatus, days: string[] = []) => ({
+      invited_at: '2026-11-01',
+      outings: {
+        id,
+        title: 'Glouglou',
+        created_by: 'alice',
+        status,
+        outing_days: days.map((day) => ({ day })),
+      },
+    });
+
+    const mockInvitations = (data: unknown[]) => {
+      const order = jest.fn().mockResolvedValue({ data, error: null });
+      const eqStatus = jest.fn(() => ({ order }));
+      const eqUser = jest.fn(() => ({ eq: eqStatus }));
+      mockFrom.mockReturnValue({ select: jest.fn(() => ({ eq: eqUser })) });
+      mockRpc.mockResolvedValue({
+        data: [{ id: 'alice', full_name: 'Alice Dupont', avatar_url: 'alice.png', email: null }],
+        error: null,
+      });
+      return { eqUser, eqStatus };
+    };
+
+    it('gives the outing, who invites and the proposed days in order', async () => {
+      const { eqUser, eqStatus } = mockInvitations([
+        invitedTo('outing-1', 'draft', ['2026-11-08', '2026-11-07']),
         { invited_at: '2026-11-02', outings: null },
-      ],
-      error: null,
-    });
-    const eqStatus = jest.fn(() => ({ order }));
-    const eqUser = jest.fn(() => ({ eq: eqStatus }));
-    mockFrom.mockReturnValue({ select: jest.fn(() => ({ eq: eqUser })) });
-    mockRpc.mockResolvedValue({
-      data: [{ id: 'alice', full_name: 'Alice', avatar_url: null, email: null }],
-      error: null,
+      ]);
+
+      const invitations = await outingSchedulingService.fetchMyInvitations('bob');
+
+      expect(eqUser).toHaveBeenCalledWith('user_id', 'bob');
+      expect(eqStatus).toHaveBeenCalledWith('status', 'invited');
+      expect(invitations).toEqual([
+        {
+          outing: { id: 'outing-1', title: 'Glouglou', created_by: 'alice', status: 'draft' },
+          invitedBy: { id: 'alice', name: 'Alice Dupont', avatarUrl: 'alice.png' },
+          proposedDays: ['2026-11-07', '2026-11-08'],
+          invitedAt: '2026-11-01',
+        },
+      ]);
     });
 
-    const invitations = await outingSchedulingService.fetchMyInvitations('bob');
+    it('leaves out the outings that are over: they can no longer be answered', async () => {
+      mockInvitations([
+        invitedTo('over', 'done'),
+        invitedTo('off', 'cancelled'),
+        invitedTo('going-on', 'ongoing'),
+      ]);
 
-    expect(eqUser).toHaveBeenCalledWith('user_id', 'bob');
-    expect(eqStatus).toHaveBeenCalledWith('status', 'invited');
-    expect(invitations).toEqual([{ outing, organizerName: 'Alice', invitedAt: '2026-11-01' }]);
+      const invitations = await outingSchedulingService.fetchMyInvitations('bob');
+
+      expect(invitations.map(({ outing }) => outing.id)).toEqual(['going-on']);
+    });
   });
 
   it('fetchMyNonAttendingOutingIds retourne les sorties invitées ou refusées', async () => {

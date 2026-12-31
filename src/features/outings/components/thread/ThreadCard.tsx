@@ -12,10 +12,6 @@ export interface ThreadCardProps {
   /** Short state above the title (« À choisir ensemble », « 19:30 »…). */
   status: string;
   title: string;
-  /** Button on the right of the title. */
-  action?: React.ReactNode;
-  /** Where the group is right now: stands out from the other cards. */
-  isHighlighted?: boolean;
   children?: React.ReactNode;
   testID?: string;
 }
@@ -26,14 +22,12 @@ export const ThreadCard: React.FC<ThreadCardProps> = ({
   tone,
   status,
   title,
-  action,
-  isHighlighted = false,
   children,
   testID,
 }) => {
   const styles = useStyles();
   return (
-    <Card style={[styles.card, isHighlighted && styles.highlighted]} testID={testID}>
+    <Card style={styles.card} testID={testID}>
       <View style={styles.header}>
         <View style={[styles.mark, styles[tone]]} accessibilityElementsHidden>
           <AppText weight="bold" style={styles[`${tone}Text`]}>
@@ -46,7 +40,6 @@ export const ThreadCard: React.FC<ThreadCardProps> = ({
           </AppText>
           <AppText variant="h3">{title}</AppText>
         </View>
-        {action}
       </View>
       {children}
     </Card>
@@ -69,10 +62,6 @@ const useStyles = makeStyles(({ colors }) => ({
     alignItems: 'center',
     flexDirection: 'row',
     gap: spacing.sm + 4,
-  },
-  highlighted: {
-    borderColor: colors.primary,
-    borderWidth: 2,
   },
   mark: {
     alignItems: 'center',

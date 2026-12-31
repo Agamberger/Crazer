@@ -10,6 +10,7 @@ import { useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
 import { DayPlanning, MoveDirection, PlanningChanges } from '../types/planning';
 import { DayKey, OutingMember } from '../types/scheduling';
 import { attendingMembers, memberSlotsByDay, slotsToPayload } from '../utils/availabilityUtils';
+import { outingRights } from '../utils/outingRightsUtils';
 import {
   buildDayPlanning,
   defaultPlanningDay,
@@ -33,7 +34,8 @@ export interface UseOutingPlanningResult {
   members: OutingMember[];
   travelMin: number;
   setTravelMin: (minutes: number) => void;
-  isOrganizer: boolean;
+  /** The hours, the order and the durations can be changed by the user. */
+  canEdit: boolean;
   /** Attendees (organizer, accepted, « peut-être ») can change their own slots of a candidate day. */
   canSetMyAvailability: boolean;
   /** The current user's slots on the selected day, none when they gave none. */
@@ -109,7 +111,7 @@ export const useOutingPlanning = (outingId: string | undefined): UseOutingPlanni
     );
   }, [selectedDay, scheduling, steps, activities, startDate]);
 
-  const isOrganizer = !!userId && outing?.created_by === userId;
+  const { canEdit } = outingRights(outing, members, userId);
   const canSetMyAvailability =
     !!userId &&
     !!selectedDay &&
@@ -205,7 +207,7 @@ export const useOutingPlanning = (outingId: string | undefined): UseOutingPlanni
     members,
     travelMin,
     setTravelMin,
-    isOrganizer,
+    canEdit,
     canSetMyAvailability,
     mySlots: (selectedDay && myDaySlots[selectedDay]) || NO_SLOTS,
     isReady: !!outing && !!scheduling && !!steps,

@@ -3,31 +3,21 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText, InlineAlert } from '@/shared/components';
 import { spacing } from '@/shared/theme';
 import { UseInviteFriendsResult } from '../../hooks/useInviteFriends';
-import { UseRemindersResult } from '../../hooks/useReminders';
-import { OutingMember } from '../../types/scheduling';
 import { FriendPicker } from '../creation/FriendPicker';
 import { FriendsPlaceholder } from '../creation/FriendsPlaceholder';
-import { MembersGrid } from './MembersGrid';
 
-export interface OrganizerPeopleProps {
-  members: ReadonlyArray<OutingMember>;
-  userId: string | null;
+export interface InvitePeopleProps {
   invitation: UseInviteFriendsResult;
-  reminders: UseRemindersResult;
+  /** Who is already in the outing, above the friends to invite. */
+  children: React.ReactNode;
 }
 
 /**
- * The guests of an outing seen by its organizer: who comes, who can be reminded, and the friends to
- * invite, chosen as for a new outing. It scrolls by itself.
+ * The friends who can be added to an outing, chosen as for a new one, under the people already in
+ * it. It scrolls by itself.
  */
-export const OrganizerPeople: React.FC<OrganizerPeopleProps> = ({
-  members,
-  userId,
-  invitation,
-  reminders,
-}) => {
+export const InvitePeople: React.FC<InvitePeopleProps> = ({ invitation, children }) => {
   const { invitees, invitableFriends, feedback } = invitation;
-  const guests = <MembersGrid members={members} userId={userId} reminders={reminders} />;
   return (
     <View style={styles.container}>
       {invitableFriends.length > 0 ? (
@@ -39,14 +29,14 @@ export const OrganizerPeople: React.FC<OrganizerPeopleProps> = ({
           searchLabel="Inviter un ami"
           header={
             <View style={styles.header}>
-              {guests}
+              {children}
               <AppText variant="h3">À inviter</AppText>
             </View>
           }
         />
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
-          {guests}
+          {children}
           <FriendsPlaceholder
             status={invitation.friendsStatus}
             onRetry={invitation.retryFriends}

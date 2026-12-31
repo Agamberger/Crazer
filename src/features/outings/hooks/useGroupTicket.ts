@@ -25,7 +25,7 @@ export interface UseGroupTicketResult {
   thread: UseOutingThreadResult;
   moments: UseMomentVotesResult;
   decision: UseGroupDecisionResult;
-  /** Friends the organizer is inviting. */
+  /** Friends being invited. */
   invitation: UseInviteFriendsResult;
   tab: GroupTab;
   openTab: (tab: GroupTab) => void;
@@ -42,7 +42,7 @@ export const useGroupTicket = ({
   now,
   onProposeDays,
 }: GroupTicketInput): UseGroupTicketResult => {
-  const { isOrganizer, scheduling } = hub;
+  const { isOrganizer, rights, scheduling } = hub;
   const thread = useOutingThread(outing, scheduling, userId);
   const { members, wishes } = thread;
   const moments = useMomentVotes(outing, scheduling, userId, now);
@@ -51,7 +51,7 @@ export const useGroupTicket = ({
   const [tab, setTab] = useState<GroupTab>(outing.start_date ? 'wishes' : 'when');
   const [isAddingWish, setIsAddingWish] = useState(false);
 
-  const invitation = useInviteFriends(outing, members, isOrganizer && tab === 'who');
+  const invitation = useInviteFriends(outing, members, rights.canInvite && tab === 'who');
 
   const decision = useGroupDecision({
     outing,
@@ -112,6 +112,7 @@ export const useGroupTicket = ({
     loading: invitation.isInviting,
     testID: 'btn-hub-invite',
   };
+  const canDecide = tab === 'when' && !outing.start_date ? rights.canChooseDay : rights.canEdit;
   const isDeciding = action.kind === 'decideDay' || action.kind === 'decideWishes';
   return {
     thread,
@@ -127,7 +128,7 @@ export const useGroupTicket = ({
             title: groupActionLabel(
               action,
               isOrganizer,
-              members.find((member) => member.isOrganizer),
+              canDecide ? undefined : members.find((member) => member.isOrganizer),
               votes.map(({ day }) => day),
             ),
             icon: isDeciding ? 'checkmark' : undefined,

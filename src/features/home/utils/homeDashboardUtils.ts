@@ -1,8 +1,8 @@
 import { UNDATED_OUTING_LABEL } from '@/shared/constants/outings';
 import { OutingRow, PlannedOutingRow } from '@/shared/types';
-import { isForgottenOuting, isKeptStep } from '@/shared/utils/outingUtils';
+import { isActiveOuting, isForgottenOuting, isKeptStep } from '@/shared/utils/outingUtils';
 import { OutingInvitation } from '@/features/outings/types/scheduling';
-import { getNextOuting, isActiveOuting } from './homeUtils';
+import { getNextOuting } from './homeUtils';
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
@@ -195,7 +195,7 @@ export const getHomeAgenda = (
   const invitationEntries: HomeAgendaEntry[] = invitations.map((invitation) => ({
     outing: invitation.outing,
     invitation,
-    subtitle: `Invité par ${invitation.organizerName}`,
+    subtitle: `Invité par ${invitation.invitedBy.name}`,
   }));
   const invitedIds = new Set(invitations.map((invitation) => invitation.outing.id));
   const outingEntries: HomeAgendaEntry[] = outings

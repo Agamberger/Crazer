@@ -1,26 +1,24 @@
 import React, { useState } from 'react';
-import { StyleSheet } from 'react-native';
-import { AppText, Card, IconButton, Screen } from '@/shared/components';
+import { StyleSheet, View } from 'react-native';
+import { IconButton, Screen } from '@/shared/components';
 import { ILLUSTRATION_COLORS, radii, spacing } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
+import { StampedResponse } from '../../hooks/useGuestAnswer';
 import { useHardwareBack } from '../../hooks/useHardwareBack';
 import { useLiveTicket } from '../../hooks/useLiveTicket';
 import { UseOutingHubResult } from '../../hooks/useOutingHub';
 import { HubSection } from '../../types/hub';
-import { LiveStage } from '../../types/liveTicket';
+import { LiveRole, LiveStage } from '../../types/liveTicket';
 import { ThreadStep } from '../../types/thread';
 import { wishIllustration } from '../../utils/illustrationUtils';
 import { stepTheme, ticketStatus } from '../../utils/liveTicketUtils';
-import { GroupMenu } from '../group/GroupMenu';
-import { NextCard, NextCardProps, NextIdeas } from '../thread/NextCard';
-import { OutingMap } from '../thread/OutingMap';
+import { AnswerStamp } from '../guest/AnswerStamp';
 import { ThreadSheet, ThreadSheets } from '../thread/ThreadSheets';
 import { Ticket } from '../ticket/Ticket';
+import { TicketActions } from '../ticket/TicketFrame';
 import { TicketHeader } from '../ticket/TicketHeader';
-import { LiveMenuActions } from './LiveMenuActions';
-import { LiveNow } from './LiveNow';
-import { LivePlan } from './LivePlan';
-import { LiveStep } from './LiveStep';
+import { LiveMenu } from './LiveMenu';
+import { LiveTicketBody } from './LiveTicketBody';
 import { liveTicketParts } from './liveTicketParts';
 
 const NOW_TITLES: Record<LiveStage, string> = {
@@ -34,10 +32,27 @@ const NOW_TITLES: Record<LiveStage, string> = {
 const shownTitle = (item: ThreadStep): string =>
   item.kind === 'fixed' && item.isDecided ? stepTheme(item) : item.step.title;
 
+/** « Alice t’invite · sam. 2 janv. · 18:00 » */
+const joinStatus = (...parts: ReadonlyArray<string | null>): string =>
+  parts.filter(Boolean).join(' · ');
+
+/** What the ticket asks to somebody who has not said yes: they read it, and answer. */
+export interface TicketInvitation {
+  title: string;
+  /** « Alice t’invite », before the date. */
+  invitedBy: string;
+  /** Who comes and which days are proposed, above the programme. */
+  introduction: React.ReactNode;
+  /** The answers, instead of the next thing to do. */
+  actions: TicketActions;
+  stamp: StampedResponse | null;
+}
+
 export interface LiveTicketProps {
   outing: OutingRow;
   hub: UseOutingHubResult;
   userId: string;
+  invitation?: TicketInvitation;
   onClose: () => void;
   onOpenSection: (section: HubSection) => void;
 }
@@ -50,12 +65,12 @@ export const LiveTicket: React.FC<LiveTicketProps> = ({
   outing,
   hub,
   userId,
+  invitation,
   onClose,
   onOpenSection,
 }) => {
-  const { isOrganizer } = hub;
   const ticket = useLiveTicket(outing, hub, () => onOpenSection('when'));
-  const { thread, live, current, next, stage, view, shown } = ticket;
+  const { thread, live, current, next, stage, view } = ticket;
   const [sheet, setSheet] = useState<ThreadSheet | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const goBack = view === 'now' ? null : ticket.backToNow;
@@ -63,24 +78,15 @@ export const LiveTicket: React.FC<LiveTicketProps> = ({
   const openStep = (stepId: string) =>
     ticket.open(stepId === current?.step.id ? { kind: 'now' } : { kind: 'step', stepId });
 
-  const title = view === 'add' ? 'Et après ?' : shown ? shownTitle(shown) : NOW_TITLES[stage];
+  const role: LiveRole = invitation ? 'invitee' : hub.isOrganizer ? 'organizer' : 'guest';
+  // The invitation is about the whole outing, even when a step is in progress.
+  const shown = invitation && view === 'now' ? undefined : ticket.shown;
+  const nowTitle = invitation?.title ?? NOW_TITLES[stage];
+  const title = view === 'add' ? 'Et après ?' : shown ? shownTitle(shown) : nowTitle;
   const status = ticketStatus(outing, stage, view === 'add' ? undefined : shown, live.now);
   const illustration = shown
     ? wishIllustration(stepTheme(shown), true)
     : { icon: 'sparkles' as const, color: ILLUSTRATION_COLORS.wishes.bar };
-  const step = { thread, live, pick: ticket.pick, userId, isOrganizer, onOpenSheet: setSheet };
-
-  const add = async (action: Promise<boolean>) => {
-    if (await action) ticket.backToNow();
-  };
-  const ideas: NextCardProps = {
-    wishes: thread.wishes,
-    placedTitles: thread.steps.map(stepTheme),
-    disabled: thread.isSaving,
-    onAddWish: (id) => void add(thread.addSteps([id])),
-    onAddIdea: (idea) => void add(thread.addNext(idea, null)),
-    onOther: () => setSheet({ kind: 'add-next' }),
-  };
 
   return (
     <Screen
@@ -99,77 +105,74 @@ export const LiveTicket: React.FC<LiveTicketProps> = ({
             testID: 'btn-hub-close',
           }}
           action={
-            <IconButton
-              icon="ellipsis-horizontal"
-              accessibilityLabel="Plus d’actions"
-              onPress={() => setIsMenuOpen(true)}
-              style={styles.menuButton}
-              testID="btn-group-menu"
-            />
+            invitation ? null : (
+              <IconButton
+                icon="ellipsis-horizontal"
+                accessibilityLabel="Plus d’actions"
+                onPress={() => setIsMenuOpen(true)}
+                style={styles.menuButton}
+                testID="btn-group-menu"
+              />
+            )
           }
         />
       }
       footer={
-        <Ticket
-          parts={liveTicketParts({
-            steps: thread.steps,
-            presence: live.presence,
-            hasDate: outing.start_date !== null,
-            shownId: shown?.step.id,
-            onOpen: openStep,
-          })}
-          addition={{
-            label: 'Ajouter une étape',
-            isCurrent: view === 'add',
-            onPress: () => ticket.open({ kind: 'add' }),
-          }}
-          stub={ticket.stub}
-        />
+        <View>
+          <Ticket
+            parts={liveTicketParts({
+              steps: thread.steps,
+              presence: live.presence,
+              hasDate: outing.start_date !== null,
+              shownId: shown?.step.id,
+              onOpen: openStep,
+            })}
+            addition={
+              invitation
+                ? undefined
+                : {
+                    label: 'Ajouter une étape',
+                    isCurrent: view === 'add',
+                    onPress: () => ticket.open({ kind: 'add' }),
+                  }
+            }
+            {...(invitation?.actions ?? { stub: ticket.stub })}
+          />
+          {invitation?.stamp ? <AnswerStamp response={invitation.stamp} /> : null}
+        </View>
       }
       footerVariant="floating"
       contentStyle={styles.content}
     >
-      {status ? (
-        <AppText color="secondary" testID="live-status">
-          {status}
-        </AppText>
-      ) : null}
-      {view === 'step' && shown ? <LiveStep key={shown.step.id} item={shown} {...step} /> : null}
-      {view === 'now' && live.isLive ? (
-        <LiveNow current={current} next={next} onOpenStep={openStep} {...step} />
-      ) : null}
-      {view === 'now' && !live.isLive ? (
-        <LivePlan steps={thread.steps} startDate={outing.start_date} onOpenStep={openStep} />
-      ) : null}
-      {view === 'add' ? (
-        <Card>
-          <NextIdeas {...ideas} />
-        </Card>
-      ) : null}
-      {view === 'now' && !next ? <NextCard {...ideas} /> : null}
-      {view === 'now' ? <OutingMap places={thread.places} /> : null}
-
-      <ThreadSheets sheet={sheet} thread={thread} onClose={() => setSheet(null)} />
+      <LiveTicketBody
+        outing={outing}
+        ticket={ticket}
+        status={view === 'now' && invitation ? joinStatus(invitation.invitedBy, status) : status}
+        role={role}
+        canEdit={hub.rights.canEdit}
+        userId={userId}
+        onOpenStep={openStep}
+        onOpenSheet={setSheet}
+      >
+        {view === 'now' ? invitation?.introduction : null}
+      </LiveTicketBody>
+      <ThreadSheets
+        outing={outing}
+        now={live.now}
+        sheet={sheet}
+        thread={thread}
+        onClose={() => setSheet(null)}
+      />
       {isMenuOpen ? (
-        <GroupMenu
+        <LiveMenu
           outing={outing}
-          isOrganizer={isOrganizer}
-          onRename={hub.rename}
-          onOpenDetails={() => {
-            setIsMenuOpen(false);
-            onOpenSection('what');
-          }}
+          hub={hub}
+          live={live}
+          next={next}
+          onOpenSection={onOpenSection}
           onDeleted={onClose}
           onClose={() => setIsMenuOpen(false)}
-        >
-          <LiveMenuActions
-            live={live}
-            next={next}
-            onOpenWho={() => onOpenSection('who')}
-            onOpenWhen={() => onOpenSection('when')}
-            onDone={() => setIsMenuOpen(false)}
-          />
-        </GroupMenu>
+        />
       ) : null}
     </Screen>
   );

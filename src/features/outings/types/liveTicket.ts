@@ -24,6 +24,15 @@ export type LiveAction =
   | { kind: 'leave' }
   | { kind: 'finish' };
 
+/**
+ * Who looks at the ticket: only the first two take part, an invitee has not said yes. What a guest
+ * may change is not their role, but in the settings of the outing.
+ */
+export type LiveRole = 'organizer' | 'guest' | 'invitee';
+
+/** What the user is expected to do with the places proposed for a step. */
+export type ProposalTask = 'choose' | 'vote';
+
 /** The steps of the day, seen from where the group is. */
 export interface LiveProgress {
   current: ThreadStep | undefined;
@@ -40,3 +49,6 @@ export interface LiveSituation extends LiveProgress {
   myStatus: PresenceStatus | null;
   canEnd: boolean;
 }
+
+/** Opens the change of the hour of a step, `undefined` when the user cannot change it. */
+export type HourChange = (item: ThreadStep) => (() => void) | undefined;

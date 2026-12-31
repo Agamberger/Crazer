@@ -3,6 +3,7 @@ import { OutingMember } from '../types/scheduling';
 import { OutingPlace, StepChoicesData, StepOption } from '../types/thread';
 import {
   buildThreadSteps,
+  canSplitUp,
   joinNames,
   locatedPlaces,
   NO_STEP_CHOICES,
@@ -59,7 +60,12 @@ const place = (id: string, latitude: number | null, longitude: number | null): O
   longitude,
 });
 
-const choice = (userId: string, optionId: string) => ({ stepId: 's1', userId, optionId });
+const choice = (userId: string, optionId: string, isGroup = false) => ({
+  stepId: 's1',
+  userId,
+  optionId,
+  isGroup,
+});
 
 const MEMBERS = [
   member('alice'),
@@ -170,7 +176,17 @@ describe('buildThreadSteps', () => {
   });
 
   it('splits into groups; whoever did not choose follows the largest', () => {
-    const data = { ...DATA, choices: [...DATA.choices, choice('alice2', 'ramen')] };
+    const data = {
+      ...DATA,
+      choices: [
+        choice('alice', 'pizza', true),
+        choice('bob', 'ramen', true),
+        choice('alice2', 'ramen', true),
+        // Wanted too, but not where they go.
+        choice('alice', 'ramen'),
+        choice('bob', 'pizza'),
+      ],
+    };
     const members = [...MEMBERS, member('alice2')];
     const [item] = buildThreadSteps([step('s1', { choice_status: 'split' })], data, members, 'bob');
     if (item.kind !== 'split') throw new Error('expected a split');
@@ -183,8 +199,32 @@ describe('buildThreadSteps', () => {
   });
 
   it('goes back to the question when a single group is left', () => {
-    const data = { ...DATA, choices: [choice('alice', 'pizza')] };
+    const data = { ...DATA, choices: [choice('alice', 'pizza', true)] };
     expect(build({ choice_status: 'split' }, data).kind).toBe('poll');
+  });
+});
+
+describe('several choices for a step', () => {
+  const options = (...choices: ReturnType<typeof choice>[]) => {
+    const item = build({ choice_status: 'open' }, { ...DATA, choices });
+    if (item.kind !== 'poll') throw new Error('expected a poll');
+    return item.options;
+  };
+
+  it('counts a person under each option they want', () => {
+    const views = options(choice('bob', 'ramen'), choice('bob', 'pizza'), choice('alice', 'pizza'));
+    expect(views.map(({ voters, isMine }) => [voters.length, isMine])).toEqual([
+      [1, true],
+      [2, true],
+    ]);
+  });
+
+  it('splits up only when the same option does not suit everybody', () => {
+    expect(canSplitUp(options(choice('alice', 'pizza'), choice('bob', 'ramen')))).toBe(true);
+    expect(canSplitUp(options(choice('alice', 'pizza')))).toBe(false);
+    expect(
+      canSplitUp(options(choice('alice', 'pizza'), choice('bob', 'pizza'), choice('bob', 'ramen'))),
+    ).toBe(false);
   });
 });
 

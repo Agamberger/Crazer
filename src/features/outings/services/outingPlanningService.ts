@@ -6,7 +6,7 @@ let subscriptionCounter = 0;
 
 /** Planning of the day: placing retained activities, reordering steps. */
 export const outingPlanningService = {
-  /** Organizer only: saves new step times and places activities in one transaction. */
+  /** Saves new step times and places activities in one transaction. */
   applyPlanning: async (outingId: string, changes: PlanningChanges): Promise<void> => {
     const { error } = await supabase.rpc('apply_outing_planning', {
       p_outing_id: outingId,
@@ -20,6 +20,18 @@ export const outingPlanningService = {
         scheduled_for: p.scheduledFor,
         duration_min: p.durationMin,
       })),
+    });
+    if (error) throw new Error(error.message);
+  },
+
+  /**
+   * Moves the start of an outing later in its day; the steps it reaches are pushed.
+   * @throws Error when the caller may not change the programme, or it would be another day.
+   */
+  postponeOuting: async (outingId: string, startDate: string): Promise<void> => {
+    const { error } = await supabase.rpc('postpone_outing', {
+      p_outing_id: outingId,
+      p_start_date: startDate,
     });
     if (error) throw new Error(error.message);
   },

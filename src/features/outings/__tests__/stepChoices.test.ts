@@ -36,13 +36,20 @@ const TABLES: Record<string, unknown> = {
     },
   ],
   outing_step_votes: [
-    { step_id: 's1', option_id: 'ramen', user_id: 'bob', outing_id: 'o1', created_at: 't' },
+    {
+      step_id: 's1',
+      option_id: 'ramen',
+      user_id: 'bob',
+      outing_id: 'o1',
+      is_group: false,
+      created_at: 't',
+    },
   ],
 };
 
 const DATA = {
   options: [{ id: 'ramen', stepId: 's1', title: 'Ramen', placeId: 'p1', createdAt: 't' }],
-  choices: [{ stepId: 's1', optionId: 'ramen', userId: 'bob' }],
+  choices: [{ stepId: 's1', optionId: 'ramen', userId: 'bob', isGroup: false }],
   places: [
     {
       id: 'p1',

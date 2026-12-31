@@ -39,13 +39,13 @@ SELECT ok(
 );
 SELECT ok(
   NOT has_function_privilege('authenticated',
-    'public.enqueue_notification(uuid, text, text, text, jsonb)', 'EXECUTE'),
+    'public.enqueue_notification(uuid, text, text, text, jsonb, uuid, uuid, text, text)', 'EXECUTE'),
   'clients still cannot create any notification'
 );
 
-SELECT pg_temp.login('33333333-3333-3333-3333-333333333333');
+SELECT pg_temp.login('99999999-9999-4999-8999-999999999999');
 SELECT throws_ok(pg_temp.remind('22222222-2222-2222-2222-222222222222'), '42501', NULL,
-  'a member cannot remind a guest');
+  'somebody who does not come cannot remind a guest');
 
 SELECT pg_temp.login('11111111-1111-1111-1111-111111111111');
 SELECT throws_ok(pg_temp.remind('33333333-3333-3333-3333-333333333333'), '22023', NULL,

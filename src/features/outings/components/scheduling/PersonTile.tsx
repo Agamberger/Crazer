@@ -1,13 +1,12 @@
 import React from 'react';
 import { StyleProp, TouchableOpacity, View, ViewStyle } from 'react-native';
-import { AppText, Avatar, IconName } from '@/shared/components';
+import { AppText, Avatar, AvatarBadge, IconName } from '@/shared/components';
 import { makeStyles, opacity, spacing } from '@/shared/theme';
 import { PARTICIPANT_STATUS_CONFIG } from '@/shared/types';
 import { getFirstName } from '@/shared/utils/nameUtils';
 import { OutingMember } from '../../types/scheduling';
 import { faceColor } from '../../utils/illustrationUtils';
 import { ReminderStatus } from '../../utils/reminderUtils';
-import { PersonBadge } from './PersonBadge';
 
 const STATUS_BADGES: Partial<Record<OutingMember['status'], IconName>> = {
   accepted: 'checkmark',
@@ -57,7 +56,7 @@ export const PersonTile: React.FC<PersonTileProps> = ({ member, isMe, size, remi
           style={status === 'accepted' || status === 'maybe' ? undefined : styles.absent}
         />
         {badge ? (
-          <PersonBadge icon={badge} isHighlighted={status === 'accepted' || isReminded} />
+          <AvatarBadge icon={badge} isHighlighted={status === 'accepted' || isReminded} />
         ) : null}
       </View>
       <View>

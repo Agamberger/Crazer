@@ -9,6 +9,7 @@ import {
   OutingsCalendar,
   PendingInvitationsSection,
   useOutingSchedulingStore,
+  useOutingSummaries,
   useOutingsStore,
   useVisibleOutings,
 } from '@/features/outings';
@@ -29,6 +30,7 @@ export default function SortiesScreen() {
   const router = useRouter();
 
   const visibleOutings = useVisibleOutings();
+  const { summariesByOutingId, refresh: refreshSummaries } = useOutingSummaries();
   const isLoading = useOutingsStore((state) => state.isLoading);
   const fetchOutings = useOutingsStore((state) => state.fetchOutings);
   const invitations = useOutingSchedulingStore((state) => state.invitations);
@@ -58,13 +60,14 @@ export default function SortiesScreen() {
     try {
       await Promise.all([
         fetchOutings(),
+        refreshSummaries(),
         user ? fetchFriendsList() : Promise.resolve(),
         user?.id ? fetchInvitations(user.id) : Promise.resolve(),
       ]);
     } finally {
       setRefreshing(false);
     }
-  }, [fetchOutings, fetchFriendsList, fetchInvitations, user]);
+  }, [fetchOutings, refreshSummaries, fetchFriendsList, fetchInvitations, user]);
 
   const handleOpenOuting = (id: string) => {
     router.push({ pathname: '/outing/[id]', params: { id } });
@@ -127,7 +130,11 @@ export default function SortiesScreen() {
           data={visibleOutings}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => (
-            <OutingCard outing={item} onPress={() => handleOpenOuting(item.id)} />
+            <OutingCard
+              outing={item}
+              summary={summariesByOutingId[item.id]}
+              onPress={() => handleOpenOuting(item.id)}
+            />
           )}
           contentContainerStyle={styles.listContent}
           loading={isLoading}
@@ -157,8 +164,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   headerArea: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingBottom: spacing.md,
   },
   viewSwitch: {
     marginBottom: spacing.sm,

@@ -1,5 +1,12 @@
 import { OutingRow, PlannedOutingRow } from '@/shared/types';
-import { LiveAction, LiveProgress, LiveSituation, LiveStage } from '../types/liveTicket';
+import {
+  LiveAction,
+  LiveProgress,
+  LiveRole,
+  LiveSituation,
+  LiveStage,
+  ProposalTask,
+} from '../types/liveTicket';
 import { OptionView, ThreadStep, StepOption } from '../types/thread';
 import { toDayKey } from './availabilityUtils';
 import { isAtTicketStage } from './guestAnswerUtils';
@@ -52,6 +59,17 @@ export const keptSteps = (steps: ReadonlyArray<ThreadStep>): ThreadStep[] => {
 const awaitsMyVote = (item: ThreadStep): boolean =>
   item.kind === 'poll' && item.options.length > 0 && !item.options.some(({ isMine }) => isMine);
 
+/**
+ * What the user is expected to do with the places proposed for a step.
+ * @returns `choose` for the organizer until a place is kept, `vote` for the guests until they did,
+ * `null` when nothing is expected (or proposed).
+ */
+export const proposalTask = (item: ThreadStep, role: LiveRole): ProposalTask | null => {
+  if (item.kind !== 'poll' || item.options.length === 0 || role === 'invitee') return null;
+  if (role === 'organizer') return 'choose';
+  return awaitsMyVote(item) ? 'vote' : null;
+};
+
 /** What a step is about (« Resto »), even once it has the name of the chosen place. */
 export const stepTheme = ({ step }: ThreadStep): string => step.question_title ?? step.title;
 
@@ -66,6 +84,10 @@ export const winningOption = (options: ReadonlyArray<OptionView>): OptionView | 
   const best = options.filter(({ voters }) => most > 0 && voters.length === most);
   return best.length === 1 ? best[0] : null;
 };
+
+/** The place offered to be kept for everybody: the winner of the votes, or the only one proposed. */
+export const placeToKeep = (options: ReadonlyArray<OptionView>): StepOption | null =>
+  (options.length === 1 ? options[0] : winningOption(options))?.option ?? null;
 
 /** The main action on the day: it follows what the user says, and what is on screen. */
 export const liveAction = ({
@@ -118,17 +140,17 @@ export const keepPlaceLabel = (option: StepOption | null): string => {
 export interface LiveLabelContext {
   stage: LiveStage;
   startDate: string | null;
-  isOrganizer: boolean;
+  canChooseDay: boolean;
   now: Date;
 }
 
 export const liveActionLabel = (
   action: LiveAction,
-  { stage, startDate, isOrganizer, now }: LiveLabelContext,
+  { stage, startDate, canChooseDay, now }: LiveLabelContext,
 ): string => {
   switch (action.kind) {
     case 'chooseDay':
-      return isOrganizer ? 'Choisir le jour' : 'Dire quand je peux';
+      return canChooseDay ? 'Choisir le jour' : 'Dire quand je peux';
     case 'vote':
       return action.item.kind === 'poll' ? action.item.question : 'Choisir où on va';
     case 'wait':

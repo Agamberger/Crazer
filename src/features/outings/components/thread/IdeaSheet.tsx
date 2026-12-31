@@ -5,8 +5,11 @@ import { AppModal, Button, Chip, InlineAlert, ListItem, SearchBar } from '@/shar
 import { makeStyles, spacing } from '@/shared/theme';
 import { SubmitIdea, useIdeaSubmission } from '../../hooks/useIdeaSubmission';
 import { usePlaceIdeas } from '../../hooks/usePlaceIdeas';
+import { useSavedAddresses } from '../../hooks/useSavedAddresses';
 import { OutingPlace } from '../../types/thread';
 import { MAX_WISH_LENGTH, WISH_SUGGESTIONS } from '../../utils/wishUtils';
+import { AddressSheet } from '../address/AddressSheet';
+import { SavedAddresses } from '../address/SavedAddresses';
 import { PlacePicker } from './PlacePicker';
 
 export interface IdeaSheetProps {
@@ -15,6 +18,8 @@ export interface IdeaSheetProps {
   showSuggestions?: boolean;
   /** Places of the outing: the map opens on them. */
   around: ReadonlyArray<OutingPlace>;
+  /** Places the group already has to choose from, shown on the map. */
+  proposed?: ReadonlyArray<OutingPlace>;
   /** Kind of place the map shows first. */
   category?: PlaceCategoryFilter;
   onClose: () => void;
@@ -22,11 +27,12 @@ export interface IdeaSheetProps {
   onSubmit: SubmitIdea;
 }
 
-/** Proposes something to the group: a general idea, a place found by name, or free text. */
+/** Proposes something to the group: a general idea, a place found by name, an address, or free text. */
 export const IdeaSheet: React.FC<IdeaSheetProps> = ({
   title,
   showSuggestions = false,
   around,
+  proposed,
   category,
   onClose,
   onSubmit,
@@ -34,6 +40,8 @@ export const IdeaSheet: React.FC<IdeaSheetProps> = ({
   const styles = useStyles();
   const [query, setQuery] = useState('');
   const [isMapOpen, setIsMapOpen] = useState(false);
+  const [isAddressOpen, setIsAddressOpen] = useState(false);
+  const saved = useSavedAddresses();
   const { isSaving, hasFailed, submit } = useIdeaSubmission(onSubmit, onClose);
   const { places, isSearching } = usePlaceIdeas(query);
   const typed = query.trim();
@@ -55,14 +63,28 @@ export const IdeaSheet: React.FC<IdeaSheetProps> = ({
           accessibilityLabel="Un lieu ou une idée"
           testID="input-idea"
         />
-        <Button
-          title="Choisir sur la carte"
-          leftIcon="map-outline"
-          variant="outline"
-          disabled={isSaving}
-          onPress={() => setIsMapOpen(true)}
-          testID="btn-idea-map"
-        />
+        <View style={styles.ways}>
+          <Button
+            title="Carte"
+            accessibilityLabel="Choisir sur la carte"
+            leftIcon="map-outline"
+            variant="outline"
+            disabled={isSaving}
+            onPress={() => setIsMapOpen(true)}
+            style={styles.way}
+            testID="btn-idea-map"
+          />
+          <Button
+            title="Adresse"
+            accessibilityLabel="Proposer une adresse"
+            leftIcon="home-outline"
+            variant="outline"
+            disabled={isSaving}
+            onPress={() => setIsAddressOpen(true)}
+            style={styles.way}
+            testID="btn-idea-address"
+          />
+        </View>
         {hasFailed ? (
           <InlineAlert message="Impossible d’enregistrer cette idée. Réessaie." />
         ) : null}
@@ -91,12 +113,19 @@ export const IdeaSheet: React.FC<IdeaSheetProps> = ({
             ))}
           </View>
         ) : null}
+        <SavedAddresses
+          addresses={saved.addresses}
+          query={typed}
+          disabled={isSaving}
+          onPick={({ id, name }) => void submit(name, { kind: 'saved', placeId: id })}
+          onRemove={(id) => void saved.remove(id)}
+        />
         {places.map((place) => (
           <ListItem
             key={place.id}
             title={place.title}
             subtitle={place.address}
-            onPress={() => void submit(place.title, place)}
+            onPress={() => void submit(place.title, { kind: 'map', place })}
             testID={`idea-place-${place.id}`}
           />
         ))}
@@ -105,8 +134,18 @@ export const IdeaSheet: React.FC<IdeaSheetProps> = ({
         <PlacePicker
           title={title}
           around={around}
+          proposed={proposed}
           category={category}
           onClose={() => setIsMapOpen(false)}
+          onSubmit={onSubmit}
+          onDone={onClose}
+        />
+      ) : null}
+      {isAddressOpen ? (
+        <AddressSheet
+          initialName={typed}
+          actionTitle="Proposer"
+          onClose={() => setIsAddressOpen(false)}
           onSubmit={onSubmit}
           onDone={onClose}
         />
@@ -129,5 +168,12 @@ const useStyles = makeStyles(({ colors }) => ({
   },
   list: {
     maxHeight: 420,
+  },
+  way: {
+    flex: 1,
+  },
+  ways: {
+    flexDirection: 'row',
+    gap: spacing.sm,
   },
 }));

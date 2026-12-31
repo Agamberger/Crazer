@@ -1,5 +1,5 @@
 -- ============================================================
--- pgTAP tests: options of a step (migration outing_step_choices)
+-- pgTAP tests: options of a step (migrations outing_step_choices, outing_step_several_votes)
 -- Run: npm run db:test  (supabase test db, local stack required)
 --
 -- Seed: outing c4444… : Alice 1111… (organizer), Bob 2222… and Charlie 3333… (accepted),
@@ -9,7 +9,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
 
-SELECT plan(37);
+SELECT plan(46);
 
 CREATE FUNCTION pg_temp.login(p_user UUID) RETURNS VOID LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claims',
@@ -19,6 +19,18 @@ $$;
 CREATE FUNCTION pg_temp.option(p_title TEXT) RETURNS UUID LANGUAGE sql AS $$
   SELECT id FROM public.outing_step_options WHERE title = p_title AND step_id IN (
     'e3333333-3333-3333-3333-333333333333', 'e9999999-9999-9999-9999-999999999999');
+$$;
+-- The options a member wants at the step e3333…, and the one of their group.
+CREATE FUNCTION pg_temp.wanted(p_user UUID) RETURNS TEXT LANGUAGE sql AS $$
+  SELECT string_agg(o.title, ', ' ORDER BY o.title) FROM public.outing_step_votes v
+  JOIN public.outing_step_options o ON o.id = v.option_id
+  WHERE v.user_id = p_user AND v.step_id = 'e3333333-3333-3333-3333-333333333333';
+$$;
+CREATE FUNCTION pg_temp.my_group(p_user UUID) RETURNS TEXT LANGUAGE sql AS $$
+  SELECT string_agg(o.title, ', ') FROM public.outing_step_votes v
+  JOIN public.outing_step_options o ON o.id = v.option_id
+  WHERE v.user_id = p_user AND v.is_group
+    AND v.step_id = 'e3333333-3333-3333-3333-333333333333';
 $$;
 CREATE FUNCTION pg_temp.state() RETURNS TEXT LANGUAGE sql AS $$
   SELECT choice_status FROM public.planned_outings
@@ -34,6 +46,10 @@ VALUES
    '11111111-1111-1111-1111-111111111111'),
   ('e8888888-8888-8888-8888-888888888888', 'c2222222-2222-2222-2222-222222222222',
    'Resto', NULL, now() + INTERVAL '10 days', '11111111-1111-1111-1111-111111111111');
+
+-- Only Alice decides here; what the guests may do otherwise is in outing_rights.test.sql.
+UPDATE public.outings SET guests_can_edit = false
+WHERE id = 'c4444444-4444-4444-4444-444444444444';
 
 -- ============================================================
 -- 1. Proposing and choosing
@@ -70,13 +86,15 @@ SELECT is((SELECT count(*)::int FROM public.outing_step_votes
 SELECT public.propose_step_option('e3333333-3333-3333-3333-333333333333', 'Pizza',
   'b1111111-1111-1111-1111-111111111111');
 SELECT is((SELECT count(*)::int FROM public.outing_step_votes WHERE user_id = auth.uid()
-    AND step_id = 'e3333333-3333-3333-3333-333333333333'), 1,
-  'choose : one choice per person and per step');
+    AND step_id = 'e3333333-3333-3333-3333-333333333333'), 2,
+  'choose : a person can want several options');
+SELECT lives_ok($$ SELECT public.choose_step_option(pg_temp.option('Pizza'), true) $$,
+  'choose : wanting the same option again changes nothing');
 SELECT lives_ok($$ SELECT public.choose_step_option(pg_temp.option('Pizza'), false) $$,
   'choose : a choice can be withdrawn');
 SELECT is((SELECT count(*)::int FROM public.outing_step_votes WHERE user_id = auth.uid()
-    AND step_id = 'e3333333-3333-3333-3333-333333333333'), 0,
-  'choose : … and is removed');
+    AND step_id = 'e3333333-3333-3333-3333-333333333333'), 1,
+  'choose : … and the others are kept');
 SELECT throws_ok(
   $$ INSERT INTO public.outing_step_votes (step_id, user_id, option_id, outing_id)
      VALUES ('e3333333-3333-3333-3333-333333333333', '11111111-1111-1111-1111-111111111111',
@@ -118,12 +136,44 @@ SELECT is(
    WHERE id = 'e3333333-3333-3333-3333-333333333333'),
   row('open', NULL::uuid, NULL::uuid)::text, 'reopen : back to the question, without place');
 
+-- Bob and Charlie want Ramen; Alice wants both.
 SELECT public.choose_step_option(pg_temp.option('Pizza'), true);
+SELECT public.choose_step_option(pg_temp.option('Ramen'), true);
+SELECT throws_ok(
+  $$ SELECT public.decide_outing_step('e3333333-3333-3333-3333-333333333333') $$,
+  '22023', NULL, 'split : not when the same option suits everybody');
+
+SELECT public.choose_step_option(pg_temp.option('Ramen'), false);
+SELECT pg_temp.login('33333333-3333-3333-3333-333333333333');
+SELECT public.choose_step_option(pg_temp.option('Pizza'), true);
+RESET ROLE;
+-- Everything has the same time in one transaction.
+UPDATE public.outing_step_options SET created_at = created_at - INTERVAL '1 hour'
+WHERE id = pg_temp.option('Ramen');
+SELECT pg_temp.login('11111111-1111-1111-1111-111111111111');
+-- Ramen: Bob, Charlie. Pizza: Alice, Charlie.
 SELECT lives_ok($$ SELECT public.decide_outing_step('e3333333-3333-3333-3333-333333333333') $$,
   'split : two chosen options');
 SELECT is(pg_temp.state(), 'split', 'split : the step is split');
+SELECT is(pg_temp.my_group('33333333-3333-3333-3333-333333333333'), 'Ramen',
+  'split : level, someone who wants both goes to the first one proposed');
+SELECT is(pg_temp.my_group('11111111-1111-1111-1111-111111111111'), 'Pizza',
+  'split : the others go where they want');
 SELECT lives_ok($$ SELECT public.choose_step_option(pg_temp.option('Ramen'), true) $$,
   'split : someone can still change group');
+SELECT is(pg_temp.my_group('11111111-1111-1111-1111-111111111111'), 'Ramen',
+  'split : … and is in one group only');
+SELECT public.decide_outing_step('e3333333-3333-3333-3333-333333333333');
+SELECT is(pg_temp.my_group('11111111-1111-1111-1111-111111111111'), 'Ramen',
+  'split : splitting twice keeps the groups people joined');
+
+SELECT public.reopen_outing_step('e3333333-3333-3333-3333-333333333333');
+SELECT is((SELECT count(*)::int FROM public.outing_step_votes WHERE is_group), 0,
+  'reopen : no more groups');
+SELECT is(pg_temp.wanted('33333333-3333-3333-3333-333333333333'), 'Pizza, Ramen',
+  'reopen : everybody finds all their choices back');
+SELECT public.choose_step_option(pg_temp.option('Ramen'), false);
+SELECT public.decide_outing_step('e3333333-3333-3333-3333-333333333333');
 
 SELECT public.propose_step_option('e9999999-9999-9999-9999-999999999999', 'Tacos');
 SELECT is((SELECT place_id FROM public.outing_step_options WHERE title = 'Le Burger'),
@@ -141,7 +191,8 @@ SELECT public.propose_step_option('e3333333-3333-3333-3333-333333333333', 'Pizza
   'b2222222-2222-2222-2222-222222222222');
 SELECT is((SELECT o.place_id FROM public.outing_step_votes v
     JOIN public.outing_step_options o ON o.id = v.option_id
-    WHERE v.user_id = auth.uid() AND v.step_id = 'e3333333-3333-3333-3333-333333333333'),
+    WHERE v.user_id = auth.uid() AND v.is_group
+      AND v.step_id = 'e3333333-3333-3333-3333-333333333333'),
   'b2222222-2222-2222-2222-222222222222'::uuid,
   'propose : another place with the same name is another option');
 SELECT public.propose_step_option('e3333333-3333-3333-3333-333333333333', 'pizza',
@@ -212,6 +263,10 @@ SELECT is((SELECT count(*)::int FROM public.outing_step_options)
 SELECT throws_ok(
   $$ SELECT public.lock_outing_step('e3333333-3333-3333-3333-333333333333', false) $$,
   '42501', NULL, 'rls : the internal helper is not callable');
+SELECT throws_ok(
+  $$ SELECT public.save_step_vote(s, 'e3333333-3333-3333-3333-333333333333')
+     FROM (SELECT NULL::public.planned_outings AS s) x $$,
+  '42501', NULL, 'rls : nor is the one that saves a vote');
 
 RESET ROLE;
 DELETE FROM public.planned_outings WHERE id = 'e3333333-3333-3333-3333-333333333333';

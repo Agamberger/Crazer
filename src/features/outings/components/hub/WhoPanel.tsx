@@ -6,10 +6,11 @@ import { OutingRow } from '@/shared/types';
 import { useInviteFriends } from '../../hooks/useInviteFriends';
 import { useMyAnswer } from '../../hooks/useMyAnswer';
 import { useReminders } from '../../hooks/useReminders';
+import { OutingRights } from '../../types/outingRights';
 import { OutingMember, OutingScheduling } from '../../types/scheduling';
 import { inviteActionLabel, toTicketPerson } from '../../utils/inviteeUtils';
+import { InvitePeople } from '../scheduling/InvitePeople';
 import { MembersGrid } from '../scheduling/MembersGrid';
-import { OrganizerPeople } from '../scheduling/OrganizerPeople';
 import { MyAnswerSection } from './MyAnswerSection';
 
 export interface WhoPanelProps {
@@ -20,11 +21,12 @@ export interface WhoPanelProps {
   scheduling: OutingScheduling | null;
   userId: string | null;
   isOrganizer: boolean;
+  rights: OutingRights;
 }
 
 /**
  * « Qui vient ? » page of an outing: everybody invited with their answer; a member answers (or
- * changes their answer), the organizer invites more friends, chosen as for a new outing.
+ * changes their answer), and those who may invite add friends, chosen as for a new outing.
  */
 export const WhoPanel: React.FC<WhoPanelProps> = ({
   visible,
@@ -34,14 +36,33 @@ export const WhoPanel: React.FC<WhoPanelProps> = ({
   scheduling,
   userId,
   isOrganizer,
+  rights,
 }) => {
-  const invitation = useInviteFriends(outing, members, visible && isOrganizer);
+  const invitation = useInviteFriends(outing, members, visible && rights.canInvite);
   const myAnswer = useMyAnswer(outing, scheduling, userId, isOrganizer);
-  const reminders = useReminders(outing, visible && isOrganizer);
+  const reminders = useReminders(outing, visible && rights.canRemind);
   const { invitees } = invitation;
 
+  const people = (
+    <>
+      {myAnswer.canAnswer && myAnswer.myStatus ? (
+        <MyAnswerSection
+          myStatus={myAnswer.myStatus}
+          onAnswer={(response) => void myAnswer.answer(response)}
+          disabled={myAnswer.isSaving}
+          feedback={myAnswer.feedback}
+        />
+      ) : null}
+      <MembersGrid
+        members={members}
+        userId={userId}
+        reminders={rights.canRemind ? reminders : undefined}
+      />
+    </>
+  );
+
   const footer =
-    isOrganizer && invitees.length > 0 ? (
+    rights.canInvite && invitees.length > 0 ? (
       <Button
         title={inviteActionLabel(invitees.map(toTicketPerson))}
         fullWidth
@@ -61,25 +82,10 @@ export const WhoPanel: React.FC<WhoPanelProps> = ({
       footer={footer}
       testID="hub-who-panel"
     >
-      {isOrganizer ? (
-        <OrganizerPeople
-          members={members}
-          userId={userId}
-          invitation={invitation}
-          reminders={reminders}
-        />
+      {rights.canInvite ? (
+        <InvitePeople invitation={invitation}>{people}</InvitePeople>
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
-          {myAnswer.canAnswer && myAnswer.myStatus ? (
-            <MyAnswerSection
-              myStatus={myAnswer.myStatus}
-              onAnswer={(response) => void myAnswer.answer(response)}
-              disabled={myAnswer.isSaving}
-              feedback={myAnswer.feedback}
-            />
-          ) : null}
-          <MembersGrid members={members} userId={userId} />
-        </ScrollView>
+        <ScrollView contentContainerStyle={styles.content}>{people}</ScrollView>
       )}
     </AppModal>
   );

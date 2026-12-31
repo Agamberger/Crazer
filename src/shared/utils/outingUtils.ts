@@ -14,6 +14,10 @@ export const isLongPast = (
   return lastMoment !== null && now.getTime() - new Date(lastMoment).getTime() >= DAY_MS;
 };
 
+/** Neither done nor cancelled: it can still be answered and completed. */
+export const isActiveOuting = ({ status }: Pick<OutingRow, 'status'>): boolean =>
+  status !== 'done' && status !== 'cancelled';
+
 /** Started long ago and never finished: no longer happening. */
 export const isForgottenOuting = (
   outing: Pick<OutingRow, 'status' | 'start_date' | 'lasts_until'>,

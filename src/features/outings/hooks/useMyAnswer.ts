@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { toast } from '@/shared/store/useToastStore';
 import { OutingRow, ParticipantStatus } from '@/shared/types';
+import { isActiveOuting } from '@/shared/utils/outingUtils';
 import { InvitationResponse, useOutingSchedulingStore } from '../store/useOutingSchedulingStore';
 import { OutingScheduling } from '../types/scheduling';
 import { memberSlotsByDay, slotsToPayload } from '../utils/availabilityUtils';
@@ -26,19 +26,17 @@ const SUCCESS_MESSAGES: Record<InvitationResponse, string> = {
 const FAILURE_MESSAGE = 'Impossible d’enregistrer ta réponse. Réessaie.';
 
 /**
- * The user's own answer to the outing, from the outing's page or its « Qui ? » panel.
+ * The user's own answer to the outing, from its « Qui ? » panel.
  * @param outing the outing.
  * @param scheduling its members and availabilities (`null` while loading).
  * @param userId the current user.
  * @param isOrganizer the organizer always comes and does not answer.
- * @param notify also shows the result as a toast (on the outing's page; hidden by a panel).
  */
 export const useMyAnswer = (
   outing: Pick<OutingRow, 'id' | 'created_by' | 'status'>,
   scheduling: OutingScheduling | null,
   userId: string | null,
   isOrganizer: boolean,
-  notify = false,
 ): UseMyAnswerResult => {
   const respondToInvitation = useOutingSchedulingStore((state) => state.respondToInvitation);
   const fetchScheduling = useOutingSchedulingStore((state) => state.fetchScheduling);
@@ -47,7 +45,7 @@ export const useMyAnswer = (
 
   const me = scheduling?.members.find((member) => member.userId === userId);
   const myStatus = isOrganizer || !me ? null : me.status;
-  const canAnswer = myStatus !== null && outing.status !== 'done' && outing.status !== 'cancelled';
+  const canAnswer = myStatus !== null && isActiveOuting(outing);
 
   const answer = async (response: InvitationResponse) => {
     if (!scheduling || !userId || !canAnswer || response === myStatus) return;
@@ -56,10 +54,8 @@ export const useMyAnswer = (
       await respondToInvitation(outing.id, response, slotsToPayload(Object.keys(mySlots), mySlots));
       await fetchScheduling(outing);
       setFeedback({ tone: 'success', message: SUCCESS_MESSAGES[response] });
-      if (notify) toast.success(SUCCESS_MESSAGES[response]);
     } catch {
       setFeedback({ tone: 'error', message: FAILURE_MESSAGE });
-      if (notify) toast.error(FAILURE_MESSAGE, { title: 'Erreur' });
     }
   };
 

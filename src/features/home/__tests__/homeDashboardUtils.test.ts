@@ -20,6 +20,9 @@ const outing = (overrides: Partial<OutingRow>): OutingRow => ({
   created_by: 'me',
   status: 'planned',
   cover_image: null,
+  guests_can_edit: true,
+  guests_can_choose_day: false,
+  guests_can_invite: false,
   outing_type: null,
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
@@ -194,7 +197,8 @@ describe('getHomeAgenda', () => {
       title: 'Halloween',
       start_date: new Date(2026, 9, 31, 20).toISOString(),
     }),
-    organizerName: 'Inès',
+    invitedBy: { id: 'ines', name: 'Inès', avatarUrl: null },
+    proposedDays: [],
     invitedAt: '2026-10-01T00:00:00Z',
   };
 

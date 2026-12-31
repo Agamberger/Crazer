@@ -105,7 +105,7 @@ export const PlacePicker: React.FC<PlacePickerProps> = ({
             <Button
               title={isProposed ? 'Je choisis ce lieu' : 'Proposer ce lieu'}
               loading={isSaving}
-              onPress={() => void submit(selected.title, selected)}
+              onPress={() => void submit(selected.title, { kind: 'map', place: selected })}
               style={styles.button}
               testID="btn-pick-place"
             />

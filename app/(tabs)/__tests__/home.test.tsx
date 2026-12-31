@@ -2,20 +2,12 @@ import React from 'react';
 import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { useRouter } from 'expo-router';
 import HomeScreen from '../index';
+import { AppNotification, useNotificationCenterStore } from '@/features/notifications';
 import { outingService, useOutingSchedulingStore, useOutingsStore } from '@/features/outings';
 import { useToastStore } from '@/shared/store/useToastStore';
 import { OutingRow } from '@/shared/types';
 
 jest.mock('@/shared/lib/supabase', () => ({ supabase: {} }));
-
-const mockPendingRequests: { id: string }[] = [];
-
-jest.mock('@/features/profil', () => ({
-  useFriends: () => ({
-    pendingRequests: mockPendingRequests,
-    fetchFriendsList: jest.fn(),
-  }),
-}));
 
 jest.mock('@/features/auth', () => ({
   useAuth: () => ({
@@ -33,6 +25,9 @@ const makeOuting = (overrides: Partial<OutingRow>): OutingRow => ({
   created_by: 'user-1',
   status: 'planned',
   cover_image: null,
+  guests_can_edit: true,
+  guests_can_choose_day: false,
+  guests_can_invite: false,
   outing_type: null,
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
@@ -50,7 +45,7 @@ describe('HomeScreen (Accueil)', () => {
     jest.clearAllMocks();
     mockFetchOutings.mockReset();
     mockCreateOuting.mockReset();
-    mockPendingRequests.length = 0;
+    useNotificationCenterStore.setState({ notifications: [] });
     useToastStore.getState().clear();
     jest.spyOn(outingService, 'fetchPlannedOutings').mockResolvedValue([]);
     useOutingsStore.setState({
@@ -170,7 +165,8 @@ describe('HomeScreen (Accueil)', () => {
       invitations: [
         {
           outing: makeOuting({ id: 'invited-outing', title: 'Glouglou', status: 'draft' }),
-          organizerName: 'Macéo',
+          invitedBy: { id: 'maceo', name: 'Macéo', avatarUrl: null },
+          proposedDays: [],
           invitedAt: '2026-11-01T10:00:00Z',
         },
       ],
@@ -250,23 +246,31 @@ describe('HomeScreen (Accueil)', () => {
     expect(queryByText('Refusée')).toBeNull();
   });
 
-  test('la cloche compte invitations et demandes d’ami, et mène à l’onglet Sorties', () => {
-    mockPendingRequests.push({ id: 'r1' }, { id: 'r2' });
-    useOutingSchedulingStore.setState({
-      invitations: [
-        {
-          outing: makeOuting({ id: 'inv', status: 'draft' }),
-          organizerName: 'Macéo',
-          invitedAt: '2026-11-01T10:00:00Z',
-        },
+  test('la cloche compte les notifications non lues et ouvre leur écran', () => {
+    const notification: AppNotification = {
+      id: 'n1',
+      type: 'outing_answer',
+      body: 'Bob vient à « Bowling ».',
+      at: null,
+      route: '/outing/o',
+      createdAt: '2026-11-01T10:00:00Z',
+      isRead: false,
+      actor: null,
+    };
+    useNotificationCenterStore.setState({
+      notifications: [
+        notification,
+        { ...notification, id: 'n2' },
+        { ...notification, id: 'n3', isRead: true },
       ],
     });
     const { getByTestId } = render(<HomeScreen />);
 
-    expect(getByTestId('home-notifications-count')).toHaveTextContent('3');
+    expect(getByTestId('home-notifications-count')).toHaveTextContent('2');
+    expect(getByTestId('home-notifications')).toHaveAccessibleName('Notifications, 2 non lues');
 
     fireEvent.press(getByTestId('home-notifications'));
-    expect(router.push).toHaveBeenCalledWith('/(tabs)/sorties');
+    expect(router.push).toHaveBeenCalledWith('/notifications');
   });
 
   test('affiche les deux cartes de stats quand il y a des sorties', () => {

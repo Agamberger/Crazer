@@ -11,7 +11,7 @@ const FACE_SIZE = 60;
 export interface MembersGridProps {
   members: ReadonlyArray<OutingMember>;
   userId: string | null;
-  /** Lets the organizer ask the guests for their answer. */
+  /** Lets the user ask the guests for their answer. */
   reminders?: UseRemindersResult;
 }
 

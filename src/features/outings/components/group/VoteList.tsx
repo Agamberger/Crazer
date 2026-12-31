@@ -13,6 +13,8 @@ export interface VoteListProps {
   isSplit?: boolean;
   /** Off when the lines carry another number. */
   showRanks?: boolean;
+  /** Nothing to tick: the choices are only read. */
+  isReadOnly?: boolean;
   disabled: boolean;
 }
 
@@ -21,6 +23,7 @@ export const VoteList: React.FC<VoteListProps> = ({
   rows,
   isSplit = false,
   showRanks = true,
+  isReadOnly = false,
   disabled,
 }) => {
   const { ranking, moves } = useSettledRanking(
@@ -50,6 +53,7 @@ export const VoteList: React.FC<VoteListProps> = ({
               move={moves[id]}
               isLeading={isLeading}
               isColored={isLeading || (isSplit && row.voters.length > 0)}
+              isReadOnly={isReadOnly}
               disabled={disabled}
             />
           </SlidingLine>

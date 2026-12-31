@@ -100,7 +100,7 @@ export interface GroupSituation {
   hasMyDay: boolean;
   wishCount: number;
   hasMyWish: boolean;
-  /** What the organizer is about to keep. */
+  /** What is about to be kept for everybody. */
   choice: MomentChoice | null;
   keptTitles: ReadonlyArray<string>;
   isPicking: boolean;
@@ -121,7 +121,8 @@ const organizerAction = (situation: GroupSituation): GroupAction => {
 };
 
 const memberAction = (situation: GroupSituation): GroupAction => {
-  const { tab, hasDate, hasDays, hasMyDay, wishCount, hasMyWish } = situation;
+  const { tab, hasDate, hasDays, hasMyDay, wishCount, hasMyWish, isPicking } = situation;
+  if (isPicking && tab !== 'who') return { kind: 'waitForPick', tab };
   if (!hasDate && hasDays && !hasMyDay) {
     return tab === 'when' ? { kind: 'takeAllDays' } : { kind: 'open', tab: 'when' };
   }
@@ -131,15 +132,21 @@ const memberAction = (situation: GroupSituation): GroupAction => {
   return { kind: 'wait' };
 };
 
-/** What the stub offers: a member says what suits them, the organizer moves the outing forward. */
+/**
+ * What the stub offers: a member says what suits them, the organizer moves the outing forward. A
+ * member who may decide too does it from the part itself, not in one tap right after their vote.
+ */
 export const groupAction = (situation: GroupSituation): GroupAction =>
   situation.isOrganizer ? organizerAction(situation) : memberAction(situation);
 
-/** Text of the stub. */
+/**
+ * Text of the stub.
+ * @param decider who decides, when the user cannot.
+ */
 export const groupActionLabel = (
   action: GroupAction,
   isOrganizer: boolean,
-  organizer: OutingMember | undefined,
+  decider: OutingMember | undefined,
   proposedDays: ReadonlyArray<DayKey> = [],
 ): string => {
   switch (action.kind) {
@@ -164,6 +171,6 @@ export const groupActionLabel = (
     case 'waitForPick':
       return action.tab === 'when' ? 'Choix du moment en cours' : 'Choix des envies en cours';
     case 'wait':
-      return organizer ? `C’est noté, ${getFirstName(organizer.displayName)} décide` : 'C’est noté';
+      return decider ? `C’est noté, ${getFirstName(decider.displayName)} décide` : 'C’est noté';
   }
 };

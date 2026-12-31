@@ -16,7 +16,7 @@ export const MAX_WEEK_OFFSET = 48;
 const addDays = (date: Date, count: number): Date =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate() + count);
 
-const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+export const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** Days since Monday, the first day of the week. */
 const weekdayIndex = (date: Date): number => (date.getDay() + 6) % DAYS_PER_WEEK;

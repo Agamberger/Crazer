@@ -1,20 +1,16 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Screen } from '@/shared/components';
-import { ILLUSTRATION_COLORS } from '@/shared/theme';
+import { ILLUSTRATION_COLORS, spacing } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
 import { useActivityVotes } from '../../hooks/useActivityVotes';
 import { useGuestAnswer } from '../../hooks/useGuestAnswer';
 import { OutingScheduling } from '../../types/scheduling';
-import {
-  comeActionLabel,
-  invitedByLabel,
-  memberToTicketPerson,
-} from '../../utils/guestAnswerUtils';
-import { upcomingDays } from '../../utils/momentUtils';
+import { comeActionLabel, invitationFor, invitedByLabel } from '../../utils/guestAnswerUtils';
 import { TicketFrame } from '../ticket/TicketFrame';
 import { TicketHeader } from '../ticket/TicketHeader';
 import { UnfoldedTicket } from '../ticket/UnfoldedTicket';
+import { answerActions } from './answerActions';
 import { AnswerStamp } from './AnswerStamp';
 import { GuestPeople } from './GuestPeople';
 import { GuestTicketBody } from './GuestTicketBody';
@@ -45,17 +41,13 @@ export const GuestInvitation: React.FC<GuestInvitationProps> = ({
   onHold,
 }) => {
   const { pool } = useActivityVotes(outing.id);
-  const scheduling = useMemo(
-    () => ({ ...allScheduling, days: upcomingDays(allScheduling.days, now) }),
-    [allScheduling, now],
+  const { scheduling, organizer, invitedBy, coming, hasDeclined } = useMemo(
+    () => invitationFor(allScheduling, userId, now),
+    [allScheduling, userId, now],
   );
   // In the order they were proposed: the tiles must not move while the others vote.
   const wishes = [...pool].sort((a, b) => a.activity.createdAt.localeCompare(b.activity.createdAt));
   const choice = useGuestAnswer({ outing, scheduling, wishes, userId, onHold });
-  const { members } = scheduling;
-  const organizer = members.find(({ isOrganizer }) => isOrganizer);
-  const coming = members.filter((m) => m.status === 'accepted' && m.userId !== userId);
-  const hasDeclined = members.some((m) => m.userId === userId && m.status === 'declined');
   const isBusy = choice.isSaving || choice.stamp !== null;
 
   return (
@@ -65,7 +57,7 @@ export const GuestInvitation: React.FC<GuestInvitationProps> = ({
       header={
         <TicketHeader
           title={hasDeclined ? 'Dommage !' : 'Tu viens ?'}
-          context={hasDeclined ? 'C’est noté, tu ne viens pas' : invitedByLabel(organizer)}
+          context={hasDeclined ? 'C’est noté, tu ne viens pas' : invitedByLabel(invitedBy?.name)}
           drawing={{
             icon: 'people',
             color: hasDeclined ? null : ILLUSTRATION_COLORS.faces[0],
@@ -79,42 +71,22 @@ export const GuestInvitation: React.FC<GuestInvitationProps> = ({
         />
       }
     >
-      <GuestPeople people={coming.map(memberToTicketPerson)} onOpen={onOpenWho} />
+      <GuestPeople people={coming} onOpen={onOpenWho} style={styles.people} />
       <View style={styles.bottom}>
         <TicketFrame
           style={styles.frame}
           testID="guest-ticket"
-          stub={{
-            title: hasDeclined
-              ? 'Finalement, je viens'
-              : comeActionLabel(choice.selectedDays, scheduling.days),
-            onPress: () => void choice.answer('accepted'),
-            loading: choice.isSaving,
-            testID: 'answer-accepted',
-          }}
-          secondaryStyle={choice.stamp ? styles.hidden : undefined}
-          secondaryActions={
-            hasDeclined
-              ? []
-              : [
-                  {
-                    title: 'Peut-être',
-                    onPress: () => void choice.answer('maybe'),
-                    testID: 'answer-maybe',
-                  },
-                  {
-                    title: 'Je ne peux pas',
-                    onPress: () => void choice.answer('declined'),
-                    testID: 'answer-declined',
-                  },
-                ]
-          }
+          {...answerActions(
+            choice,
+            hasDeclined,
+            comeActionLabel(choice.selectedDays, scheduling.days),
+          )}
         >
           <View style={[styles.ticket, hasDeclined && !choice.hasChosen && styles.faded]}>
             <UnfoldedTicket testID="guest-ticket-body">
               <GuestTicketBody
                 outing={outing}
-                organizer={organizer && memberToTicketPerson(organizer)}
+                organizer={organizer}
                 scheduling={scheduling}
                 wishes={wishes}
                 choice={choice}
@@ -140,9 +112,9 @@ const styles = StyleSheet.create({
   frame: {
     flexShrink: 1,
   },
-  /** Keeps its room, so that the ticket does not move under the stamp. */
-  hidden: {
-    opacity: 0,
+  people: {
+    marginBottom: spacing.sm,
+    marginHorizontal: spacing.md,
   },
   ticket: {
     flexShrink: 1,

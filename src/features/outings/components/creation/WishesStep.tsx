@@ -1,11 +1,12 @@
-import { Ionicons } from '@expo/vector-icons';
-import React, { useRef } from 'react';
-import { TextInput, TouchableOpacity, View, ViewStyle } from 'react-native';
-import { AppText, Button, SearchBar } from '@/shared/components';
-import { iconSizes, makeStyles, opacity, radii, spacing, useTheme } from '@/shared/theme';
+import React, { useRef, useState } from 'react';
+import { StyleSheet, TextInput, View, ViewStyle } from 'react-native';
+import { Button, SearchBar } from '@/shared/components';
+import { spacing } from '@/shared/theme';
 import { TicketFlights } from '../../hooks/useTicketFlights';
 import { OutingWish } from '../../types/creation';
 import { isSameWish, MAX_WISH_LENGTH, resolveTypedWish, searchWishes } from '../../utils/wishUtils';
+import { AddressSheet } from '../address/AddressSheet';
+import { AddWishTile } from './AddWishTile';
 import { WishTile } from './WishTile';
 
 const COLUMNS = 3;
@@ -26,6 +27,7 @@ export interface WishesStepProps {
   query: string;
   onChangeQuery: (query: string) => void;
   onAdd: (title: string) => void;
+  onAddPlace: (wish: OutingWish) => void;
   onRemove: (title: string) => void;
   flights: TicketFlights;
 }
@@ -37,12 +39,12 @@ export const WishesStep: React.FC<WishesStepProps> = ({
   query,
   onChangeQuery,
   onAdd,
+  onAddPlace,
   onRemove,
   flights,
 }) => {
-  const styles = useStyles();
-  const { colors } = useTheme();
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const [isAddressOpen, setIsAddressOpen] = useState(false);
   const typed = query.trim();
   const options = searchWishes(offeredWishes, query);
   const isNew = typed.length > 0 && !options.some(({ title }) => isSameWish(title, typed));
@@ -61,20 +63,17 @@ export const WishesStep: React.FC<WishesStepProps> = ({
     if (title) add(title);
   };
 
-  const otherIdea = (
-    <TouchableOpacity
-      style={[styles.other, spanColumns(COLUMNS - (options.length % COLUMNS))]}
-      onPress={() => input.current?.focus()}
-      activeOpacity={opacity.pressed}
-      accessibilityRole="button"
-      accessibilityLabel="Autre idée"
-      testID="btn-other-wish"
-    >
-      <Ionicons name="add" size={iconSizes.lg} color={colors.textSecondary} />
-      <AppText weight="bold" color="secondary">
-        Autre idée
-      </AppText>
-    </TouchableOpacity>
+  const openAddress = () => setIsAddressOpen(true);
+  const freeColumns = COLUMNS - (options.length % COLUMNS);
+  const hasRoomForBoth = freeColumns > 1;
+  const addressTile = (columns: number) => (
+    <AddWishTile
+      title="Une adresse"
+      icon="home-outline"
+      onPress={openAddress}
+      style={spanColumns(columns)}
+      testID="btn-wish-address"
+    />
   );
 
   return (
@@ -100,6 +99,15 @@ export const WishesStep: React.FC<WishesStepProps> = ({
           testID="btn-add-wish"
         />
       ) : null}
+      {typed ? (
+        <Button
+          title="Ajouter une adresse"
+          variant="outline"
+          leftIcon="home-outline"
+          onPress={openAddress}
+          testID="btn-wish-address"
+        />
+      ) : null}
       {rows.map((row, index) => {
         const isLast = index === rows.length - 1;
         if (row.length === 0 && typed) return null;
@@ -121,28 +129,43 @@ export const WishesStep: React.FC<WishesStepProps> = ({
                 />
               );
             })}
-            {isLast && !typed ? otherIdea : null}
+            {isLast && !typed ? (
+              <AddWishTile
+                title="Autre idée"
+                icon="add"
+                onPress={() => input.current?.focus()}
+                style={spanColumns(1)}
+                testID="btn-other-wish"
+              />
+            ) : null}
+            {isLast && !typed && hasRoomForBoth ? addressTile(freeColumns - 1) : null}
             {isLast && typed ? <View style={spanColumns(COLUMNS - row.length)} /> : null}
           </View>
         );
       })}
+      {typed || hasRoomForBoth ? null : <View style={styles.row}>{addressTile(COLUMNS)}</View>}
+      {isAddressOpen ? (
+        <AddressSheet
+          initialName={typed}
+          actionTitle="Ajouter"
+          onClose={() => setIsAddressOpen(false)}
+          onSubmit={async (title, placeId) => {
+            onAddPlace({ title, placeId });
+            return true;
+          }}
+          onDone={() => {
+            setIsAddressOpen(false);
+            onChangeQuery('');
+          }}
+        />
+      ) : null}
     </View>
   );
 };
 
-const useStyles = makeStyles(({ colors }) => ({
+const styles = StyleSheet.create({
   container: {
     gap: GAP,
-  },
-  other: {
-    alignItems: 'center',
-    borderColor: colors.border,
-    borderRadius: radii.xl,
-    borderStyle: 'dashed',
-    borderWidth: 2,
-    gap: spacing.xs,
-    justifyContent: 'center',
-    minHeight: 86,
   },
   row: {
     flexDirection: 'row',
@@ -152,4 +175,4 @@ const useStyles = makeStyles(({ colors }) => ({
     marginBottom: spacing.xs,
     minHeight: 50,
   },
-}));
+});

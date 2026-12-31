@@ -22,6 +22,9 @@ const OUTING: OutingRow = {
   created_by: 'alice',
   status: 'draft',
   cover_image: null,
+  guests_can_edit: true,
+  guests_can_choose_day: false,
+  guests_can_invite: false,
   outing_type: null,
   created_at: '2026-11-01T00:00:00Z',
   updated_at: '2026-11-01T00:00:00Z',
@@ -57,7 +60,7 @@ const RECAPS: DayRecap[] = [
 
 const saveDays = jest.fn();
 const saveMySlots = jest.fn();
-const updateOuting = jest.fn();
+const setOutingDate = jest.fn();
 const onClose = jest.fn();
 
 const renderPanel = (overrides: Partial<WhenPanelProps> = {}) =>
@@ -70,7 +73,7 @@ const renderPanel = (overrides: Partial<WhenPanelProps> = {}) =>
       recaps={RECAPS}
       pendingCount={0}
       userId="alice"
-      isOrganizer
+      canChooseDay
       {...overrides}
     />,
   );
@@ -78,7 +81,7 @@ const renderPanel = (overrides: Partial<WhenPanelProps> = {}) =>
 beforeEach(() => {
   jest.clearAllMocks();
   useOutingSchedulingStore.setState({ saveDays, saveMySlots, isSubmitting: false });
-  useOutingsStore.setState({ updateOuting });
+  useOutingsStore.setState({ setOutingDate });
   saveDays.mockImplementation(async (_outing: OutingRow, changes: DayChanges) =>
     applyDayChanges(SCHEDULING.days, changes),
   );
@@ -125,7 +128,7 @@ describe('WhenPanel', () => {
       recaps: RECAPS,
       pendingCount: 0,
       userId: 'alice',
-      isOrganizer: true,
+      canChooseDay: true,
     };
     const withDay3 = { ...SCHEDULING, days: [DAY_1, DAY_2, DAY_3] };
 
@@ -165,7 +168,7 @@ describe('WhenPanel', () => {
   });
 
   it('un membre ne modifie que ses dispos', async () => {
-    const { getByTestId, queryByTestId } = renderPanel({ userId: 'bob', isOrganizer: false });
+    const { getByTestId, queryByTestId } = renderPanel({ userId: 'bob', canChooseDay: false });
     expect(queryByTestId('when-calendar')).toBeNull();
     expect(getByTestId('when-days')).toBeTruthy();
     expect(queryByTestId(`btn-choose-day-${DAY_1}`)).toBeNull();
@@ -185,7 +188,7 @@ describe('WhenPanel', () => {
       ...SCHEDULING,
       availabilities: [{ userId: 'alice', day: DAY_1, ...morning }],
     };
-    const { getByTestId } = renderPanel({ scheduling, userId: 'bob', isOrganizer: false });
+    const { getByTestId } = renderPanel({ scheduling, userId: 'bob', canChooseDay: false });
     fireEvent.press(getByTestId(`my-day-${DAY_1}`));
     await act(async () => {
       fireEvent.press(getByTestId('btn-when-save'));
@@ -194,7 +197,7 @@ describe('WhenPanel', () => {
   });
 
   it('un invité qui n’a pas répondu ne donne pas de dispos', () => {
-    const { getByText, queryByTestId } = renderPanel({ userId: 'charlie', isOrganizer: false });
+    const { getByText, queryByTestId } = renderPanel({ userId: 'charlie', canChooseDay: false });
     expect(getByText('Réponds à l’invitation pour donner tes dispos.')).toBeTruthy();
     expect(queryByTestId(`my-day-${DAY_1}`)).toBeNull();
   });
@@ -239,31 +242,28 @@ describe('WhenPanel', () => {
   });
 
   it('choisir un jour planifie la sortie au début du créneau commun', async () => {
-    updateOuting.mockResolvedValue({ ...OUTING, status: 'planned' });
+    setOutingDate.mockResolvedValue({ ...OUTING, status: 'planned' });
     const { getByTestId } = renderPanel();
     await act(async () => {
       fireEvent.press(getByTestId(`btn-choose-day-${DAY_1}`));
     });
-    expect(updateOuting).toHaveBeenCalledWith('o1', {
-      start_date: buildStartDate(DAY_1, '18:00'),
-      status: 'planned',
-    });
+    expect(setOutingDate).toHaveBeenCalledWith('o1', buildStartDate(DAY_1, '18:00'));
     expect(getByTestId('when-feedback')).toHaveTextContent(/La sortie est planifiée\./);
   });
 
   it('demande confirmation si des invités n’ont pas répondu', async () => {
-    updateOuting.mockResolvedValue({ ...OUTING, status: 'planned' });
+    setOutingDate.mockResolvedValue({ ...OUTING, status: 'planned' });
     const { getByTestId, getByText } = renderPanel({ pendingCount: 1 });
     fireEvent.press(getByTestId(`btn-choose-day-${DAY_1}`));
-    expect(updateOuting).not.toHaveBeenCalled();
+    expect(setOutingDate).not.toHaveBeenCalled();
     await act(async () => {
       fireEvent.press(getByText('Planifier quand même'));
     });
-    expect(updateOuting).toHaveBeenCalled();
+    expect(setOutingDate).toHaveBeenCalled();
   });
 
-  it('une fois la date choisie, l’organisateur peut changer de jour', async () => {
-    updateOuting.mockResolvedValue({ ...OUTING });
+  it('une fois la date choisie, on peut changer de jour', async () => {
+    setOutingDate.mockResolvedValue({ ...OUTING });
     const { getByTestId, queryByTestId } = renderPanel({
       outing: { ...OUTING, start_date: '2099-06-10T16:00:00.000Z', status: 'planned' },
     });
@@ -274,7 +274,7 @@ describe('WhenPanel', () => {
     await act(async () => {
       fireEvent.press(getByTestId('btn-when-clear-day'));
     });
-    expect(updateOuting).toHaveBeenCalledWith('o1', { start_date: null, status: 'draft' });
+    expect(setOutingDate).toHaveBeenCalledWith('o1', null);
     expect(getByTestId('when-feedback')).toHaveTextContent(/La date est retirée/);
   });
 
@@ -285,7 +285,7 @@ describe('WhenPanel', () => {
       recaps: RECAPS,
       pendingCount: 0,
       userId: 'alice',
-      isOrganizer: true,
+      canChooseDay: true,
     };
     const { getByTestId, rerender } = render(<WhenPanel visible scheduling={null} {...props} />);
     expect(getByTestId('btn-when-save')).toBeDisabled();
@@ -297,7 +297,7 @@ describe('WhenPanel', () => {
   });
 
   it('signale dans le panneau un jour qui n’a pas pu être choisi', async () => {
-    updateOuting.mockResolvedValue(null);
+    setOutingDate.mockResolvedValue(null);
     const { getByTestId } = renderPanel();
     await act(async () => {
       fireEvent.press(getByTestId(`btn-choose-day-${DAY_1}`));
@@ -317,7 +317,7 @@ describe('WhenPanel', () => {
       recaps: RECAPS,
       pendingCount: 0,
       userId: 'alice',
-      isOrganizer: true,
+      canChooseDay: true,
     };
     rerender(<WhenPanel visible={false} {...props} />);
     rerender(<WhenPanel visible {...props} />);

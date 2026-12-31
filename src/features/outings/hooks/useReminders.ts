@@ -14,7 +14,7 @@ export interface UseRemindersResult {
 }
 
 /**
- * Reminders the organizer sends to the guests who have not answered.
+ * Reminders sent to the guests who have not answered.
  * @param enabled follows the time only while the guests are on screen.
  */
 export const useReminders = (

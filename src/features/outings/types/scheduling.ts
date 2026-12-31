@@ -1,5 +1,6 @@
 import { TimeRange } from '@/shared/components';
 import { OutingRow, OutingType, ParticipantStatus } from '@/shared/types';
+import { TicketPerson } from './creation';
 
 /** Local calendar day, formatted `YYYY-MM-DD`. */
 export type DayKey = string;
@@ -27,7 +28,9 @@ export interface OutingMember {
   avatarUrl: string | null;
   status: ParticipantStatus;
   isOrganizer: boolean;
-  /** Last time the organizer asked for their answer, if ever. */
+  /** Who invited them, when it was not the organizer. */
+  invitedBy?: string;
+  /** Last time they were asked for their answer, if ever. */
   remindedAt?: string;
 }
 
@@ -51,7 +54,10 @@ export interface OutingScheduling {
 /** A pending invitation received by the current user. */
 export interface OutingInvitation {
   outing: OutingRow;
-  organizerName: string;
+  /** Who sent it: the organizer, or a guest who may invite. */
+  invitedBy: TicketPerson;
+  /** Days proposed, in order. */
+  proposedDays: DayKey[];
   invitedAt: string;
 }
 

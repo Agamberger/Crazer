@@ -1,9 +1,6 @@
 import { UNDATED_OUTING_LABEL } from '@/shared/constants/outings';
 import { OutingRow } from '@/shared/types';
-
-/** Une sortie est « active » tant qu'elle n'est ni terminée ni annulée. */
-export const isActiveOuting = (outing: OutingRow): boolean =>
-  outing.status !== 'done' && outing.status !== 'cancelled';
+import { isActiveOuting } from '@/shared/utils/outingUtils';
 
 const toTime = (value: string | null): number | null => {
   if (!value) return null;

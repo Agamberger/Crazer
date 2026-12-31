@@ -75,6 +75,7 @@ Les icônes sont des noms [Ionicons](https://icons.expo.fyi/) (type `IconName`, 
 | :------------ | :------------------------ | :------------------------------------------------------------------------------------------------------------------------------------- |
 | `Card`        | Conteneur surface         | `variant` (`default` `elevated` `outlined`), `onPress` (rend la carte cliquable)                                                       |
 | `Avatar`      | Photo ou initiales        | `name`, `fallback`, `imageUrl`, `size` (`xs`→`xl`, ou un diamètre), `tint` (couleur de la personne), `online` — helper `getInitials()` |
+| `AvatarBadge` | Pastille d'un `Avatar`    | `icon`, `isHighlighted` (couleur du thème), `size` (`sm` `md`) ; se balance quand l'icône change                                      |
 | `Badge`       | Statut / compteur         | `label`, `tone` (`primary` `secondary` `info` `neutral` `success` `warning` `error`), `max` (`150` → `99+`)                            |
 | `Chip`        | Filtre / centre d'intérêt | `label`, `emoji`, `selected`, `onPress`, `onRemove`, `icon`, `accessibilityLabel`                                                      |
 | `Divider`     | Séparateur                | `label` (ex : « ou »), `spacingSize`                                                                                                   |

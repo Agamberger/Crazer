@@ -3,6 +3,8 @@ import { useFocusEffect } from 'expo-router';
 import { useAuth } from '@/features/auth';
 import { toast } from '@/shared/store/useToastStore';
 import { OutingRow } from '@/shared/types';
+import { OutingRights } from '../types/outingRights';
+import { outingRights } from '../utils/outingRightsUtils';
 import { useActivityVotesStore } from '../store/useActivityVotesStore';
 import { useOutingAnswersStore } from '../store/useOutingAnswersStore';
 import { useOutingsStore } from '../store/useOutingsStore';
@@ -13,6 +15,8 @@ export interface UseOutingHubResult {
   outing: OutingRow | null;
   userId: string | null;
   isOrganizer: boolean;
+  /** What I may change, from the settings of the outing. */
+  rights: OutingRights;
   scheduling: OutingScheduling | null;
   recaps: DayRecap[];
   pendingCount: number;
@@ -67,6 +71,11 @@ export const useOutingHub = (outingId: string): UseOutingHubResult => {
 
   const members = useMemo(() => scheduling?.members ?? [], [scheduling]);
 
+  const rights = useMemo(
+    () => outingRights(outing, members, user?.id ?? null),
+    [outing, members, user?.id],
+  );
+
   const rename = useCallback(
     async (title: string) => {
       const trimmed = title.trim();
@@ -82,6 +91,7 @@ export const useOutingHub = (outingId: string): UseOutingHubResult => {
     outing,
     userId: user?.id ?? null,
     isOrganizer: !!user?.id && outing?.created_by === user.id,
+    rights,
     scheduling,
     recaps,
     pendingCount,

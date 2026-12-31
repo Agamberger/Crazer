@@ -1,11 +1,10 @@
 import React from 'react';
 import { Animated, LayoutChangeEvent, StyleProp, View, ViewStyle } from 'react-native';
 import { Button, IconName } from '@/shared/components';
-import { makeStyles, spacing, useTheme } from '@/shared/theme';
-import { DashedLine } from './DashedLine';
+import { makeStyles, spacing } from '@/shared/theme';
+import { Perforation } from './Perforation';
 
 export const TICKET_CORNER_RADIUS = 24;
-const NOTCH_SIZE = 22;
 
 /** The main action of the screen, on the part of the ticket that is torn off. */
 export interface TicketStub {
@@ -23,6 +22,9 @@ export interface TicketSecondaryAction {
   onPress: () => void;
   testID: string;
 }
+
+/** The stub of a ticket, and what can be done instead. */
+export type TicketActions = Pick<TicketFrameProps, 'stub' | 'secondaryActions' | 'secondaryStyle'>;
 
 export interface TicketFrameProps {
   /** Upper part of the ticket, above the perforation. */
@@ -49,21 +51,11 @@ export const TicketFrame: React.FC<TicketFrameProps> = ({
   testID = 'ticket',
 }) => {
   const styles = useStyles();
-  const { colors } = useTheme();
   const isBusy = Boolean(stub.loading);
   return (
     <View style={[styles.container, style]} onLayout={onLayout} testID={testID}>
       {children}
-      <View style={styles.perforation} pointerEvents="none">
-        <DashedLine
-          color={colors.background}
-          orientation="horizontal"
-          count={28}
-          style={styles.perforationLine}
-        />
-        <View style={[styles.notch, styles.notchLeft]} />
-        <View style={[styles.notch, styles.notchRight]} />
-      </View>
+      <Perforation orientation="horizontal" count={28} />
       <Animated.View style={stubStyle}>
         <Button
           title={stub.title}
@@ -101,30 +93,6 @@ const useStyles = makeStyles(({ colors }) => ({
     marginBottom: spacing.sm,
     marginHorizontal: spacing.md,
     marginTop: spacing.xs,
-  },
-  notch: {
-    backgroundColor: colors.background,
-    borderRadius: NOTCH_SIZE / 2,
-    height: NOTCH_SIZE,
-    position: 'absolute',
-    top: -NOTCH_SIZE / 2,
-    width: NOTCH_SIZE,
-  },
-  notchLeft: {
-    left: -NOTCH_SIZE / 2,
-  },
-  notchRight: {
-    right: -NOTCH_SIZE / 2,
-  },
-  perforation: {
-    height: 0,
-    zIndex: 1,
-  },
-  perforationLine: {
-    left: spacing.md,
-    position: 'absolute',
-    right: spacing.md,
-    top: -1,
   },
   secondary: {
     flexDirection: 'row',

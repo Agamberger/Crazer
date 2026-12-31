@@ -2,46 +2,41 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/shared/components';
 import { spacing } from '@/shared/theme';
+import { UseRemindersResult } from '../../hooks/useReminders';
 import { OutingMember } from '../../types/scheduling';
-import { PersonTile } from '../scheduling/PersonTile';
-import { TileGrid } from '../ticket/TileGrid';
-
-const FACE_SIZE = 72;
+import { MembersGrid } from '../scheduling/MembersGrid';
 
 export interface GroupPeopleProps {
   members: ReadonlyArray<OutingMember>;
   userId: string;
-  /** Changes the answer of the user. */
-  onOpenDetails: () => void;
+  reminders: UseRemindersResult;
+  /** Changes the answer of the user; left out for the organizer, who always comes. */
+  onChangeAnswer?: () => void;
 }
 
-/** « Avec » of the ticket for a member: everybody invited, with their answer. */
-export const GroupPeople: React.FC<GroupPeopleProps> = ({ members, userId, onOpenDetails }) => {
-  return (
-    <View style={styles.container}>
-      <TileGrid
-        tiles={members.map((member) => ({ id: member.userId, member }))}
-        renderTile={({ id, member }) => (
-          <PersonTile member={member} isMe={id === userId} size={FACE_SIZE} style={styles.person} />
-        )}
-      />
+/** « Avec » of the ticket: everybody invited, with their answer. */
+export const GroupPeople: React.FC<GroupPeopleProps> = ({
+  members,
+  userId,
+  reminders,
+  onChangeAnswer,
+}) => (
+  <View style={styles.container}>
+    <MembersGrid members={members} userId={userId} reminders={reminders} />
+    {onChangeAnswer ? (
       <Button
         title="Changer ma réponse"
         variant="outline"
         fullWidth
-        onPress={onOpenDetails}
+        onPress={onChangeAnswer}
         testID="hub-row-who"
       />
-    </View>
-  );
-};
+    ) : null}
+  </View>
+);
 
 const styles = StyleSheet.create({
   container: {
     gap: spacing.lg,
-  },
-  person: {
-    flex: 1,
-    paddingVertical: spacing.sm,
   },
 });

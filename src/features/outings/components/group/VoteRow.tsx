@@ -58,6 +58,8 @@ export interface VoteRowProps {
   isLeading: boolean;
   /** Filled with the color of its drawing. */
   isColored: boolean;
+  /** Nothing to tick: the choice is only read. */
+  isReadOnly: boolean;
   disabled: boolean;
 }
 
@@ -68,6 +70,7 @@ export const VoteRow: React.FC<VoteRowProps> = ({
   move,
   isLeading,
   isColored,
+  isReadOnly,
   disabled,
 }) => {
   const styles = useStyles();
@@ -83,11 +86,11 @@ export const VoteRow: React.FC<VoteRowProps> = ({
     <TouchableOpacity
       style={[styles.ring, isChecked && styles.ringChecked]}
       onPress={row.onPress}
-      disabled={disabled}
+      disabled={disabled || isReadOnly}
       activeOpacity={opacity.pressed}
-      accessibilityRole="checkbox"
+      accessibilityRole={isReadOnly ? 'text' : 'checkbox'}
       accessibilityLabel={`${row.spokenTitle}. ${spokenRank}${voters.length} sur ${total} : ${names}`}
-      accessibilityState={{ checked: isChecked, disabled }}
+      accessibilityState={isReadOnly ? undefined : { checked: isChecked, disabled }}
       testID={row.testID}
     >
       <View
@@ -132,11 +135,13 @@ export const VoteRow: React.FC<VoteRowProps> = ({
           ) : null}
         </View>
         {voters.length > 0 ? <VoterFaces voters={voters} max={MAX_FACES} /> : null}
-        <VoteMark
-          isChecked={isChecked}
-          label={row.mark}
-          lineColor={isColored ? illustration.color : null}
-        />
+        {isReadOnly ? null : (
+          <VoteMark
+            isChecked={isChecked}
+            label={row.mark}
+            lineColor={isColored ? illustration.color : null}
+          />
+        )}
       </View>
       {isLeading ? <LeaderBadge icon="crown" style={styles.crown} /> : null}
     </TouchableOpacity>

@@ -197,13 +197,16 @@ SELECT is(
   2, 'apply : the cancelled step stays, the new step is linked'
 );
 
+RESET role;
+UPDATE public.outings SET guests_can_edit = false
+WHERE id = 'c4444444-4444-4444-4444-444444444444';
 SELECT pg_temp.login('22222222-2222-2222-2222-222222222222'); -- Bob
 
 SELECT throws_ok(
   $$ SELECT public.reschedule_outing_steps('c4444444-4444-4444-4444-444444444444',
        jsonb_build_array(jsonb_build_object('id', 'e3333333-3333-3333-3333-333333333333',
          'scheduled_for', now() + INTERVAL '10 days'))) $$,
-  '42501', NULL, 'reschedule : only the organizer reorders the planning'
+  '42501', NULL, 'reschedule : only the organizer reorders a programme closed to the guests'
 );
 
 -- ============================================================

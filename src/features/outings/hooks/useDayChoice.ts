@@ -20,8 +20,7 @@ export interface UseDayChoiceResult {
 }
 
 /**
- * The organizer's choice of the outing day: `start_date` = day + start of the common slot,
- * status `planned`.
+ * The choice of the outing day: `start_date` = day + start of the common slot, status `planned`.
  * @param outingId the outing.
  * @param pendingCount invitees who have not answered yet.
  * @param onPlanned called once a day is saved.
@@ -35,17 +34,14 @@ export const useDayChoice = (
   notify = true,
   onFailed?: () => void,
 ): UseDayChoiceResult => {
-  const updateOuting = useOutingsStore((state) => state.updateOuting);
+  const setOutingDate = useOutingsStore((state) => state.setOutingDate);
   const [pendingChoice, setPendingChoice] = useState<DayToChoose | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const confirmDay = async ({ day, commonSlot }: DayToChoose) => {
     if (!commonSlot) return;
     setIsSaving(true);
-    const updated = await updateOuting(outingId, {
-      start_date: buildStartDate(day, commonSlot.start),
-      status: 'planned',
-    });
+    const updated = await setOutingDate(outingId, buildStartDate(day, commonSlot.start));
     setIsSaving(false);
     setPendingChoice(null);
     if (updated) {
@@ -59,7 +55,7 @@ export const useDayChoice = (
 
   const clearDay = async () => {
     setIsSaving(true);
-    const updated = await updateOuting(outingId, { start_date: null, status: 'draft' });
+    const updated = await setOutingDate(outingId, null);
     setIsSaving(false);
     return updated !== null;
   };

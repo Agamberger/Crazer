@@ -25,7 +25,7 @@ import {
   useOutingsStore,
   useVisibleOutings,
 } from '@/features/outings';
-import { useFriends } from '@/features/profil';
+import { useUnreadCount } from '@/features/notifications';
 import { spacing, useTheme } from '@/shared/theme';
 import { OutingRow } from '@/shared/types';
 
@@ -37,15 +37,11 @@ export default function HomeScreen() {
   const fetchOutings = useOutingsStore((state) => state.fetchOutings);
   const invitations = useOutingSchedulingStore((state) => state.invitations);
   const fetchInvitations = useOutingSchedulingStore((state) => state.fetchInvitations);
-  const { pendingRequests, fetchFriendsList } = useFriends();
+  const unreadCount = useUnreadCount();
 
   useEffect(() => {
     fetchOutings();
   }, [fetchOutings]);
-
-  useEffect(() => {
-    if (user) fetchFriendsList();
-  }, [user, fetchFriendsList]);
 
   useEffect(() => {
     if (user?.id) fetchInvitations(user.id);
@@ -69,8 +65,6 @@ export default function HomeScreen() {
   };
   const createOuting = () => router.push('/outing/create');
 
-  // Invitations and friend requests are answered from the Sorties tab.
-  const notificationCount = invitations.length + pendingRequests.length;
   const monthStat = getMonthStat(outings, now);
   const unplannedStat = getUnplannedStat(outings);
   const monthName = now.toLocaleDateString('fr-FR', { month: 'long' });
@@ -85,8 +79,8 @@ export default function HomeScreen() {
       <HomeHeader
         dateLabel={formatLongDate(now)}
         firstName={getFirstName(user?.fullName, user?.email)}
-        notificationCount={notificationCount}
-        onPressNotifications={() => router.push('/(tabs)/sorties')}
+        unreadCount={unreadCount}
+        onPressNotifications={() => router.push('/notifications')}
       />
       {featured && progress ? (
         <HeroOutingCard

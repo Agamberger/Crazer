@@ -55,6 +55,9 @@ const OUTING: OutingRow = {
   created_by: 'alice',
   status: 'draft',
   cover_image: null,
+  guests_can_edit: true,
+  guests_can_choose_day: false,
+  guests_can_invite: false,
   outing_type: null,
   created_at: '2026-12-01T00:00:00Z',
   updated_at: '2026-12-01T00:00:00Z',
@@ -272,7 +275,7 @@ describe('GuestInvitation', () => {
     expect(getByTestId('members-grid')).toBeTruthy();
   });
 
-  it('gives way to the page when the outing already has a programme', async () => {
+  it('gives way to the ticket of the steps once the outing has a programme', async () => {
     useOutingsStore.setState({
       plannedOutings: [
         { id: 's1', outing_id: 'o1', title: 'Resto', status: 'pending' } as PlannedOutingRow,
@@ -280,6 +283,7 @@ describe('GuestInvitation', () => {
     });
     const { getByTestId, queryByTestId } = await renderInvitation();
     expect(queryByTestId('guest-ticket')).toBeNull();
-    expect(getByTestId('answer-bar')).toBeTruthy();
+    expect(getByTestId('step-row-s1')).toBeTruthy();
+    expect(getByTestId('answer-accepted')).toHaveTextContent('Je viens');
   });
 });

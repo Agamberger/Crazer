@@ -1,6 +1,6 @@
 export * from './services/outingService';
 export * from './store/useOutingsStore';
-export * from './components/OutingCard';
+export * from './components/card/OutingCard';
 export * from './components/OutingsCalendar';
 export * from './utils/calendarUtils';
 export * from './components/PlannedOutingEditForm';
@@ -14,6 +14,7 @@ export * from './store/useOutingSchedulingStore';
 export * from './hooks/useOutingScheduling';
 export * from './components/scheduling/PendingInvitationsSection';
 export * from './hooks/useVisibleOutings';
+export * from './hooks/useOutingSummaries';
 export * from './hooks/useStepBaseDate';
 export * from './services/stepBaseDate';
 export * from './hooks/useOutingMembers';

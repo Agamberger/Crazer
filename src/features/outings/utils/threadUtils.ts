@@ -4,7 +4,7 @@ import { OutingMember } from '../types/scheduling';
 import { OptionView, OutingPlace, StepChoicesData, StepGroup, ThreadStep } from '../types/thread';
 import { attendingMembers } from './availabilityUtils';
 import { isSameDay } from './calendarUtils';
-import { stepPhase } from './liveUtils';
+import { clockTime, stepPhase } from './liveUtils';
 import { sortProgrammeSteps } from './programmeUtils';
 import { isSameWish, normalizeText } from './wishUtils';
 
@@ -34,9 +34,12 @@ export const joinNames = (names: ReadonlyArray<string>): string =>
     ? names.join('')
     : `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}`;
 
-/** Options of a step with their voters (attendees only), in the order they were proposed. */
+/**
+ * Options of a step with their voters (attendees only), in the order they were proposed. Once the
+ * group is split, a person is only counted where they go.
+ */
 const optionViews = (
-  stepId: string,
+  { id: stepId, choice_status }: PlannedOutingRow,
   data: StepChoicesData,
   attending: ReadonlyArray<OutingMember>,
   userId: string | null,
@@ -45,7 +48,9 @@ const optionViews = (
     .filter((option) => option.stepId === stepId)
     .map((option) => {
       const voterIds = new Set(
-        data.choices.filter((c) => c.optionId === option.id).map((c) => c.userId),
+        data.choices
+          .filter((c) => c.optionId === option.id && (choice_status !== 'split' || c.isGroup))
+          .map((c) => c.userId),
       );
       return {
         option,
@@ -58,6 +63,19 @@ const optionViews = (
 /** Most chosen options first (ties keep the proposal order). */
 export const rankOptions = (options: ReadonlyArray<OptionView>): OptionView[] =>
   [...options].sort((a, b) => b.voters.length - a.voters.length);
+
+/**
+ * Whether the group would really split up: each person goes to the most wanted of their choices
+ * (`decide_outing_step`), so an option that suits everybody makes a single group.
+ */
+export const canSplitUp = (options: ReadonlyArray<OptionView>): boolean => {
+  const ranked = rankOptions(options);
+  const voterIds = options.flatMap(({ voters }) => voters.map(({ userId }) => userId));
+  const favourites = voterIds.map((id) =>
+    ranked.find(({ voters }) => voters.some(({ userId }) => userId === id)),
+  );
+  return new Set(favourites).size > 1;
+};
 
 /**
  * Groups of a split: one per chosen option, the largest first. Those who did not choose follow
@@ -100,7 +118,7 @@ export const buildThreadSteps = (
 
   return active.map((step, index): ThreadStep => {
     const base = { step, number: index + 1 };
-    const options = optionViews(step.id, data, attending, userId);
+    const options = optionViews(step, data, attending, userId);
     // A step named after one of its options (« Chez Lulu ») asks a neutral question.
     const isNamedAfterOption = options.some(({ option }) => isSameWish(option.title, step.title));
     const question = isNamedAfterOption ? 'On va où ?' : stepQuestion(step.title);
@@ -130,7 +148,7 @@ export const buildThreadSteps = (
 
 /** `HH:mm` local time of a step. */
 export const stepTime = (step: Pick<PlannedOutingRow, 'scheduled_for'>): string =>
-  new Date(step.scheduled_for).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  clockTime(new Date(step.scheduled_for));
 
 /** « dim. 15 nov. » for a step on another day than `previous`, `undefined` on the same day. */
 export const stepDayLabel = (

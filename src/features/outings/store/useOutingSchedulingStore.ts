@@ -32,17 +32,17 @@ interface OutingSchedulingState {
   /** Creates the outing from the wizard draft. Throws on failure; returns the new outing id. */
   createOutingWithInvites: (draft: OutingDraft) => Promise<string>;
   /**
-   * Invites friends to an existing outing (organizer) and refreshes its members.
+   * Invites friends to an existing outing and refreshes its members.
    * Throws on failure; resolves with the number of newly invited friends.
    */
   inviteFriends: (
     outing: Pick<OutingRow, 'id' | 'created_by'>,
     inviteeIds: string[],
   ) => Promise<number>;
-  /** Asks a guest for their answer (organizer) and refreshes the members. Throws on failure. */
+  /** Asks a guest for their answer and refreshes the members. Throws on failure. */
   remindGuest: (outing: Pick<OutingRow, 'id' | 'created_by'>, userId: string) => Promise<void>;
   /**
-   * Changes the candidate days (organizer), keeping those proposed by others meanwhile, and
+   * Changes the candidate days, keeping those proposed by others meanwhile, and
    * refreshes the scheduling. Throws on failure; resolves with the days saved.
    */
   saveDays: (

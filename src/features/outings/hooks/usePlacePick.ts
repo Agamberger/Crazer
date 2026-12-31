@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react';
 import { StepOption, ThreadStep } from '../types/thread';
-import { winningOption } from '../utils/liveTicketUtils';
+import { placeToKeep } from '../utils/liveTicketUtils';
 
 export interface UsePlacePickResult {
   /** Step whose place is being chosen for everybody. */
   stepId: string | null;
-  /** Place about to be kept: the winner of the votes until another one is touched. */
+  /** Place about to be kept: the one proposed (`placeToKeep`) until another one is touched. */
   option: StepOption | null;
   start: (item: ThreadStep) => void;
   select: (optionId: string) => void;
@@ -31,8 +31,7 @@ export const usePlacePick = (steps: ReadonlyArray<ThreadStep>): UsePlacePickResu
     start: (chosen) =>
       setPick({
         stepId: chosen.step.id,
-        optionId:
-          chosen.kind === 'poll' ? (winningOption(chosen.options)?.option.id ?? null) : null,
+        optionId: chosen.kind === 'poll' ? (placeToKeep(chosen.options)?.id ?? null) : null,
       }),
     select: (optionId) => setPick((current) => current && { ...current, optionId }),
     stop: useCallback(() => setPick(null), []),

@@ -21,7 +21,7 @@ describe('outingService', () => {
   });
 
   describe('fetchMyOutings', () => {
-    it('fetches outings sorted by start_date DESC', async () => {
+    it('fetches outings by date, then by creation so that undated ones keep their order', async () => {
       const mockOutings: Partial<OutingRow>[] = [
         {
           id: 'out-1',
@@ -31,6 +31,9 @@ describe('outingService', () => {
           status: 'planned',
           description: 'Bowling entre amis',
           cover_image: null,
+          guests_can_edit: true,
+          guests_can_choose_day: false,
+          guests_can_invite: false,
           outing_type: null,
           created_at: '2026-08-24T20:00:00Z',
           updated_at: '2026-08-24T20:00:00Z',
@@ -38,7 +41,15 @@ describe('outingService', () => {
       ];
 
       const selectMock = jest.fn().mockReturnThis();
-      const orderMock = jest.fn().mockResolvedValue({ data: mockOutings, error: null });
+      const orderMock = jest
+        .fn()
+        .mockReturnThis()
+        .mockReturnValueOnce({
+          order: jest.fn((column: string, options: object) => {
+            orderMock(column, options);
+            return Promise.resolve({ data: mockOutings, error: null });
+          }),
+        });
 
       (supabase.from as jest.Mock).mockReturnValue({
         select: selectMock,
@@ -49,7 +60,10 @@ describe('outingService', () => {
 
       expect(supabase.from).toHaveBeenCalledWith('outings');
       expect(selectMock).toHaveBeenCalledWith('*, lasts_until');
-      expect(orderMock).toHaveBeenCalledWith('start_date', { ascending: false, nullsFirst: true });
+      expect(orderMock.mock.calls).toEqual([
+        ['start_date', { ascending: false, nullsFirst: true }],
+        ['created_at', { ascending: false }],
+      ]);
       expect(result).toEqual(mockOutings);
     });
 
@@ -57,7 +71,12 @@ describe('outingService', () => {
       const selectMock = jest.fn().mockReturnThis();
       const orderMock = jest
         .fn()
-        .mockResolvedValue({ data: null, error: { message: 'DB Connection Error' } });
+        .mockReturnThis()
+        .mockReturnValueOnce({
+          order: jest
+            .fn()
+            .mockResolvedValue({ data: null, error: { message: 'DB Connection Error' } }),
+        });
 
       (supabase.from as jest.Mock).mockReturnValue({
         select: selectMock,
@@ -78,6 +97,9 @@ describe('outingService', () => {
         created_by: 'user-123',
         status: 'planned',
         cover_image: null,
+        guests_can_edit: true,
+        guests_can_choose_day: false,
+        guests_can_invite: false,
         outing_type: null,
         created_at: '2026-08-24T20:00:00Z',
         updated_at: '2026-08-24T20:00:00Z',
@@ -136,6 +158,9 @@ describe('outingService', () => {
         description: newOuting.description || null,
         status: 'draft',
         cover_image: null,
+        guests_can_edit: true,
+        guests_can_choose_day: false,
+        guests_can_invite: false,
         outing_type: null,
         created_at: '2026-08-24T20:00:00Z',
         updated_at: '2026-08-24T20:00:00Z',
@@ -200,6 +225,9 @@ describe('outingService', () => {
         created_by: 'user-123',
         status: 'planned',
         cover_image: null,
+        guests_can_edit: true,
+        guests_can_choose_day: false,
+        guests_can_invite: false,
         outing_type: null,
         created_at: '2026-08-24T20:00:00Z',
         updated_at: '2026-08-24T21:00:00Z',

@@ -24,10 +24,10 @@ export interface UseInviteFriendsResult {
 }
 
 /**
- * Selection and sending of new invitations for an existing outing (organizer).
+ * Selection and sending of new invitations for an existing outing.
  * @param outing the outing to invite to (`null` while loading).
  * @param members current participants, to leave out the friends already invited.
- * @param enabled loads the friends list only when true (the organizer opened « Qui ? »).
+ * @param enabled loads the friends list only when true (« Qui ? » is open, and the user may invite).
  */
 export const useInviteFriends = (
   outing: Pick<OutingRow, 'id' | 'created_by'> | null,

@@ -1,5 +1,6 @@
 import { supabase } from '@/shared/lib/supabase';
 import { OutingType, ParticipantStatus } from '@/shared/types';
+import { isActiveOuting } from '@/shared/utils/outingUtils';
 import {
   AvailabilitySlot,
   DayKey,
@@ -8,8 +9,7 @@ import {
   OutingMember,
 } from '../types/scheduling';
 import { normalizeTime } from '../utils/availabilityUtils';
-
-const DEFAULT_MEMBER_NAME = 'Utilisateur';
+import { fetchPeople } from './profileService';
 
 /** Realtime reuses a channel with the same topic, so each subscription gets a unique one. */
 let subscriptionCounter = 0;
@@ -21,24 +21,6 @@ export interface CreateOutingWithInvitesPayload {
   slots: AvailabilitySlot[];
   inviteeIds: string[];
 }
-
-interface ProfileSummary {
-  id: string;
-  full_name: string | null;
-  avatar_url: string | null;
-  email: string | null;
-}
-
-const displayNameOf = (profile: ProfileSummary | undefined): string =>
-  profile?.full_name?.trim() || profile?.email?.split('@')[0] || DEFAULT_MEMBER_NAME;
-
-/** Profiles go through `get_profiles` (emails are column-restricted on `profiles`). */
-const fetchProfiles = async (ids: string[]): Promise<Map<string, ProfileSummary>> => {
-  if (ids.length === 0) return new Map();
-  const { data, error } = await supabase.rpc('get_profiles', { p_ids: ids });
-  if (error) throw new Error(error.message);
-  return new Map((data ?? []).map((p) => [p.id, p]));
-};
 
 export const outingSchedulingService = {
   /** Creates the undated `draft` outing, its type, its days, the organizer's slots and the invitations atomically. */
@@ -69,9 +51,9 @@ export const outingSchedulingService = {
   },
 
   /**
-   * Replaces the candidate days (organizer only). Slots of removed days are deleted and their
+   * Replaces the candidate days. Slots of removed days are deleted and their
    * activities move to « Peu importe ».
-   * @throws Error when the caller is not the organizer, a new day is past or the chosen day is removed.
+   * @throws Error when the caller may not choose the day, a new day is past or the chosen day is removed.
    */
   setOutingDays: async (outingId: string, days: DayKey[]): Promise<void> => {
     const { error } = await supabase.rpc('set_outing_days', {
@@ -82,9 +64,9 @@ export const outingSchedulingService = {
   },
 
   /**
-   * Invites accepted friends to an existing outing (organizer only); a friend who declined is invited again.
+   * Invites accepted friends to an existing outing; a friend who declined is invited again.
    * @returns the number of newly invited friends.
-   * @throws Error when the caller is not the organizer or an invitee is not an accepted friend.
+   * @throws Error when the caller may not invite, or an invitee is not an accepted friend.
    */
   inviteToOuting: async (outingId: string, inviteeIds: string[]): Promise<number> => {
     const { data, error } = await supabase.rpc('invite_to_outing', {
@@ -96,7 +78,7 @@ export const outingSchedulingService = {
   },
 
   /**
-   * Asks a guest for their answer with a notification (organizer only).
+   * Asks a guest for their answer with a notification (attendees only).
    * @throws Error when the guest answered, or was already reminded within a day.
    */
   remindGuest: async (outingId: string, userId: string): Promise<void> => {
@@ -159,43 +141,47 @@ export const outingSchedulingService = {
   fetchMembers: async (outingId: string, organizerId: string): Promise<OutingMember[]> => {
     const { data, error } = await supabase
       .from('outing_participants')
-      .select('user_id, status, invited_at, reminded_at')
+      .select('user_id, status, invited_at, invited_by, reminded_at')
       .eq('outing_id', outingId)
       .order('invited_at', { ascending: true });
     if (error) throw new Error(error.message);
 
     const rows = data ?? [];
-    const profiles = await fetchProfiles(rows.map((row) => row.user_id));
-    const members = rows.map((row) => ({
-      userId: row.user_id,
-      displayName: displayNameOf(profiles.get(row.user_id)),
-      avatarUrl: profiles.get(row.user_id)?.avatar_url ?? null,
-      status: row.status,
-      isOrganizer: row.user_id === organizerId,
-      remindedAt: row.reminded_at ?? undefined,
-    }));
+    const findPerson = await fetchPeople(rows.map((row) => row.user_id));
+    const members = rows.map((row) => {
+      const { name, avatarUrl } = findPerson(row.user_id);
+      return {
+        userId: row.user_id,
+        displayName: name,
+        avatarUrl,
+        status: row.status,
+        isOrganizer: row.user_id === organizerId,
+        invitedBy: row.invited_by ?? undefined,
+        remindedAt: row.reminded_at ?? undefined,
+      };
+    });
     return [...members].sort((a, b) => Number(b.isOrganizer) - Number(a.isOrganizer));
   },
 
-  /** Invitations the user has not answered yet, most recent first. */
+  /** Invitations the user can still answer, most recent first. */
   fetchMyInvitations: async (userId: string): Promise<OutingInvitation[]> => {
     const { data, error } = await supabase
       .from('outing_participants')
-      .select('invited_at, outings(*)')
+      .select('invited_at, invited_by, outings(*, outing_days(day))')
       .eq('user_id', userId)
       .eq('status', 'invited')
       .order('invited_at', { ascending: false });
     if (error) throw new Error(error.message);
 
-    const rows = (data ?? []).flatMap(({ invited_at, outings }) =>
-      outings ? [{ outing: outings, invitedAt: invited_at }] : [],
-    );
-    const profiles = await fetchProfiles([...new Set(rows.map(({ outing }) => outing.created_by))]);
-    return rows.map(({ outing, invitedAt }) => ({
-      outing,
-      organizerName: displayNameOf(profiles.get(outing.created_by)),
-      invitedAt,
-    }));
+    const rows = (data ?? []).flatMap(({ invited_at, invited_by, outings }) => {
+      if (!outings || !isActiveOuting(outings)) return [];
+      const { outing_days, ...outing } = outings;
+      const proposedDays = outing_days.map(({ day }) => day).sort();
+      const inviterId = invited_by ?? outing.created_by;
+      return [{ outing, proposedDays, inviterId, invitedAt: invited_at }];
+    });
+    const findPerson = await fetchPeople(rows.map(({ inviterId }) => inviterId));
+    return rows.map(({ inviterId, ...row }) => ({ ...row, invitedBy: findPerson(inviterId) }));
   },
 
   /** Outings the user is linked to without attending (invitation pending or declined). */

@@ -1,14 +1,14 @@
 import React from 'react';
 import { View } from 'react-native';
 import { makeStyles } from '@/shared/theme';
-import { TICKET_CORNER_RADIUS, TicketFrame, TicketFrameProps } from './TicketFrame';
+import { TICKET_CORNER_RADIUS, TicketActions, TicketFrame } from './TicketFrame';
 import { TicketPartData } from './TicketPart';
 import { TicketAddition, TicketStrip } from './TicketStrip';
 
 /** Height of the folded ticket, above its stub. */
 export const TICKET_PARTS_HEIGHT = 70;
 
-export interface TicketProps extends Pick<TicketFrameProps, 'stub'> {
+export interface TicketProps extends TicketActions {
   parts: TicketPartData[];
   /** Adds a part, once there can be more. */
   addition?: TicketAddition;
@@ -18,12 +18,12 @@ export interface TicketProps extends Pick<TicketFrameProps, 'stub'> {
  * The ticket of an outing, fixed at the bottom of the screen: its parts fill up and lead back to
  * what they hold, and its stub is the one main action.
  */
-export const Ticket: React.FC<TicketProps> = ({ parts, addition, stub }) => {
+export const Ticket: React.FC<TicketProps> = ({ parts, addition, ...actions }) => {
   const styles = useStyles();
   return (
-    <TicketFrame stub={stub}>
+    <TicketFrame {...actions}>
       <View style={styles.parts}>
-        <TicketStrip parts={parts} addition={addition} disabled={Boolean(stub.loading)} />
+        <TicketStrip parts={parts} addition={addition} disabled={Boolean(actions.stub.loading)} />
       </View>
     </TicketFrame>
   );

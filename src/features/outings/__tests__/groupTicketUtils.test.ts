@@ -88,6 +88,11 @@ describe('groupAction of a member', () => {
     ['all the wishes', { tab: 'wishes', hasMyDay: true }, { kind: 'wantAllWishes' }],
     ['then waits', { hasMyDay: true, hasMyWish: true }, { kind: 'wait' }],
     ['nothing to choose from', { hasDays: false, wishCount: 0 }, { kind: 'wait' }],
+    [
+      'a choice for everybody in progress',
+      { tab: 'wishes', isPicking: true },
+      { kind: 'waitForPick', tab: 'wishes' },
+    ],
   ])('%s', (_name, changes, expected) => {
     expect(groupAction(situation(changes))).toEqual(expected);
   });
@@ -121,6 +126,7 @@ describe('groupAction of the organizer', () => {
 describe('groupActionLabel', () => {
   it('names who decides', () => {
     expect(groupActionLabel({ kind: 'wait' }, false, MEMBERS[0])).toBe('C’est noté, Alice décide');
+    expect(groupActionLabel({ kind: 'wait' }, false, undefined)).toBe('C’est noté');
   });
 
   it.each([

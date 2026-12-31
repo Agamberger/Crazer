@@ -44,7 +44,7 @@ Crazer/
 │   │   ├── finances/           # Gestion financière de groupe (Tricount)
 │   │   ├── journal/            # Journal d'aventure (souvenirs, photos, notes)
 │   │   ├── gamification/       # Badges, achievements & rewind annuel
-│   │   ├── notifications/      # Notifications push (jeton d'appareil, préférences, navigation au toucher)
+│   │   ├── notifications/      # Notifications : centre de l'app, push (jeton d'appareil, préférences, navigation au toucher)
 │   │   └── profil/             # Profil utilisateur, amis, centres d'intérêt
 │   ├── shared/                 # Éléments réutilisables transversaux
 │   │   ├── components/         # Kit UI réutilisable (voir src/shared/components/README.md)

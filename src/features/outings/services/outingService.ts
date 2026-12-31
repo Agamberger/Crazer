@@ -13,13 +13,14 @@ const OUTING_COLUMNS = '*, lasts_until';
 
 export const outingService = {
   /**
-   * Fetches outings accessible by current user, most recent first. Outings without a date come first.
+   * Fetches outings accessible by current user, most recent first. Outings without a date come first, the last created on top.
    */
   fetchMyOutings: async (): Promise<OutingRow[]> => {
     const { data, error } = await supabase
       .from('outings')
       .select(OUTING_COLUMNS)
-      .order('start_date', { ascending: false, nullsFirst: true });
+      .order('start_date', { ascending: false, nullsFirst: true })
+      .order('created_at', { ascending: false });
 
     if (error) {
       throw new Error(error.message);
@@ -78,6 +79,21 @@ export const outingService = {
     }
 
     return data;
+  },
+
+  /**
+   * Chooses the day of an outing, which becomes `planned`, or takes it back (`null`): it is a
+   * `draft` again.
+   * @returns the outing, up to date.
+   * @throws Error when the caller may not choose the day, or the outing has begun.
+   */
+  setOutingDate: async (id: string, startDate: string | null): Promise<OutingRow> => {
+    const { error } = await supabase.rpc('set_outing_date', {
+      p_outing_id: id,
+      p_start_date: startDate ?? undefined,
+    });
+    if (error) throw new Error(error.message);
+    return outingService.getOutingById(id);
   },
 
   /**

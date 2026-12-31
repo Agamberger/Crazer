@@ -1,43 +1,46 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Animated } from 'react-native';
-import { IconName } from '@/shared/components';
-import { usePlayback } from '@/shared/hooks';
+import { useSwing } from '@/shared/hooks';
 import { makeStyles, useTheme } from '@/shared/theme';
-import { followAngle } from '@/shared/utils/keyframes';
+import { IconName } from './types';
 
-const SWING_DURATION_MS = 700;
-const SWING = [
-  { at: 0, value: 0 },
-  { at: 0.2, value: 22 },
-  { at: 0.4, value: -18 },
-  { at: 0.6, value: 12 },
-  { at: 0.8, value: -6 },
-  { at: 1, value: 0 },
-];
-
-export interface PersonBadgeProps {
+export interface AvatarBadgeProps {
   icon: IconName;
   /** In the color of the theme. */
   isHighlighted: boolean;
+  /** `sm` for a face of the size of a list row. */
+  size?: 'sm' | 'md';
 }
 
-/** At the corner of a face; it swings like a bell when it changes. */
-export const PersonBadge: React.FC<PersonBadgeProps> = ({ icon, isHighlighted }) => {
+const BADGE_SIZES = {
+  sm: {
+    icon: 13,
+    box: { borderRadius: 8, borderWidth: 2, bottom: -4, height: 24, right: -6, width: 24 },
+  },
+  md: {
+    icon: 17,
+    box: { borderRadius: 10, borderWidth: 3, bottom: -5, height: 32, right: -5, width: 32 },
+  },
+} as const;
+
+/** At the corner of an `Avatar`; it swings like a bell when it changes. */
+export const AvatarBadge: React.FC<AvatarBadgeProps> = ({ icon, isHighlighted, size = 'md' }) => {
   const styles = useStyles();
   const { colors } = useTheme();
-  const clock = usePlayback(icon, { durationMs: SWING_DURATION_MS });
+  const rotate = useSwing(icon);
   return (
     <Animated.View
       style={[
         styles.badge,
+        BADGE_SIZES[size].box,
         isHighlighted && styles.highlighted,
-        { transform: [{ rotate: followAngle(clock, SWING) }] },
+        { transform: [{ rotate }] },
       ]}
     >
       <Ionicons
         name={icon}
-        size={17}
+        size={BADGE_SIZES[size].icon}
         color={isHighlighted ? colors.onPrimary : colors.background}
       />
     </Animated.View>
@@ -49,14 +52,8 @@ const useStyles = makeStyles(({ colors }) => ({
     alignItems: 'center',
     backgroundColor: colors.textPrimary,
     borderColor: colors.background,
-    borderRadius: 10,
-    borderWidth: 3,
-    bottom: -5,
-    height: 32,
     justifyContent: 'center',
     position: 'absolute',
-    right: -5,
-    width: 32,
   },
   highlighted: {
     backgroundColor: colors.primary,

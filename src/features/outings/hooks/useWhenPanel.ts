@@ -22,16 +22,17 @@ export interface UseWhenPanelParams {
   outing: OutingRow;
   scheduling: OutingScheduling | null;
   userId: string | null;
-  isOrganizer: boolean;
+  /** Chooses the day, and the days to choose from. */
+  canChooseDay: boolean;
   pendingCount: number;
 }
 
 export interface UseWhenPanelResult {
   /** First day that can be proposed, refreshed each time the panel opens. */
   today: Date;
-  /** Candidate days, with the changes of the organizer. */
+  /** Candidate days, with my changes. */
   days: DayKey[];
-  /** The organizer edits the days while no day is chosen. */
+  /** The days change while none is chosen. */
   canEditDays: boolean;
   setDays: (days: DayKey[]) => void;
   /** Organizer and members who said yes or « peut-être » give their slots. */
@@ -44,7 +45,7 @@ export interface UseWhenPanelResult {
   save: () => Promise<void>;
   feedback: PanelFeedback | null;
   dayChoice: UseDayChoiceResult;
-  /** Removes the chosen date (organizer), so that the days can be changed again. */
+  /** Removes the chosen date, so that the days can be changed again. */
   clearDay: () => Promise<void>;
 }
 
@@ -52,7 +53,7 @@ const areRangesValid = (slots: DaySlots): boolean =>
   Object.values(slots).flat().every(isValidTimeRange);
 
 /**
- * State of the « Quand ? » panel: candidate days (organizer), my slots per day and the choice
+ * State of the « Quand ? » panel: candidate days, my slots per day and the choice
  * of the day. My slots follow the saved data until I edit them (data loaded after the panel
  * opened included); the days always do, with my changes on top. Drafts are reset each time the
  * panel opens.
@@ -62,7 +63,7 @@ export const useWhenPanel = ({
   outing,
   scheduling,
   userId,
-  isOrganizer,
+  canChooseDay,
   pendingCount,
 }: UseWhenPanelParams): UseWhenPanelResult => {
   const saveDays = useOutingSchedulingStore((state) => state.saveDays);
@@ -102,19 +103,19 @@ export const useWhenPanel = ({
     () => setFeedback({ tone: 'error', message: 'Impossible de planifier la sortie.' }),
   );
 
-  const canEditDays = isOrganizer && !outing.start_date;
+  const canEditDays = canChooseDay && !outing.start_date;
   const days = useMemo(
     () => (canEditDays ? applyDayChanges(savedDays, dayChanges) : savedDays),
     [canEditDays, savedDays, dayChanges],
   );
   const canGiveSlots =
-    isOrganizer ||
+    outing.created_by === userId ||
     attendingMembers(scheduling?.members ?? []).some((member) => member.userId === userId);
 
   const daysChanged = !haveSameDays(days, savedDays);
   const slotsChanged = canGiveSlots && !haveSameSlots(draftSlots, savedSlots);
 
-  /** A day the organizer adds is a day they are available, with the default slot (editable). */
+  /** A day added is a day its author is available, with the default slot (editable). */
   const setDays = (next: DayKey[]) => {
     isEdited.current = true;
     setFeedback(null);

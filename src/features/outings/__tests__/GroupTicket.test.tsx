@@ -42,6 +42,9 @@ const OUTING: OutingRow = {
   created_by: 'alice',
   status: 'draft',
   cover_image: null,
+  guests_can_edit: true,
+  guests_can_choose_day: false,
+  guests_can_invite: false,
   outing_type: null,
   created_at: '2026-11-01T00:00:00Z',
   updated_at: '2026-11-01T00:00:00Z',
@@ -218,7 +221,7 @@ describe('GroupTicket', () => {
     expect(getByLabelText('Alice : Organise')).toBeTruthy();
     expect(getByLabelText('Toi : Vient')).toBeTruthy();
     expect(getByLabelText('Ines : Peut-être')).toBeTruthy();
-    expect(getByLabelText('Lea : En attente')).toBeTruthy();
+    expect(getByLabelText(/^Lea : En attente/)).toBeTruthy();
     expect(getByLabelText('Tom : Ne vient pas')).toBeTruthy();
   });
 
@@ -246,8 +249,10 @@ describe('GroupTicket', () => {
       'a1',
       'a2',
     ]);
-    expect(getByTestId('btn-group-action')).toHaveTextContent('C’est noté, Alice décide');
+    expect(getByTestId('btn-group-action')).toHaveTextContent('C’est noté');
     expect(getByTestId('btn-group-action')).toBeDisabled();
+    fireEvent.press(getByTestId('ticket-when'));
+    expect(getByTestId('btn-group-action')).toHaveTextContent('C’est noté, Alice décide');
   });
 
   it('a tap on a wish votes for it; the vote of someone who declined does not count', async () => {

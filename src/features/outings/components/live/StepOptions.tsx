@@ -4,26 +4,47 @@ import { AppText, Button } from '@/shared/components';
 import { spacing } from '@/shared/theme';
 import { UseOutingThreadResult } from '../../hooks/useOutingThread';
 import { UsePlacePickResult } from '../../hooks/usePlacePick';
+import { LiveRole } from '../../types/liveTicket';
 import { OptionView, ThreadStep } from '../../types/thread';
 import { attendingMembers } from '../../utils/availabilityUtils';
 import { wishIllustration } from '../../utils/illustrationUtils';
-import { keepPlaceLabel, stepTheme } from '../../utils/liveTicketUtils';
+import { stepTheme } from '../../utils/liveTicketUtils';
 import { VoteList } from '../group/VoteList';
-import { PickSwitch } from '../group/PickSwitch';
 import { VoteRowData } from '../group/VoteRow';
+import { StepDecision } from './StepDecision';
 
 export interface StepOptionsProps {
   item: Extract<ThreadStep, { kind: 'poll' | 'split' }>;
-  /** Question above the options. */
-  title: string;
+  /** Above the options; by default, the question of the step. */
+  title?: string;
   thread: UseOutingThreadResult;
   pick: UsePlacePickResult;
-  isOrganizer: boolean;
+  /** An invitee only reads the options. */
+  role: LiveRole;
+  /** Keeps a place for everybody. */
+  canEdit: boolean;
   disabled: boolean;
   onPropose: () => void;
-  /** Opens the map to choose a place, or propose one. */
-  onOpenMap: () => void;
 }
+
+const defaultTitle = (item: StepOptionsProps['item'], isReadOnly: boolean): string => {
+  if (item.kind === 'poll') return item.question;
+  return isReadOnly ? 'En plusieurs groupes' : 'Choisis ton groupe';
+};
+
+interface HintContext {
+  isPicking: boolean;
+  isReadOnly: boolean;
+  isSplit: boolean;
+  count: number;
+}
+
+const optionsHint = ({ isPicking, isReadOnly, isSplit, count }: HintContext): string | null => {
+  if (isPicking) return 'Coche le lieu à garder pour tous.';
+  if (isSplit || count === 0) return null;
+  if (isReadOnly) return 'Dis que tu viens pour voter.';
+  return count > 1 ? 'Coche tous les lieux qui te tentent.' : null;
+};
 
 /** Where to go for a step: the options are ranked by votes, or are one group each. */
 export const StepOptions: React.FC<StepOptionsProps> = ({
@@ -31,19 +52,19 @@ export const StepOptions: React.FC<StepOptionsProps> = ({
   title,
   thread,
   pick,
-  isOrganizer,
+  role,
+  canEdit,
   disabled,
   onPropose,
-  onOpenMap,
 }) => {
   const { step } = item;
+  const isReadOnly = role === 'invitee';
   const isSplit = item.kind === 'split';
   const isPicking = pick.stepId === step.id && !isSplit;
   const total = attendingMembers(thread.members).length;
   const views: ReadonlyArray<OptionView> = isSplit
     ? item.groups.map((group) => ({ ...group, voters: group.members }))
     : item.options;
-  const canSplit = !isSplit && views.filter(({ voters }) => voters.length > 0).length > 1;
 
   const press = ({ option, isMine }: OptionView) => {
     if (isPicking) {
@@ -51,10 +72,6 @@ export const StepOptions: React.FC<StepOptionsProps> = ({
     } else if (!isSplit || !isMine) {
       void thread.chooseOption(option.id, !isMine);
     }
-  };
-
-  const keep = async () => {
-    if (pick.option && (await thread.decideStep(step.id, pick.option.id))) pick.stop();
   };
 
   const rows = views.map((view, index): VoteRowData => {
@@ -74,54 +91,47 @@ export const StepOptions: React.FC<StepOptionsProps> = ({
     };
   });
 
-  const action = (label: string, onPress: () => void, id: string) => (
-    <Button
-      title={label}
-      variant="outline"
-      disabled={disabled}
-      onPress={onPress}
-      style={styles.action}
-      testID={`btn-step-${id}`}
-    />
-  );
+  const hint = optionsHint({ isPicking, isReadOnly, isSplit, count: rows.length });
 
   return (
     <View style={styles.container} testID={`step-options-${step.id}`}>
       <AppText variant="h3" accessibilityRole="header">
-        {title}
+        {title ?? defaultTitle(item, isReadOnly)}
       </AppText>
-      {isPicking ? <AppText color="secondary">Coche le lieu à garder pour tous.</AppText> : null}
+      {hint ? <AppText color="secondary">{hint}</AppText> : null}
       {rows.length > 0 ? (
-        <VoteList key={item.kind} rows={rows} isSplit={isSplit} disabled={disabled} />
+        <VoteList
+          key={item.kind}
+          rows={rows}
+          isSplit={isSplit}
+          isReadOnly={isReadOnly}
+          disabled={disabled}
+        />
       ) : (
         <AppText color="secondary">Pas encore d’idée. Vous pouvez aussi voir sur place.</AppText>
       )}
-      {isPicking ? null : (
-        <View style={styles.actions}>
-          {isSplit ? null : (
-            <>
-              {action('Une idée', onPropose, 'propose')}
-              {action('Sur la carte', onOpenMap, 'map')}
-            </>
-          )}
-          {isOrganizer && canSplit
-            ? action('Se séparer', () => void thread.decideStep(step.id, null), 'split')
-            : null}
-          {isOrganizer && isSplit
-            ? action('Rester ensemble', () => void thread.reopenStep(step.id), 'reopen')
-            : null}
-        </View>
-      )}
-      {isOrganizer && !isSplit && rows.length > 0 ? (
-        <PickSwitch
-          isPicking={isPicking}
-          title="Choisir pour tous"
-          keepTitle={keepPlaceLabel(pick.option)}
-          canKeep={pick.option !== null}
+      {isPicking || isSplit || isReadOnly ? null : (
+        <Button
+          title={rows.length > 0 ? 'Proposer un autre lieu' : 'Proposer un lieu'}
+          leftIcon="add"
+          variant="outline"
+          fullWidth
           disabled={disabled}
-          onStart={() => pick.start(item)}
-          onKeep={() => void keep()}
-          onStop={pick.stop}
+          onPress={onPropose}
+          testID="btn-step-propose"
+        />
+      )}
+      {canEdit && item.kind === 'poll' && rows.length > 0 ? (
+        <StepDecision item={item} thread={thread} pick={pick} disabled={disabled} />
+      ) : null}
+      {canEdit && isSplit ? (
+        <Button
+          title="Rester ensemble"
+          variant="outline"
+          fullWidth
+          disabled={disabled}
+          onPress={() => void thread.reopenStep(step.id)}
+          testID="btn-step-reopen"
         />
       ) : null}
     </View>
@@ -129,16 +139,6 @@ export const StepOptions: React.FC<StepOptionsProps> = ({
 };
 
 const styles = StyleSheet.create({
-  /** Two per line. */
-  action: {
-    flexBasis: '40%',
-    flexGrow: 1,
-  },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
   container: {
     gap: spacing.sm,
   },

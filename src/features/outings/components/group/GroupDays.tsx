@@ -17,7 +17,10 @@ export interface GroupDaysProps {
   moments: UseMomentVotesResult;
   members: ReadonlyArray<OutingMember>;
   userId: string;
+  /** The stub already offers them the winner of the votes. */
   isOrganizer: boolean;
+  /** Keeps a moment for everybody. */
+  canChooseDay: boolean;
   now: Date;
   decision: UseGroupDecisionResult;
   /** Days and hours in detail. */
@@ -25,9 +28,9 @@ export interface GroupDaysProps {
   onPanelShown: DayPanelProps['onShown'];
 }
 
-const detailsTitle = (hasDate: boolean, isOrganizer: boolean): string => {
-  if (hasDate) return isOrganizer ? 'Changer de jour' : 'Voir les horaires';
-  return isOrganizer ? 'Jours et horaires' : 'Mes horaires';
+const detailsTitle = (hasDate: boolean, canChooseDay: boolean): string => {
+  if (hasDate) return canChooseDay ? 'Changer de jour' : 'Voir les horaires';
+  return canChooseDay ? 'Jours et horaires' : 'Mes horaires';
 };
 
 /** « Quand » of the ticket: the calendar with the votes of the group, or the chosen date. */
@@ -37,6 +40,7 @@ export const GroupDays: React.FC<GroupDaysProps> = ({
   members,
   userId,
   isOrganizer,
+  canChooseDay,
   now,
   decision,
   onOpenDetails,
@@ -44,7 +48,7 @@ export const GroupDays: React.FC<GroupDaysProps> = ({
 }) => {
   const { isPicking, choice } = decision;
   const { votes } = moments;
-  const canPick = isOrganizer && votes.length > 1;
+  const canPick = canChooseDay && votes.length > (isOrganizer ? 1 : 0);
   return (
     <View style={styles.container}>
       {startDate ? (
@@ -92,7 +96,7 @@ export const GroupDays: React.FC<GroupDaysProps> = ({
           {canPick || isPicking ? (
             <PickToggle
               isPicking={isPicking}
-              title="Garder un autre moment"
+              title={isOrganizer ? 'Garder un autre moment' : 'Garder un moment pour tous'}
               isSaving={decision.isSaving}
               onStart={decision.startPicking}
               onStop={decision.resetMoment}
@@ -102,7 +106,7 @@ export const GroupDays: React.FC<GroupDaysProps> = ({
       )}
       {isPicking ? null : (
         <Button
-          title={detailsTitle(startDate !== null, isOrganizer)}
+          title={detailsTitle(startDate !== null, canChooseDay)}
           variant="ghost"
           onPress={onOpenDetails}
           testID="hub-row-when"

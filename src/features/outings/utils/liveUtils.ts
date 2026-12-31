@@ -38,8 +38,11 @@ export const formatMinutes = (minutes: number): string => {
   return rest === 0 ? `${hours}h` : `${hours}h${String(rest).padStart(2, '0')}`;
 };
 
-const clock = (value: string): string =>
-  new Date(value).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+/** « 18:00 » */
+export const clockTime = (date: Date): string =>
+  date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+const clock = (value: string): string => clockTime(new Date(value));
 
 const minutesBetween = (from: string, to: string): number =>
   Math.max(0, Math.round((new Date(to).getTime() - new Date(from).getTime()) / MINUTE_MS));

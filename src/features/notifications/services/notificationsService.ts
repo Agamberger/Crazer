@@ -32,14 +32,18 @@ export const notificationsService = {
   async fetchPreferences(userId: string): Promise<NotificationPreferences> {
     const { data, error } = await supabase
       .from('notification_preferences')
-      .select('friends, outing_invites')
+      .select('friends, outing_invites, outing_updates')
       .eq('user_id', userId)
       .maybeSingle();
     if (error) {
       throw new Error(`Impossible de charger les préférences de notification : ${error.message}`);
     }
     if (!data) return DEFAULT_NOTIFICATION_PREFERENCES;
-    return { friends: data.friends, outingInvites: data.outing_invites };
+    return {
+      friends: data.friends,
+      outingInvites: data.outing_invites,
+      outingUpdates: data.outing_updates,
+    };
   },
 
   async savePreferences(userId: string, preferences: NotificationPreferences): Promise<void> {
@@ -48,6 +52,7 @@ export const notificationsService = {
         user_id: userId,
         friends: preferences.friends,
         outing_invites: preferences.outingInvites,
+        outing_updates: preferences.outingUpdates,
         updated_at: new Date().toISOString(),
       },
       { onConflict: 'user_id' },

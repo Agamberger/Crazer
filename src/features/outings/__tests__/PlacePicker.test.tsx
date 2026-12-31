@@ -5,6 +5,7 @@ import { locateUser } from '@/features/carte/services/locationService';
 import { ensurePlaceExists, fetchNearbyPlaces } from '@/features/carte/services/placeService';
 import { useMapStore } from '@/features/carte/store/useMapStore';
 import { PlaceItem } from '@/features/carte/types/carte';
+import { OutingRow } from '@/shared/types';
 import { IdeaSheet } from '../components/thread/IdeaSheet';
 import { PlacePicker } from '../components/thread/PlacePicker';
 import { ThreadSheets } from '../components/thread/ThreadSheets';
@@ -212,11 +213,14 @@ describe('PlacePicker', () => {
     };
     const { getByTestId } = render(
       <ThreadSheets
-        sheet={{ kind: 'pick-place', stepId: 's1' }}
+        outing={{ id: 'o1' } as OutingRow}
+        now={new Date()}
+        sheet={{ kind: 'propose-option', stepId: 's1' }}
         thread={thread as UseOutingThreadResult}
         onClose={onClose}
       />,
     );
+    fireEvent.press(getByTestId('btn-idea-map'));
     act(() => mockMap.onSelectPlace?.(item('p1', 'Ramen Ya')));
     await act(async () => fireEvent.press(getByTestId('btn-pick-place')));
     expect(chooseOption).toHaveBeenCalledWith('o1', true);

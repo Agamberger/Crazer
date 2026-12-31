@@ -7,6 +7,8 @@ export type PushPlatform = 'ios' | 'android';
 export interface NotificationPreferences {
   friends: boolean;
   outingInvites: boolean;
+  /** Answers, day chosen, programme changed. */
+  outingUpdates: boolean;
 }
 
 export type NotificationCategory = keyof NotificationPreferences;
@@ -14,6 +16,7 @@ export type NotificationCategory = keyof NotificationPreferences;
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   friends: true,
   outingInvites: true,
+  outingUpdates: true,
 };
 
 /** Why no push token could be obtained on this device. */
@@ -25,3 +28,4 @@ export type PushUnavailableReason =
 
 export type PushTokenResult =
   { ok: true; token: string } | { ok: false; reason: PushUnavailableReason };
+export * from './notificationCenter';
